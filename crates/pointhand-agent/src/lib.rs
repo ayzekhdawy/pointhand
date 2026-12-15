@@ -21,6 +21,7 @@ pub mod policy;
 pub mod prompt;
 pub mod provider;
 pub mod secrets;
+pub mod shell;
 pub mod stream;
 pub mod tools;
 pub mod verify;

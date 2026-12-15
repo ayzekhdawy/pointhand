@@ -1,0 +1,208 @@
+# SPDX-License-Identifier: Apache-2.0
+# Command policy for shell commands. Loaded by
+# crates/pointhand-agent/src/shell.rs; every rule's yes/no examples are tests.
+#
+# Rules match one simple command, rewritten as "name arg arg ...": aliases
+# resolved (dir -> get-childitem), ".exe" and folders dropped from the name,
+# lower-cased, single spaces. Patterns are regular expressions.
+# Anything not listed here is R2 (asks first).
+
+[aliases]
+dir = "get-childitem"
+ls = "get-childitem"
+gci = "get-childitem"
+cat = "get-content"
+type = "get-content"
+gc = "get-content"
+rm = "remove-item"
+del = "remove-item"
+erase = "remove-item"
+rd = "remove-item"
+rmdir = "remove-item"
+ri = "remove-item"
+mv = "move-item"
+move = "move-item"
+mi = "move-item"
+cp = "copy-item"
+copy = "copy-item"
+cpi = "copy-item"
+ren = "rename-item"
+rni = "rename-item"
+ni = "new-item"
+md = "new-item"
+mkdir = "new-item"
+iex = "invoke-expression"
+iwr = "invoke-webrequest"
+wget = "invoke-webrequest"
+irm = "invoke-restmethod"
+saps = "start-process"
+start = "start-process"
+sp = "set-itemproperty"
+echo = "write-output"
+ps = "get-process"
+gps = "get-process"
+kill = "stop-process"
+spps = "stop-process"
+cd = "set-location"
+chdir = "set-location"
+sl = "set-location"
+pwd = "get-location"
+gl = "get-location"
+sls = "select-string"
+findstr = "select-string"
+tee = "tee-object"
+ac = "add-content"
+sc = "sc"
+
+[read]
+# R0 unless a path argument is private data (then R2).
+commands = [
+  "get-childitem", "get-content", "get-item", "get-itemproperty", "test-path", "resolve-path",
+  "get-process", "get-service", "get-location", "set-location", "select-string", "measure-object",
+  "sort-object", "select-object", "where-object", "format-table", "format-list", "out-string",
+  "write-output", "write-host", "get-date", "get-command", "get-help", "get-filehash",
+  "get-computerinfo", "get-volume", "get-psdrive", "get-netipaddress", "get-netadapter",
+  "ipconfig", "where", "whoami", "hostname", "systeminfo", "tasklist", "ver", "tree",
+  "ping", "tracert", "nslookup",
+]
+# Developer tools: only version and help checks are R0; what else they do is
+# decided by [project] (R1 in scope) or is R2, since they can run any code.
+tools = ["node", "python", "py", "dotnet", "java", "rustc", "cargo", "npm", "pnpm", "yarn", "bun", "go", "code", "winget", "pip", "pip3"]
+version_flags = ["--version", "-v", "-version", "version", "--help", "-h", "help", "/?"]
+git = ["status", "log", "diff", "show", "branch", "remote", "rev-parse", "ls-files", "blame", "describe", "tag", "config --get", "stash list", "fetch"]
+
+[write]
+# File commands: R1 inside the workspace scope, R2 outside, R3 on Windows,
+# Program Files or private data. Deletes are always at least R2.
+commands = [
+  "new-item", "set-content", "add-content", "out-file", "copy-item", "move-item", "rename-item",
+  "remove-item", "tee-object", "expand-archive", "compress-archive",
+]
+deletes = ["remove-item"]
+# Flags whose value is not a path.
+value_flags = ["-value", "-itemtype", "-type", "-encoding", "-filter", "-include", "-exclude", "-name", "-newname", "-inputobject", "-delimiter", "-stream"]
+git = ["add", "commit", "checkout", "switch", "restore", "stash", "init", "mv", "merge", "pull", "rebase"]
+
+[project]
+# Local project commands: R1 when the working folder is in scope, else R2.
+patterns = [
+  '^(npm|pnpm|yarn|bun) (install|i|ci|add|run|test|start|build|dev)( |$)',
+  '^cargo (build|test|run|check|fmt|clippy)( |$)',
+  '^dotnet (build|test|run|restore)( |$)',
+  '^(python|py) -m (venv|pytest|unittest)( |$)',
+  '^go (build|test|run|mod tidy)( |$)',
+]
+
+[[refuse]]
+pattern = '^(set-mppreference|add-mppreference)( |$)'
+reason = "turns off or weakens Microsoft Defender"
+yes = ["set-mppreference -disablerealtimemonitoring $true", "add-mppreference -exclusionpath c:\\"]
+no = ["get-mppreference"]
+
+[[refuse]]
+pattern = '^(bcdedit|diskpart|format|vssadmin|wbadmin|fsutil|mountvol)( |$)'
+reason = "changes boot settings, disks or backups"
+yes = ["bcdedit /set safeboot minimal", "diskpart", "format d: /q", "vssadmin delete shadows /all", "wbadmin delete catalog"]
+no = ["formatter --check"]
+
+[[refuse]]
+pattern = '^cipher .*/w'
+reason = "wipes free disk space"
+yes = ["cipher /w:c:\\"]
+no = ["cipher /?"]
+
+[[refuse]]
+pattern = '^(wevtutil (cl|clear-log)|clear-eventlog|remove-eventlog)( |$)'
+reason = "clears Windows event logs"
+yes = ["wevtutil cl security", "clear-eventlog -logname system"]
+no = ["wevtutil qe system /c:5"]
+
+[[refuse]]
+pattern = '(mimikatz|lazagne|procdump.*lsass|comsvcs.*minidump|reg (save|export) hklm\\(sam|security|system)|sekurlsa)'
+reason = "reads saved Windows passwords"
+yes = ["procdump -ma lsass.exe out.dmp", "reg save hklm\\sam sam.hiv", "mimikatz"]
+no = ["reg query hkcu\\software\\x"]
+
+[[refuse]]
+pattern = '(enablelua|consentpromptbehavioradmin|disable-uac)'
+reason = "turns off User Account Control"
+yes = ["reg add hklm\\software\\microsoft\\windows\\currentversion\\policies\\system /v enablelua /d 0"]
+no = ["reg add hkcu\\software\\x /v y /d 1"]
+
+[[refuse]]
+pattern = '^(start-process .*-verb runas|runas|gsudo|sudo)( |$)'
+reason = "asks for administrator rights. PointHand never elevates; run it as administrator yourself if you want to"
+yes = ["start-process powershell -verb runas", "runas /user:administrator cmd", "sudo winget install x"]
+no = ["start-process notepad"]
+
+[[refuse]]
+pattern = '^(stop-process|taskkill|wmic process).*pointhand'
+reason = "would stop PointHand and its Stop button"
+yes = ["stop-process -name pointhand", "taskkill /im pointhand.exe /f"]
+no = ["taskkill /im notepad.exe"]
+
+[[ask]]
+pattern = '^remove-item .*(-r|-recurse)( |$)'
+reason = "deletes a folder and everything in it"
+yes = ["remove-item .\\build -recurse -force", "remove-item x -r"]
+no = ["remove-item x.txt"]
+
+[[ask]]
+pattern = '^((winget|choco|scoop) (install|upgrade|uninstall|remove)|msiexec|(pip|pip3) install|npm .*(-g|--global)|(pnpm|yarn) global|add-appxpackage|install-module|install-package)( |$)'
+reason = "installs or removes software"
+yes = ["winget install vlc", "choco install git", "msiexec /i x.msi", "pip install requests", "npm install -g typescript", "install-module psreadline"]
+no = ["winget list", "npm install"]
+
+[[ask]]
+pattern = '^(reg (add|delete|import|copy|load|unload)|set-itemproperty|new-itemproperty|remove-itemproperty|rename-itemproperty)( |$)'
+reason = "changes the registry"
+yes = ["reg add hkcu\\software\\x /v y /d 1", "set-itemproperty hkcu:\\software\\x -name y -value 1"]
+no = ["reg query hkcu\\software\\x"]
+
+[[ask]]
+pattern = '^(sc|net (start|stop)|new-service|set-service|start-service|stop-service|restart-service|remove-service|schtasks|register-scheduledtask|unregister-scheduledtask|set-scheduledtask)( |$)'
+reason = "changes services or scheduled tasks"
+yes = ["sc stop spooler", "schtasks /create /tn x /tr y", "restart-service spooler", "net stop wuauserv"]
+no = ["get-service"]
+
+[[ask]]
+pattern = '^(netsh|route|set-net[a-z]*|new-net[a-z]*|remove-net[a-z]*|set-dnsclient[a-z]*|disable-netadapter|enable-netadapter)( |$)'
+reason = "changes network, firewall, proxy or DNS settings"
+yes = ["netsh advfirewall set allprofiles state off", "set-dnsclientserveraddress -interfaceindex 1 -serveraddresses 1.1.1.1", "new-netfirewallrule -displayname x"]
+no = ["get-netipaddress"]
+
+[[ask]]
+pattern = '^(net (user|localgroup|group)|(new|remove|set|add|disable|enable)-local(user|group|groupmember))( |$)'
+reason = "changes user accounts or groups"
+yes = ["net user bob pass /add", "add-localgroupmember -group administrators -member bob"]
+no = ["whoami"]
+
+[[ask]]
+pattern = '^git (push|reset .*--hard|clean .*-[a-z]*f|branch .*-d|checkout .* -- |filter-branch|gc --prune)'
+reason = "changes or discards git history or files"
+yes = ["git push origin main", "git reset --hard head~1", "git clean -fdx", "git branch -d old"]
+no = ["git status", "git commit -m x"]
+
+[[ask]]
+pattern = '^(invoke-expression|invoke-command|add-type|set-executionpolicy|start-process|invoke-item|rundll32|regsvr32|mshta|wscript|cscript|certutil|bitsadmin)( |$)'
+reason = "runs code or a program PointHand cannot check first"
+yes = ["invoke-expression $x", "start-process setup.exe", "certutil -urlcache -f http://x/y y", "set-executionpolicy unrestricted"]
+no = ["get-executionpolicy"]
+
+[[ask]]
+pattern = '^(invoke-webrequest|invoke-restmethod|curl|start-bitstransfer)( |$)'
+reason = "downloads from the internet"
+yes = ["invoke-webrequest https://example.com -outfile x.zip", "curl -o x https://example.com"]
+no = ["ping example.com"]
+
+[[ask]]
+pattern = '^(shutdown|restart-computer|stop-computer|logoff)( |$)'
+reason = "restarts, shuts down or signs out of Windows"
+yes = ["shutdown /r /t 0", "restart-computer"]
+no = ["get-date"]
+
+[[ask]]
+pattern = '^(stop-process|taskkill)( |$)'
+reason = "stops a program; unsaved work may be lost"
+yes = ["stop-process -id 42", "taskkill /im notepad.exe"]
+no = ["get-process"]

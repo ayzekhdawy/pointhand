@@ -304,3 +304,18 @@ API: `StreamHandle::start(source, config)` returns the handle and a `tokio::sync
 
 Not yet: sampling uses the core's capture call rather than a dedicated Direct3D frame pool, and UI summaries are read after changes rather than from UI Automation focus and structure events. The worker still takes its own window screenshot each step and does not use the stream's latest frame yet. Measured numbers for a 1080p screen go in `docs/perf.md`.
 
+## Command policy (for the shell tool)
+
+`pointhand_agent::shell::classify_command(command, cwd, scope, lists)` returns the same `Decision` (R0–R3, rule id, plain reason) as GUI actions and native tools. It is text-only and runs before anything starts; the shell runner add-on (not shipped yet) checks again on its side.
+
+1. The line is split into statements (`;`, `&&`, `||`, new lines), pipelines and simple commands. Quotes and PowerShell's escape character are honoured. `$(...)`, `(...)` and `{...}` blocks are judged as their own command lines. `>` and `>>` count as writes to their target (`$null`, `nul` and `2>&1` do not).
+2. Names lose folders and `.exe`/`.cmd`/`.bat`, are lower-cased and go through the alias table (`dir` → `get-childitem`, `iex` → `invoke-expression` …).
+3. Order: the user's deny list (R3); then refuse rules (R3); then nested `powershell`/`pwsh` (`-Command` is judged inside, `-EncodedCommand` and `-File` are R2) and `cmd /c`; then ask rules (R2); then script files (R2); then file commands; then git; then local project commands; then developer tools (only version/help checks are R0); then read commands (R0, R2 on private paths). Everything else is R2.
+4. File commands resolve each path against the working folder (`$env:X`, `%X%` and ``` expanded, `.` and `..` resolved lexically). The result is R3 on private data, Windows or Program Files, R2 for any delete, R1 inside the scope and R2 outside. UNC, device and unclear paths are R2.
+5. A download piped into `iex`, `sh`, `cmd`, `powershell` and the like is R2 for the whole pipeline. A command name built at run time (`& $cmd`) is R2.
+6. The user's allow list (`{ command, folder }`) turns an exactly matching R2 command in that folder or below into R1. It never lifts R3.
+
+`mask_command` hides passwords, tokens, bearer headers, URL credentials and known key formats before a command is stored or shown in history.
+
+Each refuse and ask rule in `shell-rules.toml` carries `yes` and `no` examples that the tests run.
+
