@@ -779,7 +779,10 @@ pub fn run() {
                 let agent_state = app.state::<Arc<agent::AgentState>>().inner().clone();
                 let task_conn = database::open_database(&app_data_dir)
                     .expect("failed to open the task board");
-                let runtime = tasks::start(app.handle(), task_conn, agent_state)
+                let max_workers = tasks::max_workers(
+                    database::get_config(&db_conn, "agent_max_workers").ok().flatten(),
+                );
+                let runtime = tasks::start(app.handle(), task_conn, agent_state, max_workers)
                     .expect("failed to start the task board");
                 app.manage(runtime);
             }

@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 ayzekhdawy. PointHand.
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { renderHook, act, waitFor } from '@testing-library/react';
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { useTasks, isFinished } from '../useTasks';
+
+const mockInvoke = invoke as unknown as ReturnType<typeof vi.fn>;
+const mockListen = listen as unknown as ReturnType<typeof vi.fn>;
+
+const rec = (id: number, state: string) => ({ id, title: 't', goal: 'g', state, provider: 'ollama', created_at: 1, updated_at: 1, last_note: null, result_summary: null });
+
+describe('useTasks', () => {
+  let handler: (() => void) | undefined;
+  let tasks = [rec(1, 'running'), rec(2, 'done')];
+  const unlisten = vi.fn();
+
+  beforeEach(() => {
+    tasks = [rec(1, 'running'), rec(2, 'done')];
+    unlisten.mockReset();
+    mockInvoke.mockReset();
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'list_tasks') return tasks;
+      if (cmd === 'pending_questions') return [{ id: 5, task_id: 1, question: 'q', options: [] }];
+      return undefined;
+    });
+    mockListen.mockReset();
+    mockListen.mockImplementation(async (_name: string, cb: () => void) => {
+      handler = cb;
+      return unlisten;
+    });
+  });
+
+  it('loads the board and keeps only open tasks active', async () => {
+    const { result } = renderHook(() => useTasks());
+    await waitFor(() => expect(result.current.tasks).toHaveLength(2));
+    expect(result.current.active.map((t) => t.id)).toEqual([1]);
+    expect(result.current.questions).toHaveLength(1);
+    expect(mockListen).toHaveBeenCalledWith('pointhand://tasks', expect.any(Function));
+  });
+
+  it('refreshes on task events and after commands', async () => {
+    const { result, unmount } = renderHook(() => useTasks());
+    await waitFor(() => expect(result.current.tasks).toHaveLength(2));
+    tasks = [rec(1, 'cancelled')];
+    act(() => handler?.());
+    await waitFor(() => expect(result.current.active).toHaveLength(0));
+    await act(async () => {
+      await result.current.cancel(1);
+      await result.current.pause(1);
+      await result.current.resume(1);
+      await result.current.answer(1, 'yes');
+      await result.current.stopAll();
+    });
+    expect(mockInvoke).toHaveBeenCalledWith('cancel_task', { taskId: 1 });
+    expect(mockInvoke).toHaveBeenCalledWith('pause_task', { taskId: 1 });
+    expect(mockInvoke).toHaveBeenCalledWith('resume_task', { taskId: 1 });
+    expect(mockInvoke).toHaveBeenCalledWith('answer_worker', { taskId: 1, answer: 'yes' });
+    expect(mockInvoke).toHaveBeenCalledWith('stop_all_tasks', undefined);
+    unmount();
+    expect(unlisten).toHaveBeenCalled();
+  });
+
+  it('stays empty when there is no task board', async () => {
+    mockInvoke.mockRejectedValue(new Error('unknown command'));
+    mockListen.mockRejectedValue(new Error('no events'));
+    const { result } = renderHook(() => useTasks());
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(result.current.tasks).toEqual([]);
+    expect(isFinished('failed')).toBe(true);
+    expect(isFinished('paused')).toBe(false);
+  });
+});

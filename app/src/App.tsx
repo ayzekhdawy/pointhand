@@ -21,6 +21,8 @@ import { useConversationHistory } from './hooks/useConversationHistory';
 import { useAgentMode } from './hooks/useAgentMode';
 import { useModelSelection } from './hooks/useModelSelection';
 import { AgentIndicator } from './components/AgentIndicator';
+import { TasksPanel } from './components/TasksPanel';
+import { useTasks } from './hooks/useTasks';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { PerfOverlay } from './components/PerfOverlay';
 import { TipBar } from './components/TipBar';
@@ -250,6 +252,7 @@ function App() {
   const [selectedContext, setSelectedContext] = useState<string | null>(null);
   const modelSelection = useModelSelection();
 
+  const taskBoard = useTasks();
   const agentMode = useAgentMode(modelSelection.active
     ? { active: modelSelection.active }
     : null);
@@ -1709,6 +1712,17 @@ function App() {
                   onStop={agentMode.stop}
                   onConfirm={agentMode.confirmAction}
                   onReject={agentMode.rejectAction}
+                />
+
+                {/* Background tasks: Stop per task, Stop all, worker questions */}
+                <TasksPanel
+                  tasks={taskBoard.active}
+                  questions={taskBoard.questions}
+                  onCancel={(id) => void taskBoard.cancel(id)}
+                  onPause={(id) => void taskBoard.pause(id)}
+                  onResume={(id) => void taskBoard.resume(id)}
+                  onStopAll={() => void taskBoard.stopAll()}
+                  onAnswer={(id, a) => void taskBoard.answer(id, a)}
                 />
 
                 {/* Tip Bar — shown in chat mode */}

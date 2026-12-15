@@ -32,14 +32,42 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
   const provider = config.agent.provider as AgentProvider;
 
   const [hasKey, setHasKey] = useState(false);
+  const [maxWorkers, setMaxWorkers] = useState('2');
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const s = await invoke<Record<string, string>>('get_settings');
+        if (alive && s && s['agent_max_workers']) setMaxWorkers(s['agent_max_workers']);
+      } catch {
+        // defaults
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  async function saveMaxWorkers(value: string) {
+    setMaxWorkers(value);
+    try {
+      await invoke('set_setting', { key: 'agent_max_workers', value });
+    } catch {
+      // ignore
+    }
+  }
 
   // Keys live in Windows Credential Manager; the UI only learns whether one is saved.
   useEffect(() => {
     if (provider === 'ollama') return;
     let alive = true;
-    invoke<boolean>('has_api_key', { provider })
-      .then((has) => { if (alive) setHasKey(Boolean(has)); })
-      .catch(() => { if (alive) setHasKey(false); });
+    void (async () => {
+      try {
+        const has = await invoke<boolean>('has_api_key', { provider });
+        if (alive) setHasKey(Boolean(has));
+      } catch {
+        if (alive) setHasKey(false);
+      }
+    })();
     return () => { alive = false; };
   }, [provider]);
 
@@ -131,6 +159,28 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
             />
           )}
         />
+      </Section>
+
+      <Section heading="Tasks">
+        <div className="flex flex-col gap-2">
+          <label htmlFor="agent-max-workers" className="text-xs font-medium" style={{ color: 'var(--ph-color-text-secondary)' }}>
+            Tasks that can run at once
+          </label>
+          <select
+            id="agent-max-workers"
+            value={maxWorkers}
+            onChange={(e) => void saveMaxWorkers(e.target.value)}
+            className="bg-transparent text-sm"
+            style={{ color: 'var(--ph-color-text)' }}
+          >
+            {['1', '2', '3', '4'].map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </select>
+          <span className="text-xs" style={{ color: 'var(--ph-color-text-secondary)' }}>
+            Only one task uses the mouse and keyboard at a time; the others wait or work in the background. Applies after restart.
+          </span>
+        </div>
       </Section>
 
       {provider !== 'ollama' ? (

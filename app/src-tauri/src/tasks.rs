@@ -494,16 +494,24 @@ impl TaskRuntime {
     }
 }
 
+/// The "Tasks that can run at once" setting, 1 to 4.
+pub fn max_workers(setting: Option<String>) -> usize {
+    setting
+        .and_then(|s| s.trim().parse::<usize>().ok())
+        .map(|n| n.clamp(1, 4))
+        .unwrap_or(DEFAULT_MAX_WORKERS)
+}
+
 /// Opens the board and starts forwarding coordinator events to the UI.
 pub fn start(
     app: &tauri::AppHandle,
     conn: Connection,
     agent: Arc<crate::agent::AgentState>,
+    max_workers: usize,
 ) -> Result<Arc<TaskRuntime>, String> {
     let board: Arc<dyn TaskStore> = Arc::new(SqliteBoard::open(conn)?);
-    let runtime = tauri::async_runtime::block_on(async {
-        Arc::new(TaskRuntime::new(board, DEFAULT_MAX_WORKERS))
-    });
+    let runtime =
+        tauri::async_runtime::block_on(async { Arc::new(TaskRuntime::new(board, max_workers)) });
     let mut rx = runtime.coordinator.subscribe();
     let (app, rt) = (app.clone(), runtime.clone());
     tauri::async_runtime::spawn(async move {
@@ -654,6 +662,15 @@ mod tests {
         assert_eq!(board.list().unwrap()[0].state, TaskState::Cancelled);
         assert_eq!(state_str(TaskState::WaitingUser), "waiting_user");
         assert_eq!(parse_state("bogus"), TaskState::Failed);
+    }
+
+    #[test]
+    fn max_workers_setting_is_clamped() {
+        assert_eq!(max_workers(None), DEFAULT_MAX_WORKERS);
+        assert_eq!(max_workers(Some("3".into())), 3);
+        assert_eq!(max_workers(Some("9".into())), 4);
+        assert_eq!(max_workers(Some("0".into())), 1);
+        assert_eq!(max_workers(Some("x".into())), DEFAULT_MAX_WORKERS);
     }
 
     #[test]

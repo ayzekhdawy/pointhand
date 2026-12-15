@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Logan Nguyen, 2026 ayzekhdawy. Modified for PointHand.
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import React from 'react';
 import { AgentIndicator } from '../AgentIndicator';
 
@@ -190,7 +190,42 @@ describe('AgentIndicator', () => {
     expect(document.activeElement).toBe(deny);
     fireEvent.click(deny);
     expect(onReject).toHaveBeenCalledWith('a1');
-    fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
-    expect(onConfirm).toHaveBeenCalledWith('a1');
+  });
+
+  it('arms Allow only after the countdown', () => {
+    vi.useFakeTimers();
+    try {
+      const onConfirm = vi.fn();
+      render(
+        <AgentIndicator
+          isActive
+          status="waiting_confirmation"
+          lastAction={null}
+          reasoning={null}
+          pendingConfirmation={{ action_id: 'a2', action: 'click on "Send"', description: 'Sends a message' }}
+          onStop={() => {}}
+          onConfirm={onConfirm}
+          onReject={() => {}}
+        />,
+      );
+      expect(screen.getByText('click on "Send"')).toBeTruthy();
+      const allow = screen.getByRole('button', { name: 'Allow' }) as HTMLButtonElement;
+      expect(allow.disabled).toBe(true);
+      expect(allow.textContent).toContain('(3)');
+      fireEvent.click(allow);
+      expect(onConfirm).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      expect(allow.textContent).toContain('(1)');
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(allow.disabled).toBe(false);
+      fireEvent.click(allow);
+      expect(onConfirm).toHaveBeenCalledWith('a2');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

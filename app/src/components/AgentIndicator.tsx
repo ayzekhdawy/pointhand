@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Logan Nguyen, 2026 ayzekhdawy. Modified for PointHand.
-import { memo, useId } from 'react';
+import { memo, useEffect, useId, useState } from 'react';
 import { useI18n, type MessageKey } from '../i18n';
 import { motion, AnimatePresence } from 'framer-motion';
 import type {
@@ -31,6 +31,9 @@ const statusColors: Record<AgentStatus, string> = {
   error: 'bg-[var(--ph-color-danger)]',
 };
 
+/** Seconds before Allow can be pressed, so a reflex click never approves. */
+export const CONFIRM_ARM_SECONDS = 3;
+
 const AgentConfirmation = memo(function AgentConfirmation({
   confirmation,
   onConfirm,
@@ -43,6 +46,20 @@ const AgentConfirmation = memo(function AgentConfirmation({
   const { t } = useI18n();
   const titleId = useId();
   const descId = useId();
+  const [left, setLeft] = useState(CONFIRM_ARM_SECONDS);
+  useEffect(() => {
+    const id = setInterval(() => {
+      setLeft((s) => {
+        if (s <= 1) {
+          clearInterval(id);
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
+  const armed = left === 0;
   // Screen readers announce the title and the action; focus starts on Deny so
   // a stray Enter never approves anything.
   return (
@@ -59,15 +76,26 @@ const AgentConfirmation = memo(function AgentConfirmation({
         {t('agent.confirm.title')}
       </p>
       <p id={descId} className="text-xs text-text-primary leading-relaxed">
+        {confirmation.action ? (
+          <span className="block font-medium">{confirmation.action}</span>
+        ) : null}
         {confirmation.description}
         <span className="sr-only"> {t('agent.confirm.hint')}</span>
       </p>
       <div className="flex gap-2 mt-1">
         <button
-          onClick={() => onConfirm(confirmation.action_id)}
-          className="flex-1 px-3 py-1.5 rounded-md text-xs font-medium bg-[rgb(var(--ph-rgb-warning)/0.2)] text-text-primary hover:bg-[rgb(var(--ph-rgb-warning)/0.3)] transition-colors cursor-pointer"
+          disabled={!armed}
+          onClick={() => {
+            if (armed) onConfirm(confirmation.action_id);
+          }}
+          className="flex-1 disabled:opacity-50 disabled:cursor-not-allowed px-3 py-1.5 rounded-md text-xs font-medium bg-[rgb(var(--ph-rgb-warning)/0.2)] text-text-primary hover:bg-[rgb(var(--ph-rgb-warning)/0.3)] transition-colors cursor-pointer"
         >
           {t('agent.confirm.allow')}
+          {armed ? null : (
+            <span aria-hidden="true" className="ml-1 tabular-nums">
+              ({left})
+            </span>
+          )}
         </button>
         <button
           autoFocus
@@ -135,6 +163,7 @@ export function AgentIndicator({
           </div>
           {pendingConfirmation && (
             <AgentConfirmation
+              key={pendingConfirmation.action_id}
               confirmation={pendingConfirmation}
               onConfirm={onConfirm}
               onReject={onReject}

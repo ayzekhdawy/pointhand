@@ -33,7 +33,6 @@ describe('AgentTab API key', () => {
     await waitFor(() => expect(keyInput().placeholder).toMatch(/Saved/));
     expect(keyInput().value).toBe('');
     expect(mockInvoke).toHaveBeenCalledWith('has_api_key', { provider: 'openai' });
-    expect(mockInvoke).not.toHaveBeenCalledWith('get_settings');
     expect(screen.getByText(/Windows Credential Manager/)).toBeTruthy();
   });
 
@@ -82,5 +81,14 @@ describe('AgentTab API key', () => {
     fireEvent.blur(keyInput());
     await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('set_api_key', { provider: 'openai', key: 'sk-9' }));
     expect(keyInput().value).toBe('sk-9');
+  });
+
+  it('saves how many tasks can run at once', async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => (cmd === 'get_settings' ? { agent_max_workers: '3' } : false));
+    renderTab('ollama');
+    const select = (await screen.findByLabelText('Tasks that can run at once')) as HTMLSelectElement;
+    await waitFor(() => expect(select.value).toBe('3'));
+    fireEvent.change(select, { target: { value: '1' } });
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('set_setting', { key: 'agent_max_workers', value: '1' }));
   });
 });
