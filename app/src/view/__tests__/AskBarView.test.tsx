@@ -1557,7 +1557,7 @@ describe('AskBarView', () => {
       );
       const textarea = container.querySelector('textarea');
       expect(textarea!.classList.contains('text-transparent')).toBe(true);
-      expect(textarea!.style.caretColor).toBe('var(--color-text-primary)');
+      expect(textarea!.style.caretColor).toBe('var(--ph-color-text)');
     });
 
     it('handles scroll event gracefully when refs are not yet set', () => {

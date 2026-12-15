@@ -4,47 +4,47 @@
 @source "../node_modules/streamdown/dist";
 @import 'streamdown/styles.css';
 
-@theme {
+@theme inline {
   --font-sans:
     'Segoe UI Variable', 'Segoe UI', 'Inter', -apple-system, BlinkMacSystemFont,
     Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
 
   /* Brand palette — single source of truth for all color decisions */
-  --color-primary: #ff8d5c;
-  --color-secondary: #bc5c0b;
-  --color-tertiary: #e69c05;
-  --color-neutral: #1c1c1c;
+  --color-primary: var(--ph-color-accent);
+  --color-secondary: var(--ph-color-accent-strong);
+  --color-tertiary: var(--ph-color-warning);
+  --color-neutral: var(--ph-color-surface-base);
 
   /* Surface tokens derived from the palette */
-  --color-surface-base: #202020;
-  --color-surface-elevated: #2c2c2c;
-  --color-surface-border: rgba(255, 255, 255, 0.08);
+  --color-surface-base: var(--ph-color-surface-base);
+  --color-surface-elevated: var(--ph-color-surface-elevated);
+  --color-surface-border: rgb(var(--ph-rgb-fg) / 0.08);
 
   /* Text tokens */
-  --color-text-primary: #f0f0f2;
-  --color-text-secondary: #8a8a8e;
+  --color-text-primary: var(--ph-color-text);
+  --color-text-secondary: var(--ph-color-text-secondary);
 
   /* Streamdown theme tokens (shadcn/ui convention) */
-  --color-muted: #2c2c2c;
-  --color-muted-foreground: #8a8a8e;
-  --color-border: rgba(255, 255, 255, 0.08);
-  --color-sidebar: #202020;
-  --color-foreground: #f0f0f2;
+  --color-muted: var(--ph-color-surface-elevated);
+  --color-muted-foreground: var(--ph-color-text-secondary);
+  --color-border: rgb(var(--ph-rgb-fg) / 0.08);
+  --color-sidebar: var(--ph-color-surface-base);
+  --color-foreground: var(--ph-color-text);
 
   /* Elevation — input bar mode (compact floating effect, Fluent-inspired) */
   --shadow-bar:
-    0 2px 4px -1px rgba(0, 0, 0, 0.2), 0 4px 12px -4px rgba(0, 0, 0, 0.3);
+    0 2px 4px -1px rgb(var(--ph-rgb-shadow) / 0.2), 0 4px 12px -4px rgb(var(--ph-rgb-shadow) / 0.3);
 
   /* Elevation — chat window mode (layered depth, Fluent-inspired) */
   --shadow-chat:
-    0 1px 2px rgba(0, 0, 0, 0.14), 0 4px 8px -2px rgba(0, 0, 0, 0.18),
-    0 8px 24px -8px rgba(0, 0, 0, 0.22);
+    0 1px 2px rgb(var(--ph-rgb-shadow) / 0.14), 0 4px 8px -2px rgb(var(--ph-rgb-shadow) / 0.18),
+    0 8px 24px -8px rgb(var(--ph-rgb-shadow) / 0.22);
 }
 
 html,
 body {
-  background-color: #202020;
-  color: var(--color-text-primary);
+  background-color: var(--ph-color-surface-base);
+  color: var(--ph-color-text);
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -68,12 +68,12 @@ body {
  * Subtle inner glow at the top for depth perception.
  */
 .chat-bubble-user {
-  background: linear-gradient(135deg, #ff8d5c 0%, #e06b30 100%);
+  background: linear-gradient(135deg, var(--ph-color-accent) 0%, var(--ph-color-accent-strong) 100%);
   box-shadow: none;
 }
 
 .chat-bubble-ai {
-  background: #2c2c2c;
+  background: var(--ph-color-surface-elevated);
   border: none;
   box-shadow: none;
 }
@@ -98,7 +98,7 @@ body {
 }
 .stop-btn-ring > .stop-ring-svg rect {
   fill: none;
-  stroke: #f87171;
+  stroke: var(--ph-color-danger);
   stroke-width: 1.5;
   stroke-linecap: round;
 }
@@ -178,11 +178,11 @@ body {
  */
 [data-streamdown='code-block'] {
   position: relative;
-  background: #12121a;
-  border-color: rgba(255, 141, 92, 0.15);
+  background: var(--ph-color-surface-sunken);
+  border-color: rgb(var(--ph-rgb-accent) / 0.15);
   box-shadow:
-    0 0 0 1px rgba(255, 141, 92, 0.04),
-    0 4px 16px -4px rgba(0, 0, 0, 0.5);
+    0 0 0 1px rgb(var(--ph-rgb-accent) / 0.04),
+    0 4px 16px -4px rgb(var(--ph-rgb-shadow) / 0.5);
 }
 
 /* Sticky wrapper Streamdown injects around code-block-actions.
@@ -199,14 +199,14 @@ body {
 }
 
 [data-streamdown='code-block-header'] {
-  color: rgba(255, 141, 92, 0.55);
+  color: rgb(var(--ph-rgb-accent) / 0.55);
   padding-left: 8px;
 }
 
 [data-streamdown='code-block-body'] {
   background: transparent;
   border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid rgb(var(--ph-rgb-fg) / 0.06);
 }
 
 /* ─── Code Block Copy Button ───
@@ -225,12 +225,12 @@ body {
   align-items: center;
 }
 [data-streamdown='code-block-actions'] button {
-  color: rgba(240, 240, 242, 0.3);
+  color: rgb(var(--ph-rgb-text) / 0.3);
   background: transparent;
   transition: color 150ms ease;
 }
 [data-streamdown='code-block-actions'] button:hover {
-  color: rgba(240, 240, 242, 0.65);
+  color: rgb(var(--ph-rgb-text) / 0.65);
   background: transparent;
 }
 
@@ -241,7 +241,7 @@ body {
   justify-content: center;
   width: 46px;
   height: 32px;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgb(var(--ph-rgb-fg) / 0.7);
   transition: background-color 0.1s ease;
   cursor: pointer;
   border: none;
@@ -249,17 +249,17 @@ body {
   padding: 0;
 }
 .win-title-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.9);
+  background: rgb(var(--ph-rgb-fg) / 0.08);
+  color: rgb(var(--ph-rgb-fg) / 0.9);
 }
 .win-title-btn-close:hover {
-  background: #c42b1c;
+  background: var(--ph-color-close-hover);
   color: white;
 }
 .win-title-btn:active {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--ph-rgb-fg) / 0.04);
 }
 .win-title-btn-close:active {
-  background: #b22a1a;
+  background: var(--ph-color-close-pressed);
   color: white;
 }

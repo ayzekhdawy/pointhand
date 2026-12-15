@@ -1,0 +1,178 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Generated from src/theme/tokens.ts by bun run theme:css. Do not edit by hand. */
+
+:root,
+[data-theme='dark'] {
+  --ph-color-surface-base: #1A1B26;
+  --ph-color-surface-elevated: #262736;
+  --ph-color-surface-sunken: #12131C;
+  --ph-color-text: #F0F1F7;
+  --ph-color-text-secondary: #9A9CB0;
+  --ph-color-accent: #6A64E4;
+  --ph-color-accent-strong: #3729D3;
+  --ph-color-accent-text: #C4C2F1;
+  --ph-color-on-accent: #FFFFFF;
+  --ph-color-success: #5EC98A;
+  --ph-color-warning: #FFB020;
+  --ph-color-danger: #FF7A86;
+  --ph-color-info: #19D3F0;
+  --ph-color-thinking: #19D3F0;
+  --ph-color-close-hover: #C42B1C;
+  --ph-color-close-pressed: #B22A1A;
+  --ph-rgb-fg: 255 255 255;
+  --ph-rgb-surface-raised: 34 35 49;
+  --ph-rgb-text: 240 241 247;
+  --ph-rgb-text-secondary: 154 156 176;
+  --ph-rgb-accent: 106 100 228;
+  --ph-rgb-accent-strong: 55 41 211;
+  --ph-rgb-shadow: 0 0 0;
+  --ph-rgb-success: 94 201 138;
+  --ph-rgb-warning: 255 176 32;
+  --ph-rgb-danger: 255 122 134;
+  --ph-rgb-info: 25 211 240;
+  --ph-rgb-thinking: 25 211 240;
+  --ph-font-text: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --ph-font-display: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --ph-font-mono: 'Cascadia Code', 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --ph-radius-small: 4px;
+  --ph-radius-medium: 8px;
+  --ph-radius-large: 12px;
+  --ph-radius-window: 8px;
+  --ph-duration-fast: 83ms;
+  --ph-duration-normal: 167ms;
+  --ph-duration-slow: 250ms;
+  --ph-duration-slower: 333ms;
+  --ph-ease-decelerate: cubic-bezier(0, 0, 0, 1);
+  --ph-ease-accelerate: cubic-bezier(1, 0, 1, 1);
+  --ph-ease-standard: cubic-bezier(0.55, 0.55, 0, 1);
+  --ph-shadow-2: 0 0 2px rgba(0,0,0,0.24), 0 1px 2px rgba(0,0,0,0.28);
+  --ph-shadow-4: 0 0 2px rgba(0,0,0,0.24), 0 2px 4px rgba(0,0,0,0.28);
+  --ph-shadow-8: 0 0 2px rgba(0,0,0,0.24), 0 4px 8px rgba(0,0,0,0.28);
+  --ph-shadow-16: 0 0 2px rgba(0,0,0,0.24), 0 8px 16px rgba(0,0,0,0.28);
+  --ph-shadow-28: 0 0 8px rgba(0,0,0,0.24), 0 14px 28px rgba(0,0,0,0.28);
+  --ph-shadow-64: 0 0 8px rgba(0,0,0,0.24), 0 32px 64px rgba(0,0,0,0.28);
+}
+
+[data-theme='light'] {
+  --ph-color-surface-base: #F6F7FB;
+  --ph-color-surface-elevated: #FFFFFF;
+  --ph-color-surface-sunken: #ECEEF5;
+  --ph-color-text: #0E0F1A;
+  --ph-color-text-secondary: #5B5E72;
+  --ph-color-accent: #3B2BE0;
+  --ph-color-accent-strong: #3426C5;
+  --ph-color-accent-text: #3B2BE0;
+  --ph-color-on-accent: #FFFFFF;
+  --ph-color-success: #0E7A3E;
+  --ph-color-warning: #9A5B00;
+  --ph-color-danger: #C4314B;
+  --ph-color-info: #0B6A8C;
+  --ph-color-thinking: #0B6A8C;
+  --ph-color-close-hover: #C42B1C;
+  --ph-color-close-pressed: #B22A1A;
+  --ph-rgb-fg: 14 15 26;
+  --ph-rgb-surface-raised: 255 255 255;
+  --ph-rgb-text: 14 15 26;
+  --ph-rgb-text-secondary: 91 94 114;
+  --ph-rgb-accent: 59 43 224;
+  --ph-rgb-accent-strong: 52 38 197;
+  --ph-rgb-shadow: 0 0 0;
+  --ph-rgb-success: 14 122 62;
+  --ph-rgb-warning: 154 91 0;
+  --ph-rgb-danger: 196 49 75;
+  --ph-rgb-info: 11 106 140;
+  --ph-rgb-thinking: 11 106 140;
+  --ph-font-text: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --ph-font-display: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --ph-font-mono: 'Cascadia Code', 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --ph-radius-small: 4px;
+  --ph-radius-medium: 8px;
+  --ph-radius-large: 12px;
+  --ph-radius-window: 8px;
+  --ph-duration-fast: 83ms;
+  --ph-duration-normal: 167ms;
+  --ph-duration-slow: 250ms;
+  --ph-duration-slower: 333ms;
+  --ph-ease-decelerate: cubic-bezier(0, 0, 0, 1);
+  --ph-ease-accelerate: cubic-bezier(1, 0, 1, 1);
+  --ph-ease-standard: cubic-bezier(0.55, 0.55, 0, 1);
+  --ph-shadow-2: 0 0 2px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.14);
+  --ph-shadow-4: 0 0 2px rgba(0,0,0,0.12), 0 2px 4px rgba(0,0,0,0.14);
+  --ph-shadow-8: 0 0 2px rgba(0,0,0,0.12), 0 4px 8px rgba(0,0,0,0.14);
+  --ph-shadow-16: 0 0 2px rgba(0,0,0,0.12), 0 8px 16px rgba(0,0,0,0.14);
+  --ph-shadow-28: 0 0 8px rgba(0,0,0,0.12), 0 14px 28px rgba(0,0,0,0.14);
+  --ph-shadow-64: 0 0 8px rgba(0,0,0,0.12), 0 32px 64px rgba(0,0,0,0.14);
+}
+
+[data-theme='highContrast'] {
+  --ph-color-surface-base: #000000;
+  --ph-color-surface-elevated: #000000;
+  --ph-color-surface-sunken: #000000;
+  --ph-color-text: #FFFFFF;
+  --ph-color-text-secondary: #FFFFFF;
+  --ph-color-accent: #1AEBFF;
+  --ph-color-accent-strong: #1AEBFF;
+  --ph-color-accent-text: #FFFF00;
+  --ph-color-on-accent: #000000;
+  --ph-color-success: #3FF23F;
+  --ph-color-warning: #FFFF00;
+  --ph-color-danger: #FF8080;
+  --ph-color-info: #1AEBFF;
+  --ph-color-thinking: #1AEBFF;
+  --ph-color-close-hover: #C42B1C;
+  --ph-color-close-pressed: #B22A1A;
+  --ph-rgb-fg: 255 255 255;
+  --ph-rgb-surface-raised: 0 0 0;
+  --ph-rgb-text: 255 255 255;
+  --ph-rgb-text-secondary: 255 255 255;
+  --ph-rgb-accent: 26 235 255;
+  --ph-rgb-accent-strong: 26 235 255;
+  --ph-rgb-shadow: 0 0 0;
+  --ph-rgb-success: 63 242 63;
+  --ph-rgb-warning: 255 255 0;
+  --ph-rgb-danger: 255 128 128;
+  --ph-rgb-info: 26 235 255;
+  --ph-rgb-thinking: 26 235 255;
+  --ph-font-text: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --ph-font-display: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --ph-font-mono: 'Cascadia Code', 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --ph-radius-small: 4px;
+  --ph-radius-medium: 8px;
+  --ph-radius-large: 12px;
+  --ph-radius-window: 8px;
+  --ph-duration-fast: 83ms;
+  --ph-duration-normal: 167ms;
+  --ph-duration-slow: 250ms;
+  --ph-duration-slower: 333ms;
+  --ph-ease-decelerate: cubic-bezier(0, 0, 0, 1);
+  --ph-ease-accelerate: cubic-bezier(1, 0, 1, 1);
+  --ph-ease-standard: cubic-bezier(0.55, 0.55, 0, 1);
+  --ph-shadow-2: 0 0 2px rgba(0,0,0,0.24), 0 1px 2px rgba(0,0,0,0.28);
+  --ph-shadow-4: 0 0 2px rgba(0,0,0,0.24), 0 2px 4px rgba(0,0,0,0.28);
+  --ph-shadow-8: 0 0 2px rgba(0,0,0,0.24), 0 4px 8px rgba(0,0,0,0.28);
+  --ph-shadow-16: 0 0 2px rgba(0,0,0,0.24), 0 8px 16px rgba(0,0,0,0.28);
+  --ph-shadow-28: 0 0 8px rgba(0,0,0,0.24), 0 14px 28px rgba(0,0,0,0.28);
+  --ph-shadow-64: 0 0 8px rgba(0,0,0,0.24), 0 32px 64px rgba(0,0,0,0.28);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root,
+[data-theme='dark'],
+[data-theme='highContrast'] {
+  color-scheme: dark;
+}
+
+/* Windows "Animation effects" off: no motion beyond instant state changes. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

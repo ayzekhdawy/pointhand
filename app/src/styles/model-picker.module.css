@@ -9,14 +9,14 @@
 .unreachable,
 .noModels {
   font-size: 11px;
-  color: #888;
+  color: var(--ph-color-text-secondary);
   padding: 2px 8px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgb(var(--ph-rgb-fg) / 0.05);
 }
 
 .unreachable {
-  color: #f87171;
+  color: var(--ph-color-danger);
 }
 
 .chip {
@@ -24,10 +24,10 @@
   align-items: center;
   gap: 4px;
   padding: 2px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid rgb(var(--ph-rgb-fg) / 0.15);
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #e0e0e0;
+  background: rgb(var(--ph-rgb-fg) / 0.06);
+  color: var(--ph-color-text);
   font-size: 12px;
   cursor: pointer;
   max-width: 180px;
@@ -35,7 +35,7 @@
 }
 
 .chip:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgb(var(--ph-rgb-fg) / 0.12);
 }
 
 .chipLabel {
@@ -57,10 +57,10 @@
   min-width: 220px;
   max-height: 240px;
   overflow-y: auto;
-  background: #1e1e1e;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: var(--ph-color-surface-base);
+  border: 1px solid rgb(var(--ph-rgb-fg) / 0.15);
   border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 8px 24px rgb(var(--ph-rgb-shadow) / 0.5);
   z-index: 100;
   padding: 4px 0;
 }
@@ -74,7 +74,7 @@
   padding: 6px 12px;
   border: none;
   background: transparent;
-  color: #ccc;
+  color: var(--ph-color-text);
   font-size: 12px;
   cursor: pointer;
   text-align: left;
@@ -82,12 +82,12 @@
 }
 
 .row:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  background: rgb(var(--ph-rgb-fg) / 0.08);
+  color: var(--ph-color-text);
 }
 
 .row.active {
-  color: #60a5fa;
+  color: var(--ph-color-info);
   font-weight: 600;
 }
 
@@ -114,11 +114,11 @@
 }
 
 .badge.vision {
-  background: rgba(96, 165, 250, 0.2);
-  color: #60a5fa;
+  background: rgb(var(--ph-rgb-info) / 0.2);
+  color: var(--ph-color-info);
 }
 
 .badge.thinking {
-  background: rgba(167, 139, 250, 0.2);
-  color: #a78bfa;
+  background: rgb(var(--ph-rgb-thinking) / 0.2);
+  color: var(--ph-color-thinking);
 }

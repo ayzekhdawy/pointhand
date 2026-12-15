@@ -5,6 +5,7 @@
  */
 
 import { Section, NumberSlider, NumberStepper } from '../components';
+import { AppearanceSetting } from '../components/AppearanceSetting';
 import { SaveField } from '../components/SaveField';
 import { configHelp } from '../configHelpers';
 import type { RawAppConfig } from '../types';
@@ -18,6 +19,10 @@ interface DisplayTabProps {
 export function DisplayTab({ config, resyncToken, onSaved }: DisplayTabProps) {
   return (
     <>
+      <Section heading="Appearance">
+        <AppearanceSetting />
+      </Section>
+
       <Section heading="Window">
         <SaveField
           section="window"
@@ -28,7 +33,15 @@ export function DisplayTab({ config, resyncToken, onSaved }: DisplayTabProps) {
           resyncToken={resyncToken}
           onSaved={onSaved}
           render={(value, setValue) => (
-            <NumberSlider value={value} min={200} max={2000} step={10} unit="px" onChange={setValue} ariaLabel="Overlay width" />
+            <NumberSlider
+              value={value}
+              min={200}
+              max={2000}
+              step={10}
+              unit="px"
+              onChange={setValue}
+              ariaLabel="Overlay width"
+            />
           )}
         />
         <SaveField
@@ -40,7 +53,15 @@ export function DisplayTab({ config, resyncToken, onSaved }: DisplayTabProps) {
           resyncToken={resyncToken}
           onSaved={onSaved}
           render={(value, setValue) => (
-            <NumberSlider value={value} min={200} max={2000} step={10} unit="px" onChange={setValue} ariaLabel="Max chat height" />
+            <NumberSlider
+              value={value}
+              min={200}
+              max={2000}
+              step={10}
+              unit="px"
+              onChange={setValue}
+              ariaLabel="Max chat height"
+            />
           )}
         />
       </Section>
@@ -55,7 +76,13 @@ export function DisplayTab({ config, resyncToken, onSaved }: DisplayTabProps) {
           resyncToken={resyncToken}
           onSaved={onSaved}
           render={(value, setValue) => (
-            <NumberStepper value={value} min={1} max={20} onChange={setValue} ariaLabel="Max images" />
+            <NumberStepper
+              value={value}
+              min={1}
+              max={20}
+              onChange={setValue}
+              ariaLabel="Max images"
+            />
           )}
         />
         <SaveField
@@ -67,7 +94,13 @@ export function DisplayTab({ config, resyncToken, onSaved }: DisplayTabProps) {
           resyncToken={resyncToken}
           onSaved={onSaved}
           render={(value, setValue) => (
-            <NumberStepper value={value} min={1} max={100} onChange={setValue} ariaLabel="Max display lines" />
+            <NumberStepper
+              value={value}
+              min={1}
+              max={100}
+              onChange={setValue}
+              ariaLabel="Max display lines"
+            />
           )}
         />
         <SaveField
@@ -79,7 +112,14 @@ export function DisplayTab({ config, resyncToken, onSaved }: DisplayTabProps) {
           resyncToken={resyncToken}
           onSaved={onSaved}
           render={(value, setValue) => (
-            <NumberStepper value={value} min={1} max={10000} step={50} onChange={setValue} ariaLabel="Max display chars" />
+            <NumberStepper
+              value={value}
+              min={1}
+              max={10000}
+              step={50}
+              onChange={setValue}
+              ariaLabel="Max display chars"
+            />
           )}
         />
         <SaveField
@@ -91,7 +131,14 @@ export function DisplayTab({ config, resyncToken, onSaved }: DisplayTabProps) {
           resyncToken={resyncToken}
           onSaved={onSaved}
           render={(value, setValue) => (
-            <NumberStepper value={value} min={1} max={65536} step={256} onChange={setValue} ariaLabel="Max context length" />
+            <NumberStepper
+              value={value}
+              min={1}
+              max={65536}
+              step={256}
+              onChange={setValue}
+              ariaLabel="Max context length"
+            />
           )}
         />
       </Section>

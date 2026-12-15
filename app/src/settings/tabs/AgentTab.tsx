@@ -130,7 +130,7 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
       {provider !== 'ollama' ? (
         <Section heading="API Key">
           <div className="flex flex-col gap-2">
-            <label className="text-xs font-medium" style={{ color: 'var(--color-text-secondary)' }}>
+            <label className="text-xs font-medium" style={{ color: 'var(--ph-color-text-secondary)' }}>
               API Key ({PROVIDER_LABELS[provider]})
             </label>
             <input
@@ -140,9 +140,9 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
               onBlur={() => saveApiKey(apiKey)}
               placeholder={provider === 'openai' ? 'sk-...' : 'sk-ant-...'}
               className="w-full bg-transparent border-b border-white/20 text-sm focus:outline-none focus:border-primary"
-              style={{ color: 'var(--color-text-primary)', padding: '4px 0' }}
+              style={{ color: 'var(--ph-color-text)', padding: '4px 0' }}
             />
-            <span className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
+            <span className="text-xs" style={{ color: 'var(--ph-color-text-secondary)' }}>
               Stored securely in local database, not in config.toml.
             </span>
           </div>

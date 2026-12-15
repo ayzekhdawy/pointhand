@@ -240,7 +240,7 @@ export function SettingsWindow() {
             height: 28,
             border: 'none',
             background: 'transparent',
-            color: 'var(--color-text-secondary)',
+            color: 'var(--ph-color-text-secondary)',
             cursor: 'pointer',
             borderRadius: 4,
             display: 'flex',

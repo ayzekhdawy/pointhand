@@ -1,177 +1,57 @@
-# PointHand Design System
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+# PointHand design system
 
-This document is the single source of truth for PointHand's visual and interaction design.
-Use the color tokens, typography, and motion principles exactly as specified.
+PointHand looks and behaves like a Windows 11 app: Fluent 2 controls, Segoe UI Variable, a brand ramp built from PointHand indigo, light, dark and high-contrast themes that follow Windows. This page says where each piece lives and the rules every UI change follows. The release gate is in `docs/ui-quality-checklist.md` (added in P2b-4).
 
----
+## Where things live
 
-## 1. Product Identity
+| What | Where |
+| :--- | :--- |
+| Tokens (colour, type, spacing, radii, elevation, motion) | `src/theme/tokens.ts` |
+| Per-theme palettes and the `--ph-*` CSS variables | `src/theme/cssVariables.ts` |
+| Generated CSS for the variables | `src/theme/theme.css` (run `bun run theme:css`; a test fails if it is stale) |
+| Fluent UI v9 themes | `src/theme/themes.ts` |
+| Theme choice, Windows tracking, provider | `src/theme/PointHandThemeProvider.tsx`, `useSystemTheme.ts`, `preference.ts` |
+| Component catalogue (Ladle) | `src/**/*.stories.tsx`; `bun run catalog` (dev) / `bun run catalog:build` |
 
-**Name:** PointHand (pronounced "too-kee", from Vietnamese "thư kí" meaning secretary)
+## Rules
 
-**Tagline:** _A context-aware floating AI assistant for Windows. Fully local, free, works everywhere._
+1. **Only tokens.** Components never use raw hex/rgb colours or px font sizes. In CSS use `var(--ph-color-…)` or, for translucency, `rgb(var(--ph-rgb-…) / 0.1)`. In Tailwind use the theme colours (`bg-surface-base`, `text-text-primary`, `bg-primary/20`), which point at the same variables. In React use Fluent controls; they read the Fluent theme. P2b-4 adds a lint rule for this; until then the remaining raw colours in TSX are tracked as P2b-2 work.
+2. **Fluent first.** Buttons, inputs, dropdowns, switches, radios, message bars, dialogs and menus come from `@fluentui/react-components`; icons from `@fluentui/react-icons` (import each icon by name so unused ones are tree-shaken).
+3. **Tailwind is for layout only** (flex/grid, gaps, sizes, positioning). It stays because the existing views are written with it and rewriting all of them in one go is risky; its colour utilities are bound to the PointHand variables, so they theme correctly. New components should not add Tailwind colour classes.
+4. **Every screen works in light, dark and high contrast.** The app follows Windows by default (`prefers-color-scheme`), switches live when Windows changes, and lets the user pin Light or Dark in Settings → Display → Appearance. A Windows contrast theme (`forced-colors: active`) always wins; WebView2 then forces the user's system colours.
+5. **Motion respects Windows.** Use `--ph-duration-*` (83 / 167 / 250 / 333 ms) and `--ph-ease-*`. Animate only `transform` and `opacity`. When Windows "Animation effects" is off (`prefers-reduced-motion`) animations collapse to instant (global rule in `theme.css`; `data-reduced-motion` on `<html>` for JS).
+6. **Contrast is tested.** Unit tests check WCAG AA (4.5:1) for text, secondary text, accent text, status colours and text on accent fills in light and dark, and 7:1 in high contrast.
 
-**One-liner:** Double-tap Control and PointHand pops up right on top of whatever you're
-working on, even fullscreen apps. Ask a question, get an answer, toss the convo, back
-to work. All in one Space.
+## Tokens
 
-**Personality:** Calm, minimal, precise. Personal, not corporate. Built by someone who
-wanted this tool and couldn't find it. The vibe is a focused utility that respects your
-attention and your privacy. Think: Arc browser meets Windows Win+C.
+**Brand** (logo brief): indigo `#3B2BE0`, cyan `#19D3F0`, amber `#FFB020`, coral `#FF4D5E`, dark `#0E0F1A`, light `#F6F7FB`.
 
-**Target audience:** Developers and power users who want fast AI answers without
-switching apps, creating accounts, or sending data to a server.
+**Brand ramp:** 16 Fluent steps (10–160) generated from indigo (step 80) by mixing toward the brand dark and toward white in linear light. Light theme fills use step 80; dark theme fills use step 90 and text/links use 120–130 for contrast.
 
-**Core differentiator:** Floats above every app, including fullscreen ones. Highlight
-any text first and PointHand opens with it pre-filled as context. Your favorite AI chat
-apps can't do either of those things.
+**Semantic colours:** success, warning, danger, info per theme (`tokens.ts` → `semantic`).
 
-**Tech:** Runs locally via Ollama, ships with Gemma 4 (Google's latest open-source
-model) by default. No API keys, no subscriptions, no telemetry. Conversations stored
-in a local SQLite database. Free and open source under Apache 2.0.
+**Type:** Segoe UI Variable Text below 20 px, Segoe UI Variable Display from 20 px. Ramp: Caption 12/16, Body 14/20, Body strong 14/20 semibold, Subtitle 20/28 semibold, Title 28/36 semibold. Monospace: Cascadia Code.
 
----
+**Spacing:** 4 px grid (4, 8, 12, 16, 20, 24, 32, 40, 48).
 
-## 2. Color Palette
+**Radii:** controls 4, cards and flyouts 8, large surfaces 12, windows 8.
 
-Use these exact values. No substitution.
+**Elevation:** Fluent shadow levels 2, 4, 8, 16, 28, 64 (`--ph-shadow-N`), lighter in light theme.
 
-### Brand Colors
+**Motion:** 83 / 167 / 250 / 333 ms; decelerate `cubic-bezier(0,0,0,1)` for entering, accelerate `cubic-bezier(1,0,1,1)` for leaving, standard `cubic-bezier(0.55,0.55,0,1)` for moves.
 
-| Token     | Hex       | Role                              |
-| --------- | --------- | --------------------------------- |
-| Primary   | `#ff8d5c` | CTAs, accents, glow, highlights   |
-| Secondary | `#bc5c0b` | Depth gradients, pressed states   |
-| Tertiary  | `#e69c05` | Accent pops, secondary highlights |
-| Neutral   | `#1a1a1c` | Background fallback               |
+## Window materials (P2b-2)
 
-### Surface Colors
+Mica for Settings/Tasks/History, Acrylic for the ask bar and minibar, through Tauri's window effects (`WebviewWindow.setEffects` / the `window-vibrancy` crate). An earlier version of the app removed blur because it flickered on some GPUs, so materials are progressive enhancement: solid `--ph-color-surface-*` is always the fallback (Windows 10, transparency effects off, or flicker).
 
-| Token            | Value                      | Role                                                |
-| ---------------- | -------------------------- | --------------------------------------------------- |
-| Surface Base     | `rgba(22, 18, 15, 0.98)`   | Main window background (near-black, warm undertone) |
-| Surface Elevated | `rgba(38, 30, 24, 0.60)`   | Cards, elevated panels                              |
-| Surface Border   | `rgba(255, 141, 92, 0.12)` | Window edge, subtle orange rim                      |
+## References
 
-### Text Colors
-
-| Token          | Hex       | Role                          |
-| -------------- | --------- | ----------------------------- |
-| Text Primary   | `#f0f0f2` | Body text, labels             |
-| Text Secondary | `#8a8a8e` | Metadata, hints, placeholders |
-
-### Glow / Ambient Effects
-
-- Top edge of the window has a subtle horizontal gradient glow:
-  `linear-gradient(90deg, transparent, rgba(255, 141, 92, 0.35), transparent)`
-  spanning 70% of the width, 1px tall, sitting flush at the very top of the window frame.
-- Background of the window has a soft radial ambient:
-  `radial-gradient(ellipse 70% 40% at 50% 0%, rgba(255, 141, 92, 0.08) 0%, transparent 65%)`
-- These two effects give the window a warm ember glow from the top. Critical to reproduce.
-
-### Shadows
-
-- **Bar mode:** `0 6px 20px -6px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,141,92,0.12)`
-- **Chat mode:** `0 4px 14px -3px rgba(0,0,0,0.5), 0 1px 4px -1px rgba(0,0,0,0.3), 0 0 0 1px rgba(255,141,92,0.12)`
-
----
-
-## 3. Typography
-
-**Primary font:** Inter (Google Fonts). Fall back to system-ui, -apple-system.
-
-| Use                 | Weight  | Approx size |
-| ------------------- | ------- | ----------- |
-| Input text          | 400     | 15px        |
-| Chat response body  | 400     | 14px        |
-| UI labels, buttons  | 500     | 13px        |
-| Section headers     | 600-700 | 24-36px     |
-| Hero / display text | 700-800 | 48-72px     |
-
----
-
-## 4. Window Dimensions and Layout
-
-PointHand has two distinct visual states. Both are centered on screen (or near the cursor).
-
-### Bar Mode (compact, Win+C-style)
-
-- Width: 600px logical
-- Height: ~80px
-- Border radius: 16px
-- Content: PointHand logo (left) + text input (center) + send button (right)
-- The window background is nearly opaque warm dark with the ambient top glow.
-- Feels like Windows Win+C: minimal, surgical, focused.
-
-### Chat Mode (expanded)
-
-- Width: 600px (same)
-- Height: up to 648px (600px content + 48px padding)
-- Border radius: 16px (same, no jarring reflow)
-- Content: window chrome (top bar with controls, history, new-chat) + scrollable message list + input bar (bottom)
-- The bar-to-chat transition is a smooth spring-based morph: the container grows downward.
-
-### Window Controls (chat mode only)
-
-Small row at top of chat window: close button (left), history button (center-left),
-new conversation button (right). Minimal Windows-native feel.
-
----
-
-## 5. Chat Bubble Design
-
-### User Bubble
-
-- Background: `linear-gradient(135deg, #ff8d5c 0%, #e06b30 100%)`
-- Shadow: `0 2px 12px -2px rgba(255, 141, 92, 0.3), inset 0 1px 0 rgba(255,255,255,0.15)`
-- Text color: white
-- Alignment: right side
-- Border radius: 12px (pill-ish on right, flat on bottom-right to indicate "sent")
-
-### AI Bubble
-
-- Background: `rgba(36, 30, 26, 0.95)` with `backdrop-filter: blur(12px)`
-- Border: `1px solid rgba(255,255,255,0.06)`, top border slightly warmer `rgba(255,141,92,0.10)`
-- Shadow: `0 2px 8px -2px rgba(0,0,0,0.3)`
-- Text color: `#f0f0f2`
-- Alignment: left side
-- Renders markdown: code blocks have dark backgrounds with orange-tinted borders.
-
-### Typing Indicator
-
-Three dots, warm orange `#ff8d5c`, pulsing in sequence. Shown while AI is generating.
-
----
-
-## 6. Motion and Animation Principles
-
-**Framework in the real app:** Framer Motion (React). Replicate the feel, not the code.
-
-### Key easing
-
-The morphing container uses: `cubic-bezier(0.12, 0.8, 0.2, 1.18)` over `500ms`.
-This is a slight overshoot spring: it grows just a hair past its target then settles.
-Use this feel for major state transitions in the video.
-
-### Principles
-
-- **Minimal, purposeful motion.** Nothing bounces for the sake of bouncing.
-- **Spring-forward, snap-back.** Entrances have a subtle overshoot. Exits are clean cuts or fast fades.
-- **Stagger reveals.** When multiple elements appear (e.g., chat bubbles), stagger each by ~60-80ms.
-- **No rotation effects.** No 3D flips, no spinning logos. Clean 2D.
-- **Opacity + Y-translate for entrances.** Elements fade in while sliding up 8-12px.
-
-### The signature morph
-
-The bar expanding into chat mode is PointHand's signature interaction. The window grows
-downward from 80px to ~640px over 500ms with the slight overshoot spring. This should
-be shown prominently in the video and feel satisfying.
-
----
-
-## 7. Logo
-
-- Use on dark backgrounds only. The logo is designed for the warm-dark PointHand surface.
-- In bar mode: appears at the left side of the input bar, smaller (24-32px).
-- In onboarding and hero contexts: can be displayed larger (120-200px) centered.
-- Do not add drop shadows or heavy glow effects to the logo itself.
+- Fluent 2 design language: https://fluent2.microsoft.design/
+- Fluent UI React v9 theming: https://react.fluentui.dev/?path=/docs/concepts-developer-theming--docs
+- Windows 11 typography: https://learn.microsoft.com/windows/apps/design/signature-experiences/typography
+- Windows 11 geometry: https://learn.microsoft.com/windows/apps/design/signature-experiences/geometry
+- Windows motion timing and easing: https://learn.microsoft.com/windows/apps/design/motion/timing-and-easing
+- Mica and Acrylic: https://learn.microsoft.com/windows/apps/design/style/mica, https://learn.microsoft.com/windows/apps/design/style/acrylic
+- Tauri window effects: https://v2.tauri.app/reference/javascript/api/namespacewindow/ ; window-vibrancy: https://docs.rs/window-vibrancy
+- Contrast themes: https://learn.microsoft.com/windows/apps/design/accessibility/high-contrast-themes

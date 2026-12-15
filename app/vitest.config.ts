@@ -12,7 +12,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/vite-env.d.ts', 'src/testUtils/**', 'src/**/*.test.{ts,tsx}', 'src/types/**'],
+      exclude: ['src/vite-env.d.ts', 'src/testUtils/**', 'src/**/*.test.{ts,tsx}', 'src/types/**', 'src/**/*.stories.tsx', 'src/theme/catalog/**', 'src/theme/index.ts'],
       thresholds: {
         lines: 100,
         functions: 100,

@@ -23,6 +23,9 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" && cd src-tauri && cargo fmt",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" && cd src-tauri && cargo fmt -- --check",
     "typecheck": "tsc --noEmit",
+    "theme:css": "bun scripts/gen-theme-css.ts",
+    "catalog": "ladle serve",
+    "catalog:build": "ladle build",
     "sandbox:start": "docker compose -f sandbox/docker-compose.yml up -d",
     "sandbox:stop": "docker compose -f sandbox/docker-compose.yml down -v",
     "test": "vitest run",
@@ -35,6 +38,8 @@
     "validate-build": "bun run lint && bun run format:check && bun run typecheck && bun run build:all"
   },
   "dependencies": {
+    "@fluentui/react-components": "^9.75.3",
+    "@fluentui/react-icons": "^2.0.348",
     "@tauri-apps/api": "^2.10.1",
     "@tauri-apps/plugin-notification": "^2.3.3",
     "framer-motion": "^12.38.0",
@@ -50,6 +55,7 @@
   "devDependencies": {
     "@eslint-react/eslint-plugin": "4.2.3",
     "@eslint/js": "^10.0.1",
+    "@ladle/react": "^5.1.1",
     "@tailwindcss/vite": "^4.2.2",
     "@tauri-apps/cli": "^2.10.1",
     "@testing-library/jest-dom": "^6.9.1",
