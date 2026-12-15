@@ -9,7 +9,7 @@ use std::future::Future;
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
-use crate::confirm::{target_unchanged, TargetSnapshot, Verdict};
+use crate::confirm::{target_unchanged, ConfirmTarget, TargetSnapshot, Verdict};
 use crate::elements::{check_choice, Pick};
 use crate::observe::Observation;
 use crate::policy::{ActionContext, Policy, Risk};
@@ -46,6 +46,8 @@ pub struct ConfirmationRequest {
     pub action: String,
     pub reason: String,
     pub target: TargetSnapshot,
+    /// Shown on the card; lets the user ask to see the target again.
+    pub card_target: Option<ConfirmTarget>,
 }
 
 /// The user, through the UI (and later the voice front agent).
@@ -372,6 +374,7 @@ impl<P: StepProvider, E: Executor, U: UserChannel> Worker<'_, P, E, U> {
                         action: describe(name, &ctx),
                         reason: decision.reason.clone(),
                         target: approved_target.clone(),
+                        card_target: Some(card_target(args, obs, &ctx)),
                     })
                     .await;
                 if shown {
@@ -471,6 +474,19 @@ pub fn tool(name: &str, args: Value) -> Step {
         id: format!("call-{name}"),
         name: name.into(),
         args,
+    }
+}
+
+/// The confirmation card's target: window, element number and name.
+pub fn card_target(args: &Value, obs: &Observation, ctx: &ActionContext) -> ConfirmTarget {
+    let element = ctx.element.as_ref();
+    ConfirmTarget {
+        window_id: obs.window_id,
+        element_index: element.and(args.get("element_index").and_then(Value::as_u64)),
+        role: element.map(|e| e.role.clone()),
+        element: element.map(|e| e.name.clone()),
+        app: obs.process.clone(),
+        title: obs.title.clone(),
     }
 }
 

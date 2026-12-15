@@ -257,6 +257,29 @@ function App() {
   const i18n = useI18n();
   // Summoning PointHand while tasks run puts focus on Stop all.
   const [stopFocusToken, setStopFocusToken] = useState(0);
+  // Debug recording of the live screen: the minibar shows a red dot.
+  const [streamDebug, setStreamDebug] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    let unlisten: (() => void) | undefined;
+    invoke<{ settings?: { debug_recording?: boolean } }>('get_live_stream')
+      .then((s) => {
+        if (alive) setStreamDebug(Boolean(s?.settings?.debug_recording));
+      })
+      .catch(() => {});
+    listen<{ debug_recording?: boolean }>('pointhand://live-stream', (e) => {
+      setStreamDebug(Boolean(e.payload?.debug_recording));
+    })
+      .then((u) => {
+        if (alive) unlisten = u;
+        else u();
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      unlisten?.();
+    };
+  }, []);
   const tasksRunningRef = useRef(false);
   tasksRunningRef.current = taskBoard.active.length > 0;
   // The screen label shown while the user has control, in the UI language.
@@ -1730,6 +1753,9 @@ function App() {
                   onStop={agentMode.stop}
                   onConfirm={agentMode.confirmAction}
                   onReject={agentMode.rejectAction}
+                  onShowTarget={(id) => {
+                    void invoke('show_confirmation_target', { id: Number(id) }).catch(() => {});
+                  }}
                 />
 
                 {/* Background tasks: Stop per task, Stop all, worker questions */}
@@ -1817,6 +1843,7 @@ function App() {
           paused={taskBoard.allPaused}
           onStop={() => void taskBoard.stopAll()}
           onPauseToggle={() => void (taskBoard.allPaused ? taskBoard.resumeAll() : taskBoard.pauseAll())}
+          recording={streamDebug && taskBoard.active.length > 0}
           onClick={() => {
             void invoke('exit_minibar_size');
             setOverlayState('visible');

@@ -50,6 +50,9 @@ pub enum AgentEvent {
         action_id: String,
         action: String,
         description: String,
+        /// The window and element the action will touch, when known.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<pointhand_agent::confirm::ConfirmTarget>,
     },
     Error(String),
     Done {
@@ -108,11 +111,16 @@ pub fn agent_event_for(event: &CoordinatorEvent) -> Option<AgentEvent> {
             })
         }
         CoordinatorEvent::ConfirmationRequested {
-            id, action, reason, ..
+            id,
+            action,
+            reason,
+            target,
+            ..
         } => AgentEvent::ConfirmationRequired {
             action_id: id.to_string(),
             action: action.clone(),
             description: reason.clone(),
+            target: target.clone(),
         },
         CoordinatorEvent::Report { text, .. } => AgentEvent::Reasoning(text.clone()),
         CoordinatorEvent::Question { question, .. } => AgentEvent::Reasoning(question.clone()),
@@ -152,12 +160,29 @@ pub fn set_capture_excluded(app_handle: &tauri::AppHandle, excluded: bool) {
     } else {
         WDA_NONE
     };
-    for window in app_handle.webview_windows().values() {
-        if let Ok(hwnd) = window.hwnd() {
-            // SAFETY: the handle belongs to a live Tauri window of this process.
-            let _ = unsafe { SetWindowDisplayAffinity(HWND(hwnd.0 as _), affinity) };
-        }
+    let handles = app_handle
+        .webview_windows()
+        .values()
+        .filter_map(|w| w.hwnd().ok().map(|h| h.0 as isize))
+        .collect::<Vec<_>>();
+    for_each_window(handles, |hwnd| {
+        // SAFETY: the handle belongs to a live Tauri window of this process.
+        let _ = unsafe { SetWindowDisplayAffinity(HWND(hwnd as _), affinity) };
+    });
+}
+
+/// Runs apply for every one of PointHand's top-level windows; returns how
+/// many it touched. Kept separate so a test can check none is skipped.
+pub fn for_each_window(
+    handles: impl IntoIterator<Item = isize>,
+    mut apply: impl FnMut(isize),
+) -> usize {
+    let mut n = 0;
+    for h in handles {
+        apply(h);
+        n += 1;
     }
+    n
 }
 
 fn parse_provider(provider: &str) -> Result<providers::Provider, String> {
@@ -344,9 +369,18 @@ mod tests {
             action_id: "abc".to_string(),
             action: "Click".to_string(),
             description: "Click at (100, 200)".to_string(),
+            target: None,
         };
         let json = serde_json::to_string(&event).unwrap();
         assert!(json.contains("confirmation_required"));
+    }
+
+    #[test]
+    fn capture_exclusion_reaches_every_window() {
+        let mut seen = Vec::new();
+        let n = for_each_window([11isize, 22, 33], |h| seen.push(h));
+        assert_eq!(n, 3);
+        assert_eq!(seen, vec![11, 22, 33]);
     }
 
     #[test]
@@ -369,9 +403,18 @@ mod tests {
             task_id: 1,
             action: "click on \"Send\"".into(),
             reason: "sends a message".into(),
+            target: Some(pointhand_agent::confirm::ConfirmTarget {
+                element: Some("Send".into()),
+                ..Default::default()
+            }),
         });
         match ev {
-            Some(AgentEvent::ConfirmationRequired { action_id, .. }) => assert_eq!(action_id, "7"),
+            Some(AgentEvent::ConfirmationRequired {
+                action_id, target, ..
+            }) => {
+                assert_eq!(action_id, "7");
+                assert_eq!(target.and_then(|t| t.element).as_deref(), Some("Send"));
+            }
             other => panic!("{other:?}"),
         }
         let ev = agent_event_for(&CoordinatorEvent::TaskStateChanged {

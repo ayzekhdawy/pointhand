@@ -28,7 +28,7 @@ use serde_json::{json, Value};
 use tokio::sync::{broadcast, oneshot, watch, Semaphore};
 use tokio_util::sync::CancellationToken;
 
-use crate::confirm::{judge, AnswerSource, Verdict};
+use crate::confirm::{judge, AnswerSource, ConfirmTarget, Verdict};
 use crate::observe::Observation;
 use crate::policy::ActionContext;
 use crate::tools::{self, Needs};
@@ -49,6 +49,9 @@ pub enum CoordinatorEvent {
         task_id: u64,
         action: String,
         reason: String,
+        /// What the card names as the target; absent for actions without one.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        target: Option<ConfirmTarget>,
     },
     ConfirmationResolved {
         id: u64,
@@ -83,6 +86,7 @@ pub struct PendingConfirmation {
     pub task_id: u64,
     pub action: String,
     pub reason: String,
+    pub target: Option<ConfirmTarget>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -538,6 +542,7 @@ impl UserChannel for TaskHandle {
             task_id: self.id,
             action: req.action.clone(),
             reason: req.reason.clone(),
+            target: req.card_target.clone(),
         };
         self.inner
             .confirmations
@@ -558,6 +563,7 @@ impl UserChannel for TaskHandle {
                 task_id: self.id,
                 action: req.action,
                 reason: req.reason,
+                target: req.card_target,
             });
         let v = tokio::select! {
             _ = self.cancel.cancelled() => Verdict::Rejected,

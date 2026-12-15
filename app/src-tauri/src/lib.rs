@@ -37,6 +37,8 @@ mod keys;
 #[cfg(target_os = "windows")]
 mod tasks;
 #[cfg(target_os = "windows")]
+mod live_stream;
+#[cfg(target_os = "windows")]
 mod autostart;
 
 mod gateway;
@@ -826,6 +828,15 @@ pub fn run() {
                 )
                 .expect("failed to start the task board");
                 app.manage(runtime);
+                let cfg = |k: &str| database::get_config(&db_conn, k).ok().flatten();
+                live_stream::configure(
+                    live_stream::StreamSettings::from_config(
+                        cfg("live_stream"),
+                        cfg("live_stream_long_edge"),
+                        cfg("live_stream_debug"),
+                    ),
+                    Some(app_data_dir.join("stream-debug")),
+                );
             }
             app.manage(history::Database(std::sync::Mutex::new(db_conn)));
 
@@ -938,6 +949,12 @@ pub fn run() {
             tasks::pending_questions,
             #[cfg(target_os = "windows")]
             tasks::answer_confirmation,
+            #[cfg(target_os = "windows")]
+            tasks::show_confirmation_target,
+            #[cfg(target_os = "windows")]
+            live_stream::get_live_stream,
+            #[cfg(target_os = "windows")]
+            live_stream::set_live_stream,
             #[cfg(target_os = "windows")]
             tasks::answer_worker,
             keys::set_api_key,

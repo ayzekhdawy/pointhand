@@ -19,10 +19,21 @@ export interface AgentActionEvent {
   result: string;
 }
 
+/** What the action will touch; never a field's value. */
+export interface AgentConfirmTarget {
+  window_id: number | null;
+  element_index: number | null;
+  role: string | null;
+  element: string | null;
+  app: string;
+  title: string;
+}
+
 export interface AgentConfirmationEvent {
   action_id: string;
   action: string;
   description: string;
+  target?: AgentConfirmTarget | null;
 }
 
 export interface AgentDoneEvent {

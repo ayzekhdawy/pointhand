@@ -17,6 +17,8 @@ interface AgentIndicatorProps {
   onStop: () => void;
   onConfirm: (actionId: string) => void;
   onReject: (actionId: string) => void;
+  /** Points at the confirmation's target on screen again. */
+  onShowTarget?: (actionId: string) => void;
 }
 
 const statusKey = (s: AgentStatus) => ('agent.status.' + s) as MessageKey;
@@ -34,14 +36,25 @@ const statusColors: Record<AgentStatus, string> = {
 /** Seconds before Allow can be pressed, so a reflex click never approves. */
 export const CONFIRM_ARM_SECONDS = 3;
 
+/** "Button "Send" in Outlook": the card's target line. */
+export function targetLine(target: AgentConfirmationEvent['target']): string | null {
+  if (!target) return null;
+  const element = target.element ? (target.role ? target.role + ' "' + target.element + '"' : '"' + target.element + '"') : null;
+  const where = target.title || target.app;
+  if (element && where) return element + ' · ' + where;
+  return element ?? (where || null);
+}
+
 const AgentConfirmation = memo(function AgentConfirmation({
   confirmation,
   onConfirm,
   onReject,
+  onShowTarget,
 }: {
   confirmation: AgentConfirmationEvent;
   onConfirm: (actionId: string) => void;
   onReject: (actionId: string) => void;
+  onShowTarget?: (actionId: string) => void;
 }) {
   const { t } = useI18n();
   const titleId = useId();
@@ -60,6 +73,8 @@ const AgentConfirmation = memo(function AgentConfirmation({
     return () => clearInterval(id);
   }, []);
   const armed = left === 0;
+  const line = targetLine(confirmation.target);
+  const canShow = confirmation.target?.element_index != null && confirmation.target?.window_id != null;
   // Screen readers announce the title and the action; focus starts on Deny so
   // a stray Enter never approves anything.
   return (
@@ -82,6 +97,23 @@ const AgentConfirmation = memo(function AgentConfirmation({
         {confirmation.description}
         <span className="sr-only"> {t('agent.confirm.hint')}</span>
       </p>
+      {line ? (
+        <div className="flex items-center gap-2">
+          <span className="flex-1 truncate text-xs text-text-secondary" title={line}>
+            {t('agent.confirm.target', { target: line })}
+          </span>
+          {canShow && onShowTarget ? (
+            <button
+              type="button"
+              onClick={() => onShowTarget(confirmation.action_id)}
+              onMouseEnter={() => onShowTarget(confirmation.action_id)}
+              className="px-2 py-1 rounded-md text-xs font-medium bg-[rgb(var(--ph-rgb-fg)/0.08)] text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+            >
+              {t('agent.confirm.show')}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="flex gap-2 mt-1">
         <button
           disabled={!armed}
@@ -118,6 +150,7 @@ export function AgentIndicator({
   onStop,
   onConfirm,
   onReject,
+  onShowTarget,
 }: AgentIndicatorProps) {
   const { t } = useI18n();
   return (
@@ -167,6 +200,7 @@ export function AgentIndicator({
               confirmation={pendingConfirmation}
               onConfirm={onConfirm}
               onReject={onReject}
+              onShowTarget={onShowTarget}
             />
           )}
         </motion.div>

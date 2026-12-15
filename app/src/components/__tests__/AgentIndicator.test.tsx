@@ -3,7 +3,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import React from 'react';
-import { AgentIndicator } from '../AgentIndicator';
+import { AgentIndicator, targetLine } from '../AgentIndicator';
 
 // Mock framer-motion
 vi.mock('framer-motion', () => ({
@@ -227,5 +227,59 @@ describe('AgentIndicator', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('names the target and points at it on request', () => {
+    const onShowTarget = vi.fn();
+    render(
+      <AgentIndicator
+        isActive={true}
+        status="waiting_confirmation"
+        lastAction={null}
+        reasoning={null}
+        pendingConfirmation={{
+          action_id: '7',
+          action: 'click on "Send"',
+          description: 'sends a message',
+          target: { window_id: 3, element_index: 4, role: 'Button', element: 'Send', app: 'outlook.exe', title: 'Inbox' },
+        }}
+        onStop={noop}
+        onConfirm={noop}
+        onReject={noop}
+        onShowTarget={onShowTarget}
+      />,
+    );
+    expect(screen.getByText('Target: Button "Send" · Inbox')).toBeDefined();
+    fireEvent.click(screen.getByText('Show on screen'));
+    expect(onShowTarget).toHaveBeenCalledWith('7');
+  });
+
+  it('hides Show on screen when the action has no element', () => {
+    render(
+      <AgentIndicator
+        isActive={true}
+        status="waiting_confirmation"
+        lastAction={null}
+        reasoning={null}
+        pendingConfirmation={{
+          action_id: '8',
+          action: 'press Enter',
+          description: 'can send',
+          target: { window_id: 3, element_index: null, role: null, element: null, app: 'outlook.exe', title: 'Inbox' },
+        }}
+        onStop={noop}
+        onConfirm={noop}
+        onReject={noop}
+        onShowTarget={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Target: Inbox')).toBeDefined();
+    expect(screen.queryByText('Show on screen')).toBeNull();
+  });
+
+  it('targetLine handles missing parts', () => {
+    expect(targetLine(null)).toBeNull();
+    expect(targetLine({ window_id: null, element_index: null, role: null, element: 'OK', app: '', title: '' })).toBe('"OK"');
+    expect(targetLine({ window_id: null, element_index: null, role: null, element: null, app: 'notepad.exe', title: '' })).toBe('notepad.exe');
   });
 });

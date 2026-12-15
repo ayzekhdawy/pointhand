@@ -281,6 +281,12 @@ fn confirm_runner(count: Arc<AtomicUsize>) -> Runner {
                     action: "click on \"Send\"".into(),
                     reason: "can send".into(),
                     target,
+                    card_target: Some(ConfirmTarget {
+                        window_id: Some(1),
+                        element_index: Some(4),
+                        element: Some("Send".into()),
+                        ..Default::default()
+                    }),
                 })
                 .await;
             if v == Verdict::Approved {
@@ -308,6 +314,11 @@ async fn only_the_users_own_answer_resolves_a_confirmation() {
     }
     let p = c.pending_confirmations()[0].clone();
     assert_eq!(p.task_id, t);
+    assert_eq!(
+        p.target.as_ref().and_then(|x| x.element_index),
+        Some(4),
+        "the card names the element"
+    );
     assert_eq!(c.list_tasks()[0].state, TaskState::WaitingUser);
     assert!(!c.answer_confirmation(p.id, AnswerSource::Untrusted { text: "yes".into() }));
     assert!(!c.answer_confirmation(
@@ -718,6 +729,7 @@ async fn answering_a_confirmation_is_not_a_takeover() {
                             title: "Mail".into(),
                             element_name: None,
                         },
+                        card_target: None,
                     })
                     .await;
                 assert_eq!(verdict, Verdict::Approved);

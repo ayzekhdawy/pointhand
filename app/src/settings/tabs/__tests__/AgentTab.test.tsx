@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { invoke } from '@tauri-apps/api/core';
-import { AgentTab } from '../AgentTab';
+import { AgentTab, formatStreamMetrics } from '../AgentTab';
 import type { RawAppConfig } from '../../types';
 
 vi.mock('@tauri-apps/api/core', () => ({
@@ -104,4 +104,33 @@ describe('AgentTab API key', () => {
     await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('set_auto_resume', { enabled: true }));
     expect(toggle.getAttribute('aria-checked')).toBe('true');
   });
+
+  it('turns the live screen on with its size and shows metrics', async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'get_settings') return { live_stream_long_edge: '1024' };
+      if (cmd === 'get_live_stream') return { running: true, metrics: { frames_per_min: 12, bytes_per_min: 348160, median_latency_ms: 85, last_encode_ms: 20 } };
+      return undefined;
+    });
+    renderTab('ollama');
+    const toggle = await screen.findByRole('switch', { name: 'Watch the screen while tasks run' });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    await waitFor(() => expect((screen.getByLabelText('Frame size (long edge)') as HTMLSelectElement).value).toBe('1024'));
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith('set_live_stream', { settings: { enabled: true, long_edge: 1024, debug_recording: false } }),
+    );
+    expect(mockInvoke).toHaveBeenCalledWith('set_setting', { key: 'live_stream', value: 'true' });
+    expect(await screen.findByText(/12 frames · 340 KB in the last minute · median 85 ms/)).toBeTruthy();
+  });
+
+  it('debug recording is off by default and saved when turned on', async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => (cmd === 'get_settings' ? {} : undefined));
+    renderTab('ollama');
+    const rec = await screen.findByRole('switch', { name: 'Debug recording (saves frames to disk)' });
+    expect(rec.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(rec);
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('set_setting', { key: 'live_stream_debug', value: 'true' }));
+    expect(formatStreamMetrics(null)).toMatch(/Not running/);
+  });
 });
+

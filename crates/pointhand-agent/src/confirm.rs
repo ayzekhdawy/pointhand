@@ -13,6 +13,8 @@
 
 use std::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 use crate::policy::fold;
 
 pub const ECHO_WINDOW: Duration = Duration::from_millis(1500);
@@ -147,6 +149,19 @@ pub async fn wait_for_answer(
             },
         }
     }
+}
+
+/// What the confirmation card names as the target, and where PointHand can
+/// point at it on screen. Never carries a field's value.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ConfirmTarget {
+    pub window_id: Option<i64>,
+    /// Element number in the worker's latest list, when the action has one.
+    pub element_index: Option<u64>,
+    pub role: Option<String>,
+    pub element: Option<String>,
+    pub app: String,
+    pub title: String,
 }
 
 /// What the action will touch, captured when the question was asked.

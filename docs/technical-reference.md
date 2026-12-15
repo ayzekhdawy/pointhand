@@ -9,6 +9,7 @@ Implementation details and API conventions for the current alpha. See the [chang
 | --- | --- |
 | `client/` | TypeScript MCP server. Speaks JSON-lines to the host and returns PNG tool results as images and WAV tool results as audio. |
 | `crates/pointhand-core/` | Rust library: Windows, input, screenshots, accessibility, clipboard, speaker loopback, idle guard, allow-list, Escape stop, native overlay. Public API: `Session`, `dispatch`/`execute` (one host-protocol method), `InputGuard`, `Overlay`, `InputLock` and the stop functions. |
+| `crates/pointhand-stream/` | Live screen stream for the app: change detection on a 64×36 luminance thumbnail, frame rate control, JPEG encoding, UI summaries, a bounded in-memory ring and metrics. Pure engine over a `Source`; the app supplies the screen capture. |
 | `crates/pointhand-host/` | `pointhand-computer-use.exe`: argument parsing and the JSON-lines loop over `pointhand-core`. |
 | `pointhand/` | Python MCP server. Optional reference implementation with its own Python overlay. |
 | `scripts/` | `build-windows.ps1` (build + manifest), `mcp-smoke.mjs` (talk to the server like a real client). |
@@ -283,4 +284,23 @@ The desktop app's agent calls these through the in-process core; they are not MC
 Paths must be full paths (`%VAR%` is expanded); relative paths, `..` and device paths are refused. Writes, moves and deletes refuse any path that passes through a junction or symbolic link.
 
 Risk classes (agent policy, `crates/pointhand-agent/src/paths.rs`): reads are R0 except private data (R2); changes inside the scope folders are R1, elsewhere R2; every delete and every `process_stop` is R2; changing private data, Windows or Program Files is R3. `open_url` for http/https and `open_path` inside the scope are R1; opening a program (`.exe`, `.ps1`, `.lnk` and similar) is R2. The default scope is `%USERPROFILE%\Documents\PointHand Workspace`.
+
+## Live screen stream (app)
+
+`crates/pointhand-stream` turns capture-on-request into a cheap, privacy-safe stream. The desktop app starts it while a task is unfinished and **Settings → Agent → Live screen** is on (off by default).
+
+| Piece | Behaviour |
+|---|---|
+| Sampling | Monitor under the foreground window, every 200 ms, through the core's visible-composite capture (PointHand's overlay and, while tasks run, its own windows are excluded from capture). |
+| Change detection | 64×36 average-luminance cells compared with the last frame sent. A cell counts at a difference of 6 or more, and one cell is enough (about 30×30 px at 1080p, so one typed character counts). Cells under the pointer, both now and in the frame last sent, are ignored. |
+| Rate | Changed frames at most `max_fps` (1.0). Forced frames 150 ms and 600 ms after each input action. A heartbeat at `idle_fps` (0.2, one every 5 s). |
+| Encoding | Box-filter scale to a long edge of 768 / 1024 / 1280 (default) / 1600 px, then baseline JPEG quality 70. JFIF header only: no EXIF, no names. |
+| UI summary | After a changed or after-action frame, at most two a second and only when the text changed: window title and process, focused element, and up to 30 interactive controls with their numbers. Password fields show "(password, hidden)" and never a value. |
+| Memory | The last 20 frames in a ring; events to the reader through a bounded channel (32), dropped and counted when nobody reads them. |
+| Disk | Nothing, unless debug recording is on. That writes `frame-NNNNNN.jpg` to `stream-debug` in the app data folder, and the minibar shows a red dot. |
+| Metrics | Frames and bytes in the last minute, median capture-to-JPEG time and the last encode time (Settings → Agent → Live screen). |
+
+API: `StreamHandle::start(source, config)` returns the handle and a `tokio::sync::mpsc::Receiver<PerceptionEvent>` (wrap it in `ReceiverStream` for a `Stream`). `PerceptionEvent` is `Frame { jpeg, ts, region, scale, width, height }`, `UiSummary { text, ts }` or `ActionMarker { action_id, ts }`. The handle also has `mark_action`, `latest_frame`, `metrics` and `stop` (dropping it stops the thread).
+
+Not yet: sampling uses the core's capture call rather than a dedicated Direct3D frame pool, and UI summaries are read after changes rather than from UI Automation focus and structure events. The worker still takes its own window screenshot each step and does not use the stream's latest frame yet. Measured numbers for a 1080p screen go in `docs/perf.md`.
 

@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use base64::Engine;
-use pointhand_agent::confirm::AnswerSource;
+use pointhand_agent::confirm::{AnswerSource, ConfirmTarget};
 use pointhand_agent::coordinator::board::{TaskEvent, TaskRecord, TaskState, TaskStore};
 use pointhand_agent::coordinator::lease::Priority;
 use pointhand_agent::coordinator::{
@@ -22,6 +22,7 @@ use pointhand_agent::coordinator::{
 use pointhand_agent::observe::{fit_long_edge, parse_focus, parse_tree, Observation};
 use pointhand_agent::policy::{ActionContext, ElementInfo, Policy, WindowInfo};
 use pointhand_agent::provider::{HttpStepProvider, ProviderKind, TextSink, Transport};
+use pointhand_agent::tools::{needs, Needs};
 use pointhand_agent::verify::FocusState;
 use pointhand_agent::worker::{Executor, Outcome, Worker, WorkerConfig};
 use rusqlite::{params, Connection};
@@ -310,7 +311,7 @@ fn str_field<'a>(v: &'a Value, key: &str) -> &'a str {
 }
 
 /// The tree text, whether the host sent one string or a list of lines.
-fn tree_text(state: &Value) -> String {
+pub(crate) fn tree_text(state: &Value) -> String {
     match state.pointer("/accessibility/tree") {
         Some(Value::String(s)) => s.clone(),
         Some(Value::Array(lines)) => lines
@@ -430,7 +431,12 @@ impl Executor for HostExecutor {
         if let (Some(o), Some(id)) = (args.as_object_mut(), current) {
             o.entry("window_id").or_insert(json!(id));
         }
-        host(tool, args).await.map(compact_result)
+        let input = !matches!(needs(tool, &args), Needs::None);
+        let result = host(tool, args).await.map(compact_result);
+        if input {
+            crate::live_stream::mark_action();
+        }
+        result
     }
 
     fn takeovers(&self) -> u64 {
@@ -672,6 +678,7 @@ fn control_loop(rt: Arc<TaskRuntime>) {
         // Input counts as a takeover only while a task is acting, not while
         // it waits for the user's answer.
         crate::pointhand_bridge::set_agent_active(rt.acting());
+        crate::live_stream::tick(running);
         let escapes = crate::pointhand_bridge::escapes();
         let tick = control_tick(
             crate::pointhand_bridge::is_stopped(),
@@ -836,6 +843,42 @@ pub fn pending_questions(runtime: Rt<'_>) -> Vec<PendingQuestion> {
     runtime.coordinator.pending_questions()
 }
 
+/// Annotation id of the brief "here it is" spotlight.
+pub const PEEK_MARK: &str = "ph-confirm-peek";
+/// How long the spotlight stays.
+pub const PEEK_MS: u64 = 1600;
+
+/// The annotation that points at a confirmation's target: a spotlight on the
+/// element for a moment. None when the action has no element number.
+pub fn peek_params(target: &ConfirmTarget) -> Option<Value> {
+    let (Some(window_id), Some(index)) = (target.window_id, target.element_index) else {
+        return None;
+    };
+    Some(json!({
+        "window_id": window_id,
+        "annotations": [
+            { "id": PEEK_MARK, "kind": "spotlight", "element_index": index, "ttl_ms": PEEK_MS },
+        ],
+    }))
+}
+
+/// "Show on screen" on the confirmation card: points at the target again.
+/// Shows only; sends no input. Returns false when there is nothing to show.
+#[tauri::command]
+pub async fn show_confirmation_target(runtime: Rt<'_>, id: u64) -> Result<bool, String> {
+    let target = runtime
+        .coordinator
+        .pending_confirmations()
+        .into_iter()
+        .find(|p| p.id == id)
+        .and_then(|p| p.target);
+    let Some(params) = target.as_ref().and_then(peek_params) else {
+        return Ok(false);
+    };
+    host("annotate", params).await?;
+    Ok(true)
+}
+
 /// A click on Approve or Reject. Only clicks and the user's own words count
 /// as consent; see `pointhand_agent::confirm`.
 #[tauri::command]
@@ -947,6 +990,22 @@ mod tests {
         assert!(!control_tick(true, false, 0, 0).stop_all);
         let t = control_tick(false, false, 3, 2);
         assert!(t.reject_pending && !t.stop_all);
+    }
+
+    #[test]
+    fn peek_needs_window_and_element() {
+        let mut t = ConfirmTarget {
+            window_id: Some(9),
+            element_index: Some(3),
+            ..Default::default()
+        };
+        let p = peek_params(&t).unwrap();
+        assert_eq!(p["window_id"], 9);
+        assert_eq!(p["annotations"][0]["kind"], "spotlight");
+        assert_eq!(p["annotations"][0]["element_index"], 3);
+        assert_eq!(p["annotations"][0]["ttl_ms"], PEEK_MS);
+        t.element_index = None;
+        assert!(peek_params(&t).is_none());
     }
 
     #[test]

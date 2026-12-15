@@ -8,6 +8,8 @@ The native host pauses for physical-input idle before an action starts. By defau
 
 The desktop app's native system tools (files, processes, registry and environment reads) never start a shell. They mask secret-looking values, refuse writes through junctions and links, delete to the Recycle Bin unless told otherwise, never stop session-critical processes, and follow the risk classes in `docs/technical-reference.md`: private data (keys, browser profiles, password managers, PointHand's own settings) and Windows system folders are never changed.
 
+The live screen stream (Settings → Agent → Live screen) is off by default and runs only while a task is unfinished. Frames and UI summaries stay in memory (the last 20 frames) and are never written to disk unless debug recording is on, which shows a red dot on the minibar. Password fields are never described, and JPEGs carry no metadata.
+
 The overlay is excluded from capture by default and does not accept clicks. This is a capture behavior for PointHand's own UI, not protection for other desktop content. Secure-desktop input is refused.
 
 Do not include `.scratch/`, environment files, logs, checkpoints or personal screenshots in public reports. Report suspected vulnerabilities through [GitHub private vulnerability reporting](https://github.com/ayzekhdawy/pointhand/security/advisories/new). Do not disclose reproduction data in public issues before coordinated review.

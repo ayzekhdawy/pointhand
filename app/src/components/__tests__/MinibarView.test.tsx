@@ -92,4 +92,12 @@ describe('MinibarView', () => {
     );
     expect(screen.getByRole('button', { name: 'Resume all' }).getAttribute('aria-pressed')).toBe('true');
   });
+
+  it('shows a red dot only while debug recording saves frames', () => {
+    const { rerender } = render(<MinibarView status="executing" lastMessage={null} onClick={vi.fn()} running />);
+    expect(screen.queryByRole('img', { name: 'Saving screen frames for debugging' })).toBeNull();
+    rerender(<MinibarView status="executing" lastMessage={null} onClick={vi.fn()} running recording />);
+    expect(screen.getByRole('img', { name: 'Saving screen frames for debugging' })).toBeTruthy();
+  });
 });
+
