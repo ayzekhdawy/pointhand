@@ -174,6 +174,23 @@ describe('App', () => {
     expect(invoke).toHaveBeenCalledWith('notify_overlay_hidden');
   });
 
+  it('Ctrl+Shift+P toggles the development frame meter', async () => {
+    render(<App />);
+    await act(async () => {});
+    await showOverlay();
+    // The shared synchronous rAF shim would loop forever in the meter.
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
+    act(() => {
+      fireEvent.keyDown(window, { key: 'P', ctrlKey: true, shiftKey: true });
+    });
+    expect(screen.getByRole('status', { name: 'Frame meter' })).toBeInTheDocument();
+    act(() => {
+      fireEvent.keyDown(window, { key: 'P', ctrlKey: true, shiftKey: true });
+    });
+    expect(screen.queryByRole('status', { name: 'Frame meter' })).toBeNull();
+    raf.mockRestore();
+  });
+
   it('completes a full conversation turn', async () => {
     render(<App />);
     await act(async () => {});
@@ -2033,7 +2050,7 @@ describe('App', () => {
         '[class*="flex flex-col w-full shrink-0"]',
       )!;
       expect(askBarWrapper.classList.contains('ring-2')).toBe(true);
-      expect(askBarWrapper.classList.contains('ring-red-500/60')).toBe(false);
+      expect(askBarWrapper.classList.contains('ring-[rgb(var(--ph-rgb-danger)/0.6)]')).toBe(false);
     });
 
     it('dragOver shows red ring and max label when already at max images', async () => {
@@ -2072,7 +2089,7 @@ describe('App', () => {
       const askBarWrapper = document.querySelector(
         '[class*="flex flex-col w-full shrink-0"]',
       )!;
-      expect(askBarWrapper.classList.contains('ring-red-500/60')).toBe(true);
+      expect(askBarWrapper.classList.contains('ring-[rgb(var(--ph-rgb-danger)/0.6)]')).toBe(true);
       expect(screen.getByText('Max 3 images')).toBeInTheDocument();
     });
 

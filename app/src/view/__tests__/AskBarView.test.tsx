@@ -513,7 +513,7 @@ describe('AskBarView', () => {
       );
       const wrapper = container.firstElementChild!;
       expect(wrapper.classList.contains('ring-2')).toBe(true);
-      expect(wrapper.classList.contains('ring-red-500/60')).toBe(false);
+      expect(wrapper.classList.contains('ring-[rgb(var(--ph-rgb-danger)/0.6)]')).toBe(false);
     });
 
     it('does not apply ring when isDragOver is undefined', () => {
@@ -549,7 +549,7 @@ describe('AskBarView', () => {
       );
       const wrapper = container.firstElementChild!;
       expect(wrapper.classList.contains('ring-2')).toBe(true);
-      expect(wrapper.classList.contains('ring-red-500/60')).toBe(true);
+      expect(wrapper.classList.contains('ring-[rgb(var(--ph-rgb-danger)/0.6)]')).toBe(true);
     });
 
     it('shows "Max 3 images" label when isDragOver is "max"', () => {
@@ -1481,7 +1481,7 @@ describe('AskBarView', () => {
         />,
       );
       const mirror = container.querySelector('[aria-hidden="true"]');
-      const highlighted = mirror!.querySelector('.text-violet-400');
+      const highlighted = mirror!.querySelector('[class~="text-[var(--ph-color-thinking)]"]');
       expect(highlighted).not.toBeNull();
       expect(highlighted!.textContent).toBe('/screen');
     });
@@ -1500,7 +1500,7 @@ describe('AskBarView', () => {
         />,
       );
       const mirror = container.querySelector('[aria-hidden="true"]');
-      const highlighted = mirror!.querySelectorAll('.text-violet-400');
+      const highlighted = mirror!.querySelectorAll('[class~="text-[var(--ph-color-thinking)]"]');
       expect(highlighted).toHaveLength(2);
       expect(highlighted[0].textContent).toBe('/screen');
       expect(highlighted[1].textContent).toBe('/think');
@@ -1520,7 +1520,7 @@ describe('AskBarView', () => {
         />,
       );
       const mirror = container.querySelector('[aria-hidden="true"]');
-      expect(mirror!.querySelector('.text-violet-400')).toBeNull();
+      expect(mirror!.querySelector('[class~="text-[var(--ph-color-thinking)]"]')).toBeNull();
       expect(mirror!.textContent).toBe('/screensaver is nice');
     });
 
@@ -1538,7 +1538,7 @@ describe('AskBarView', () => {
         />,
       );
       const mirror = container.querySelector('[aria-hidden="true"]');
-      expect(mirror!.querySelector('.text-violet-400')).toBeNull();
+      expect(mirror!.querySelector('[class~="text-[var(--ph-color-thinking)]"]')).toBeNull();
       expect(mirror!.textContent).toBe('hello world');
     });
 

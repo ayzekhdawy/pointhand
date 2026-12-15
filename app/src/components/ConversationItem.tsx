@@ -75,7 +75,7 @@ export const ConversationItem = memo(function ConversationItem({
         type="button"
         onClick={() => onDelete(conversation.id)}
         aria-label="Delete conversation"
-        className="shrink-0 mr-2 p-1 rounded text-text-secondary opacity-0 group-hover:opacity-100 hover:text-red-400 hover:bg-red-500/10 transition-colors duration-150 cursor-pointer"
+        className="shrink-0 mr-2 p-1 rounded text-text-secondary opacity-0 group-hover:opacity-100 hover:text-[var(--ph-color-danger)] hover:bg-[rgb(var(--ph-rgb-danger)/0.1)] transition-colors duration-150 cursor-pointer"
       >
         {DELETE_ICON}
       </button>

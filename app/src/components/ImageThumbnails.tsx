@@ -93,7 +93,7 @@ export function ImageThumbnails({
                 type="button"
                 onClick={() => onRemove(item.id)}
                 aria-label="Remove image"
-                className="absolute -top-1.5 -right-1.5 w-5 h-5 flex items-center justify-center rounded-full bg-neutral border border-surface-border text-text-secondary hover:text-red-400 hover:border-red-400/40 transition-colors opacity-0 group-hover:opacity-100 cursor-pointer"
+                className="absolute -top-1.5 -right-1.5 w-5 h-5 flex items-center justify-center rounded-full bg-neutral border border-surface-border text-text-secondary hover:text-[var(--ph-color-danger)] hover:border-[rgb(var(--ph-rgb-danger)/0.4)] transition-colors opacity-0 group-hover:opacity-100 cursor-pointer"
               >
                 <svg
                   width="8"

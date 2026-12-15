@@ -44,19 +44,19 @@ describe('MinibarView', () => {
 
   it('should render with idle status dot', () => {
     render(<MinibarView status="idle" lastMessage={null} onClick={() => {}} />);
-    const dot = document.querySelector('.bg-emerald-400');
+    const dot = document.querySelector('[class~="bg-[var(--ph-color-success)]"]');
     expect(dot).not.toBeNull();
   });
 
   it('should render with executing status dot', () => {
     render(<MinibarView status="executing" lastMessage={null} onClick={() => {}} />);
-    const dot = document.querySelector('.bg-amber-400');
+    const dot = document.querySelector('[class~="bg-[var(--ph-color-warning)]"]');
     expect(dot).not.toBeNull();
   });
 
   it('should render with error status dot', () => {
     render(<MinibarView status="error" lastMessage={null} onClick={() => {}} />);
-    const dot = document.querySelector('.bg-red-400');
+    const dot = document.querySelector('[class~="bg-[var(--ph-color-danger)]"]');
     expect(dot).not.toBeNull();
   });
 

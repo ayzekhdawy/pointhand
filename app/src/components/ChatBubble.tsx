@@ -241,8 +241,8 @@ export function ChatBubble({
                     key={w}
                     className={`text-[10px] px-1.5 py-0.5 rounded ${
                       severity === 'error'
-                        ? 'bg-red-900/30 text-red-400'
-                        : 'bg-amber-900/30 text-amber-400'
+                        ? 'bg-[rgb(var(--ph-rgb-danger)/0.15)] text-[var(--ph-color-danger)]'
+                        : 'bg-[rgb(var(--ph-rgb-warning)/0.15)] text-[var(--ph-color-warning)]'
                     }`}
                   >
                     {label}
@@ -272,7 +272,7 @@ export function ChatBubble({
                   href={s.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[10px] px-2 py-0.5 rounded bg-white/5 text-blue-400 hover:bg-white/10 truncate max-w-[200px]"
+                  className="text-[10px] px-2 py-0.5 rounded bg-white/5 text-[var(--ph-color-info)] hover:bg-white/10 truncate max-w-[200px]"
                   title={s.url}
                 >
                   {s.title}

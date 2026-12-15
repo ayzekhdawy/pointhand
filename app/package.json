@@ -1,7 +1,7 @@
 {
   "name": "pointhand-app",
   "version": "0.2.0",
-  "description": "PointHand desktop app for Windows (ported from PointHand)",
+  "description": "PointHand desktop app for Windows",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -17,7 +17,7 @@
     "build:all": "bun run build:frontend && bun run build:backend",
     "preview": "vite preview",
     "tauri": "tauri",
-    "lint:frontend": "eslint src",
+    "lint:frontend": "eslint src && node scripts/check-ui-tokens.mjs",
     "lint:backend": "cd src-tauri && cargo clippy -- -D warnings",
     "lint": "bun run lint:frontend && bun run lint:backend",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" && cd src-tauri && cargo fmt",
@@ -65,6 +65,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
     "@vitest/coverage-v8": "^4.1.2",
+    "axe-core": "4.14.1",
     "eslint": "^10.1.0",
     "globals": "^17.4.0",
     "jsdom": "^29.0.1",

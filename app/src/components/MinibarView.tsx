@@ -11,16 +11,16 @@ interface MinibarViewProps {
 }
 
 const statusDotColors: Record<string, string> = {
-  idle: 'bg-emerald-400',
-  capturing: 'bg-amber-400',
-  analyzing: 'bg-amber-400',
-  executing: 'bg-amber-400',
-  done: 'bg-emerald-400',
-  error: 'bg-red-400',
+  idle: 'bg-[var(--ph-color-success)]',
+  capturing: 'bg-[var(--ph-color-warning)]',
+  analyzing: 'bg-[var(--ph-color-warning)]',
+  executing: 'bg-[var(--ph-color-warning)]',
+  done: 'bg-[var(--ph-color-success)]',
+  error: 'bg-[var(--ph-color-danger)]',
 };
 
 export function MinibarView({ status, onClick }: MinibarViewProps) {
-  const dotColor = status ? statusDotColors[status] ?? 'bg-neutral-400' : 'bg-emerald-400';
+  const dotColor = status ? statusDotColors[status] ?? 'bg-[var(--ph-color-text-secondary)]' : 'bg-[var(--ph-color-success)]';
   const isPulsing = status === 'executing' || status === 'analyzing' || status === 'capturing';
 
   const handlePointerDown = (e: React.PointerEvent) => {

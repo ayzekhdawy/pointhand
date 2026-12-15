@@ -324,8 +324,8 @@ export function SettingsView({ modelConfig, onClose, isStandalone }: SettingsVie
 
       {/* Footer */}
       <div className="px-5 py-3 border-t border-surface-border flex items-center justify-between shrink-0">
-        {error && <span className="text-xs text-red-400">{error}</span>}
-        {success && <span className="text-xs text-emerald-400">{success}</span>}
+        {error && <span className="text-xs text-[var(--ph-color-danger)]">{error}</span>}
+        {success && <span className="text-xs text-[var(--ph-color-success)]">{success}</span>}
         {!error && !success && <span />}
         <button onClick={handleSave} disabled={saving} className="px-5 py-1.5 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary/90 disabled:opacity-50 transition-colors">
           {saving ? 'Saving...' : 'Save'}

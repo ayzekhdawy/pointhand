@@ -181,7 +181,7 @@ export function renderHighlightedText(text: string): React.ReactNode {
       );
     }
     parts.push(
-      <span key={parts.length} className="text-violet-400">
+      <span key={parts.length} className="text-[var(--ph-color-thinking)]">
         {matchedTrigger}
       </span>,
     );
@@ -523,7 +523,7 @@ export function AskBarView({
   const showMaxLabel = isDragOver === 'max' || (pasteMaxError && !isDragOver);
   const ringClass =
     isDragOver === 'max'
-      ? 'ring-2 ring-red-500/60 ring-inset rounded-lg'
+      ? 'ring-2 ring-[rgb(var(--ph-rgb-danger)/0.6)] ring-inset rounded-lg'
       : isDragOver === 'normal'
         ? 'ring-2 ring-primary/40 ring-inset rounded-lg'
         : '';
@@ -544,7 +544,7 @@ export function AskBarView({
         </div>
       )}
       {showMaxLabel && (
-        <p className="px-4 pt-2 pb-0 text-xs text-red-400">Max 3 images</p>
+        <p className="px-4 pt-2 pb-0 text-xs text-[var(--ph-color-danger)]">Max 3 images</p>
       )}
       {attachedImages.length > 0 && (
         <div className="px-4 pt-2 pb-0">
@@ -684,7 +684,7 @@ export function AskBarView({
             whileTap={canSubmit || isBusy ? { scale: 0.92 } : undefined}
             className={`shrink-0 w-9 h-9 rounded-lg flex items-center justify-center transition-colors duration-200 ${
               isBusy
-                ? 'stop-btn-ring bg-red-500/10 text-red-400 cursor-pointer'
+                ? 'stop-btn-ring bg-[rgb(var(--ph-rgb-danger)/0.1)] text-[var(--ph-color-danger)] cursor-pointer'
                 : canSubmit
                   ? 'bg-primary text-neutral cursor-pointer'
                   : 'bg-surface-elevated text-text-secondary cursor-default'

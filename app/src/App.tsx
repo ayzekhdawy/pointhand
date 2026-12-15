@@ -22,6 +22,7 @@ import { useAgentMode } from './hooks/useAgentMode';
 import { useModelSelection } from './hooks/useModelSelection';
 import { AgentIndicator } from './components/AgentIndicator';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
+import { PerfOverlay } from './components/PerfOverlay';
 import { TipBar } from './components/TipBar';
 import { useTips } from './hooks/useTips';
 import { MinibarView } from './components/MinibarView';
@@ -1417,6 +1418,8 @@ function App() {
 
   /** Ctrl+/ shortcuts list. While it is open, Escape closes it, not the overlay. */
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  /** Development-only frame meter (Ctrl+Shift+P). */
+  const [perfOverlay, setPerfOverlay] = useState(false);
 
   /** Global keyboard shortcuts: Escape/Ctrl+W hides overlay; Ctrl+N/S/H/Ctrl+Shift+C for actions; Ctrl+/ lists them. */
   useEffect(() => {
@@ -1424,6 +1427,11 @@ function App() {
       if ((e.metaKey || e.ctrlKey) && e.key === '/') {
         e.preventDefault();
         setShortcutsOpen((open) => !open);
+        return;
+      }
+      if (import.meta.env.DEV && e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        setPerfOverlay((on) => !on);
         return;
       }
       if (shortcutsOpen) return;
@@ -1673,8 +1681,8 @@ function App() {
                 {/* Capture error banner: shown when /screen capture fails so
                     the user knows why the message was not sent. */}
                 {captureError && (
-                  <div className="px-4 py-2 border-t border-red-900/30">
-                    <p className="text-red-400 text-xs leading-relaxed">
+                  <div className="px-4 py-2 border-t border-[rgb(var(--ph-rgb-danger)/0.3)]">
+                    <p className="text-[var(--ph-color-danger)] text-xs leading-relaxed">
                       {captureError}
                     </p>
                   </div>
@@ -1689,6 +1697,7 @@ function App() {
                 />
 
                 <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+                {perfOverlay && <PerfOverlay />}
 
                 {/* Agent mode indicator — shown when agent is active */}
                 <AgentIndicator
