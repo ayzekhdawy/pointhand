@@ -7,7 +7,7 @@
 import { useState, useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 
-import { Section, TextField, Dropdown } from '../components';
+import { Section, TextField, Dropdown, Toggle } from '../components';
 import { SaveField } from '../components/SaveField';
 import { configHelp } from '../configHelpers';
 import type { RawAppConfig } from '../types';
@@ -33,6 +33,7 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
 
   const [hasKey, setHasKey] = useState(false);
   const [maxWorkers, setMaxWorkers] = useState('2');
+  const [autoResume, setAutoResume] = useState(true);
 
   useEffect(() => {
     let alive = true;
@@ -40,6 +41,7 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
       try {
         const s = await invoke<Record<string, string>>('get_settings');
         if (alive && s && s['agent_max_workers']) setMaxWorkers(s['agent_max_workers']);
+        if (alive && s && s['agent_auto_resume'] === 'false') setAutoResume(false);
       } catch {
         // defaults
       }
@@ -51,6 +53,16 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
     setMaxWorkers(value);
     try {
       await invoke('set_setting', { key: 'agent_max_workers', value });
+    } catch {
+      // ignore
+    }
+  }
+
+  async function saveAutoResume(next: boolean) {
+    setAutoResume(next);
+    try {
+      await invoke('set_setting', { key: 'agent_auto_resume', value: next ? 'true' : 'false' });
+      await invoke('set_auto_resume', { enabled: next });
     } catch {
       // ignore
     }
@@ -179,6 +191,19 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
           </select>
           <span className="text-xs" style={{ color: 'var(--ph-color-text-secondary)' }}>
             Only one task uses the mouse and keyboard at a time; the others wait or work in the background. Applies after restart.
+          </span>
+          <div className="flex items-center justify-between gap-3 mt-2">
+            <span id="agent-auto-resume-label" className="text-xs font-medium" style={{ color: 'var(--ph-color-text-secondary)' }}>
+              Continue by itself when I stop using the mouse
+            </span>
+            <Toggle
+              checked={autoResume}
+              onChange={(next) => void saveAutoResume(next)}
+              ariaLabel="Continue by itself when I stop using the mouse"
+            />
+          </div>
+          <span className="text-xs" style={{ color: 'var(--ph-color-text-secondary)' }}>
+            Touching the mouse or keyboard always pauses the agent. When this is on, it carries on 1.5 seconds after you stop; when off, press Resume. Press Escape twice to stop everything.
           </span>
         </div>
       </Section>

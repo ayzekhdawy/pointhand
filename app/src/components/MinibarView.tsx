@@ -3,11 +3,18 @@
 import { motion } from 'framer-motion';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { AgentStatus } from '../hooks/useAgentMode';
+import { useI18n } from '../i18n';
 
 interface MinibarViewProps {
   status: AgentStatus | null;
   lastMessage: string | null;
   onClick: () => void;
+  /** Tasks are running: show Stop and Pause/Resume. */
+  running?: boolean;
+  /** Every running task is paused. */
+  paused?: boolean;
+  onStop?: () => void;
+  onPauseToggle?: () => void;
 }
 
 const statusDotColors: Record<string, string> = {
@@ -19,7 +26,11 @@ const statusDotColors: Record<string, string> = {
   error: 'bg-[var(--ph-color-danger)]',
 };
 
-export function MinibarView({ status, onClick }: MinibarViewProps) {
+const cornerBtn =
+  'absolute w-5 h-5 rounded-full flex items-center justify-center text-[9px] leading-none text-white shadow focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ph-color-text)] cursor-pointer';
+
+export function MinibarView({ status, onClick, running = false, paused = false, onStop, onPauseToggle }: MinibarViewProps) {
+  const { t } = useI18n();
   const dotColor = status ? statusDotColors[status] ?? 'bg-[var(--ph-color-text-secondary)]' : 'bg-[var(--ph-color-success)]';
   const isPulsing = status === 'executing' || status === 'analyzing' || status === 'capturing';
 
@@ -59,6 +70,9 @@ export function MinibarView({ status, onClick }: MinibarViewProps) {
     window.addEventListener('pointerup', onUp);
   };
 
+  // The corner buttons must not start a drag or restore the window.
+  const own = (e: React.PointerEvent) => e.stopPropagation();
+
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.8 }}
@@ -78,6 +92,37 @@ export function MinibarView({ status, onClick }: MinibarViewProps) {
       <span
         className={`absolute top-0 right-0 w-3 h-3 rounded-full ${dotColor} border-2 border-surface-base ${isPulsing ? 'animate-pulse' : ''}`}
       />
+      {running && onStop ? (
+        <button
+          type="button"
+          aria-label={t('tasks.stopAll')}
+          title={t('tasks.stopAll')}
+          onPointerDown={own}
+          onClick={(e) => {
+            e.stopPropagation();
+            onStop();
+          }}
+          className={`${cornerBtn} bottom-0 right-0 bg-[var(--ph-color-danger)]`}
+        >
+          <span aria-hidden="true" className="block w-2 h-2 bg-white rounded-[1px]" />
+        </button>
+      ) : null}
+      {running && onPauseToggle ? (
+        <button
+          type="button"
+          aria-label={paused ? t('tasks.resumeAll') : t('tasks.pauseAll')}
+          title={paused ? t('tasks.resumeAll') : t('tasks.pauseAll')}
+          aria-pressed={paused}
+          onPointerDown={own}
+          onClick={(e) => {
+            e.stopPropagation();
+            onPauseToggle();
+          }}
+          className={`${cornerBtn} bottom-0 left-0 bg-[var(--ph-color-warning)]`}
+        >
+          <span aria-hidden="true">{paused ? '▶' : '❚❚'}</span>
+        </button>
+      ) : null}
     </motion.div>
   );
 }

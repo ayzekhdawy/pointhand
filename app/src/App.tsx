@@ -23,6 +23,7 @@ import { useModelSelection } from './hooks/useModelSelection';
 import { AgentIndicator } from './components/AgentIndicator';
 import { TasksPanel } from './components/TasksPanel';
 import { useTasks } from './hooks/useTasks';
+import { useI18n } from './i18n';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { PerfOverlay } from './components/PerfOverlay';
 import { TipBar } from './components/TipBar';
@@ -253,6 +254,22 @@ function App() {
   const modelSelection = useModelSelection();
 
   const taskBoard = useTasks();
+  const i18n = useI18n();
+  // Summoning PointHand while tasks run puts focus on Stop all.
+  const [stopFocusToken, setStopFocusToken] = useState(0);
+  const tasksRunningRef = useRef(false);
+  tasksRunningRef.current = taskBoard.active.length > 0;
+  // The screen label shown while the user has control, in the UI language.
+  const takeoverLabel = i18n.t('tasks.takeover');
+  useEffect(() => {
+    void (async () => {
+      try {
+        await invoke('set_takeover_notice_text', { text: takeoverLabel });
+      } catch {
+        // No task runtime (not Windows).
+      }
+    })();
+  }, [takeoverLabel]);
   const agentMode = useAgentMode(modelSelection.active
     ? { active: modelSelection.active }
     : null);
@@ -1340,6 +1357,7 @@ function App() {
         OVERLAY_VISIBILITY_EVENT,
         ({ payload }) => {
           if (payload.state === 'show') {
+            if (tasksRunningRef.current) setStopFocusToken((n) => n + 1);
             replayEntranceAnimation(
               payload.selected_text ?? null,
               payload.window_x ?? null,
@@ -1724,6 +1742,8 @@ function App() {
                   onResume={(id) => void taskBoard.resume(id)}
                   onStopAll={() => void taskBoard.stopAll()}
                   onAnswer={(id, a) => void taskBoard.answer(id, a)}
+                  takenOver={taskBoard.takenOver}
+                  stopFocusToken={stopFocusToken}
                 />
 
                 {/* Tip Bar — shown in chat mode */}
@@ -1793,6 +1813,10 @@ function App() {
         <MinibarView
           status={agentMode.isActive ? agentMode.status : null}
           lastMessage={agentMode.reasoning}
+          running={taskBoard.active.length > 0}
+          paused={taskBoard.allPaused}
+          onStop={() => void taskBoard.stopAll()}
+          onPauseToggle={() => void (taskBoard.allPaused ? taskBoard.resumeAll() : taskBoard.pauseAll())}
           onClick={() => {
             void invoke('exit_minibar_size');
             setOverlayState('visible');

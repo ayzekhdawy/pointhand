@@ -7,8 +7,8 @@ import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 const exe=fileURLToPath(new URL('../bin/windows/x64/pointhand-computer-use.exe',import.meta.url));
-function session(){
- const child=spawn(exe,[],{stdio:['pipe','pipe','pipe'],windowsHide:true,env:{...process.env,POINTHAND_OVERLAY:'0'}});
+function session(env={}){
+ const child=spawn(exe,[],{stdio:['pipe','pipe','pipe'],windowsHide:true,env:{...process.env,POINTHAND_OVERLAY:'0',...env}});
  const waiters=new Map();let next=1;
  createInterface({input:child.stdout}).on('line',line=>{const response=JSON.parse(line);const waiter=waiters.get(response.id);if(waiter){waiters.delete(response.id);clearTimeout(waiter.timer);waiter.resolve(response);}});
  const fail=error=>{for(const waiter of waiters.values()){clearTimeout(waiter.timer);waiter.reject(error);}waiters.clear();};
@@ -44,6 +44,18 @@ test('invalid stroke requests fail before desktop input',async()=>{
   assert.match((await host.call('clipboard_write',{})).error,/missing text/);
   const status=await host.call('overlay_status');assert.equal(status.result.enabled,false);assert.equal(status.result.ready,false);
   const batch=await host.call('batch',{actions:[{action:'unknown'},{action:'wait',seconds:0}]});assert.equal(batch.result.length,1);assert.equal(batch.result[0].ok,false);
+ }finally{await host.close();}
+});
+test('MCP default keeps single-Escape stop and no takeover',async()=>{
+ const host=session({POINTHAND_STOP_MODE:'',POINTHAND_TAKEOVER:''});try{
+  const g=(await host.call('guard_status')).result;
+  assert.equal(g.stop_mode,'single');assert.equal(g.takeover,false);assert.equal(g.takeovers,0);assert.equal(g.logs_input_content,false);
+ }finally{await host.close();}
+});
+test('takeover and double-Escape are opt-in for MCP',async()=>{
+ const host=session({POINTHAND_STOP_MODE:'double',POINTHAND_TAKEOVER:'1'});try{
+  const g=(await host.call('guard_status')).result;
+  assert.equal(g.stop_mode,'double');assert.equal(g.takeover,true);
  }finally{await host.close();}
 });
 test('EOF exits cleanly',async()=>{

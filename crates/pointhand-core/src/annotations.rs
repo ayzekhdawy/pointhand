@@ -858,7 +858,7 @@ mod tests {
         assert_eq!(c.alpha_at(50, 80), 255);
         assert_eq!(c.alpha_at(100, 80), 0);
         // Premultiplied: colour never exceeds alpha.
-        for p in c.pixels.chunks_exact(4) {
+        for p in c.pixels.as_chunks::<4>().0 {
             assert!(p[..3].iter().all(|v| *v <= p[3]));
         }
         let arrow = ann(json!({ "kind": "arrow", "from": [20, 20], "to": [200, 120] }));

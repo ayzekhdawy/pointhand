@@ -19,8 +19,9 @@ pub mod memory;
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -68,6 +69,12 @@ pub enum CoordinatorEvent {
         success: bool,
         summary: String,
     },
+    /// The user took the mouse or keyboard (`paused: true`) or the task got
+    /// control back (`paused: false`).
+    UserTakeover {
+        task_id: u64,
+        paused: bool,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -96,6 +103,8 @@ pub struct TaskHandle {
     pub cancel: CancellationToken,
     paused: watch::Receiver<bool>,
     inner: Arc<Inner>,
+    /// Takeover count this task has already handled (`u64::MAX` = none yet).
+    seen_takeovers: Arc<AtomicU64>,
 }
 
 pub type Runner =
@@ -116,6 +125,8 @@ struct Inner {
     confirmations: Mutex<HashMap<u64, (PendingConfirmation, oneshot::Sender<Verdict>)>>,
     questions: Responder<PendingQuestion>,
     ids: AtomicU64,
+    auto_resume: AtomicBool,
+    resume_after_ms: AtomicU64,
 }
 
 impl Inner {
@@ -187,9 +198,20 @@ impl Coordinator {
                 confirmations: Mutex::new(HashMap::new()),
                 questions: Mutex::new(HashMap::new()),
                 ids: AtomicU64::new(start),
+                auto_resume: AtomicBool::new(true),
+                resume_after_ms: AtomicU64::new(DEFAULT_RESUME_AFTER_MS),
             }),
             runner,
         }
+    }
+
+    /// After a takeover, resume once the user has been idle for
+    /// `resume_after_ms` (`auto_resume`), or wait for [`Self::resume_task`].
+    pub fn set_takeover_policy(&self, auto_resume: bool, resume_after_ms: u64) {
+        self.inner.auto_resume.store(auto_resume, Ordering::Relaxed);
+        self.inner
+            .resume_after_ms
+            .store(resume_after_ms.clamp(200, 60_000), Ordering::Relaxed);
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<CoordinatorEvent> {
@@ -233,6 +255,7 @@ impl Coordinator {
             cancel: cancel.clone(),
             paused,
             inner: self.inner.clone(),
+            seen_takeovers: Arc::new(AtomicU64::new(u64::MAX)),
         };
         let inner = self.inner.clone();
         let runner = self.runner.clone();
@@ -472,6 +495,21 @@ impl TaskHandle {
         self.inner.lease.clone()
     }
 
+    /// Same as [`Coordinator::pause_task`], from inside the task.
+    fn pause_self(&self) {
+        let sent = self
+            .inner
+            .tasks
+            .lock()
+            .unwrap()
+            .get(&self.id)
+            .map(|s| s.pause.send(true).is_ok())
+            .unwrap_or(false);
+        if sent {
+            self.inner.set_state(self.id, TaskState::Paused, None, None);
+        }
+    }
+
     async fn wait_unpaused(&self) -> bool {
         let mut p = self.paused.clone();
         loop {
@@ -530,6 +568,9 @@ impl UserChannel for TaskHandle {
             self.inner
                 .set_state(self.id, TaskState::Running, None, None);
         }
+        // Clicking or typing the answer is the user's own input, not a
+        // takeover: start counting again from here.
+        self.seen_takeovers.store(u64::MAX, Ordering::Release);
         v
     }
 
@@ -563,6 +604,9 @@ impl UserChannel for TaskHandle {
             self.inner
                 .set_state(self.id, TaskState::Running, None, None);
         }
+        // Clicking or typing the answer is the user's own input, not a
+        // takeover: start counting again from here.
+        self.seen_takeovers.store(u64::MAX, Ordering::Release);
         a
     }
 
@@ -575,6 +619,12 @@ impl UserChannel for TaskHandle {
     }
 }
 
+/// Idle time after a takeover before the task continues (auto resume).
+pub const DEFAULT_RESUME_AFTER_MS: u64 = 1500;
+
+/// Error prefix of an action the user interrupted with their own input.
+pub const USER_TAKEOVER: &str = "user_takeover";
+
 /// Wraps an executor with the coordinator's scheduling: foreground calls hold
 /// the lease, background calls lock their window, nothing runs while the task
 /// is paused, and nothing runs after a cancel or `stop_all`.
@@ -584,7 +634,75 @@ pub struct ScheduledExecutor<E: Executor> {
     pub priority: Priority,
 }
 
+impl<E: Executor> ScheduledExecutor<E> {
+    /// True once per takeover this task has not handled yet.
+    fn took_over(&self) -> bool {
+        let now = self.inner.takeovers();
+        let seen = self.task.seen_takeovers.swap(now, Ordering::AcqRel);
+        seen != u64::MAX && seen != now
+    }
+
+    /// The user has the mouse and keyboard: pause until they have been idle
+    /// long enough (auto resume) or press Resume. False when cancelled.
+    async fn yield_to_user(&self) -> bool {
+        let t = &self.task;
+        let send = |paused: bool| {
+            let _ = t.inner.events.send(CoordinatorEvent::UserTakeover {
+                task_id: t.id,
+                paused,
+            });
+        };
+        send(true);
+        t.event("takeover", json!({ "paused": true }));
+        let resumed = if t.inner.auto_resume.load(Ordering::Relaxed) {
+            t.inner.set_state(t.id, TaskState::Paused, None, None);
+            let after = t.inner.resume_after_ms.load(Ordering::Relaxed);
+            loop {
+                if t.cancel.is_cancelled() {
+                    break false;
+                }
+                if self.inner.user_idle_ms() >= after {
+                    break true;
+                }
+                tokio::select! {
+                    _ = t.cancel.cancelled() => break false,
+                    _ = tokio::time::sleep(Duration::from_millis(50)) => {}
+                }
+            }
+        } else {
+            t.pause_self();
+            t.wait_unpaused().await
+        };
+        t.seen_takeovers
+            .store(self.inner.takeovers(), Ordering::Release);
+        send(false);
+        // A manual Pause pressed meanwhile still holds the task.
+        if !resumed || !t.wait_unpaused().await {
+            return false;
+        }
+        t.inner.set_state(t.id, TaskState::Running, None, None);
+        t.event("takeover", json!({ "paused": false }));
+        true
+    }
+
+    async fn after_takeover(&self, error: String) -> Result<String, String> {
+        if self.yield_to_user().await {
+            Err(format!(
+                "{error} The user had control and has stopped; observe the screen again before the next action."
+            ))
+        } else {
+            Err("cancelled".into())
+        }
+    }
+}
+
 impl<E: Executor> Executor for ScheduledExecutor<E> {
+    fn takeovers(&self) -> u64 {
+        self.inner.takeovers()
+    }
+    fn user_idle_ms(&self) -> u64 {
+        self.inner.user_idle_ms()
+    }
     async fn observe(&self) -> Result<Observation, String> {
         self.inner.observe().await
     }
@@ -619,7 +737,21 @@ impl<E: Executor> Executor for ScheduledExecutor<E> {
                 if self.task.cancel.is_cancelled() {
                     return Err("cancelled".into());
                 }
-                self.inner.execute(tool, args).await
+                if self.took_over() {
+                    drop(_g);
+                    return self
+                        .after_takeover(format!(
+                            "{USER_TAKEOVER}: the user used the mouse or keyboard before this action, so it did not run."
+                        ))
+                        .await;
+                }
+                match self.inner.execute(tool, args).await {
+                    Err(e) if e.starts_with(USER_TAKEOVER) => {
+                        drop(_g);
+                        return self.after_takeover(e).await;
+                    }
+                    other => other,
+                }
             }
         };
         self.task

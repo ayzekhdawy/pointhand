@@ -77,4 +77,22 @@ describe('TasksPanel', () => {
     expect(screen.getByText('Looking for Send')).toBeTruthy();
     expect(screen.queryByText('old note')).toBeNull();
   });
+
+  it('shows that the user has control', () => {
+    const fns = { onCancel: vi.fn(), onPause: vi.fn(), onResume: vi.fn(), onStopAll: vi.fn(), onAnswer: vi.fn() };
+    const { rerender } = render(<TasksPanel tasks={[task(1, 'paused')]} questions={[]} {...fns} />);
+    expect(screen.queryByText('Paused · you have control')).toBeNull();
+    rerender(<TasksPanel tasks={[task(1, 'paused')]} questions={[]} {...fns} takenOver />);
+    expect(screen.getByText('Paused · you have control')).toBeDefined();
+    expect(screen.getByText(/Press Escape twice to stop/)).toBeDefined();
+  });
+
+  it('focuses Stop all when summoned while tasks run', () => {
+    const fns = { onCancel: vi.fn(), onPause: vi.fn(), onResume: vi.fn(), onStopAll: vi.fn(), onAnswer: vi.fn() };
+    const { rerender } = render(<TasksPanel tasks={[task(1, 'running')]} questions={[]} {...fns} stopFocusToken={0} />);
+    const stopAll = screen.getByRole('button', { name: 'Stop all' });
+    expect(document.activeElement).not.toBe(stopAll);
+    rerender(<TasksPanel tasks={[task(1, 'running')]} questions={[]} {...fns} stopFocusToken={1} />);
+    expect(document.activeElement).toBe(stopAll);
+  });
 });

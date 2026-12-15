@@ -22,6 +22,7 @@
 
 pub mod annotations;
 mod audio;
+pub mod control;
 mod desktop;
 mod guard;
 mod keys;
@@ -76,6 +77,109 @@ pub fn request_stop() {
 /// until restart.
 pub fn clear_stop() {
     STOPPED.store(false, Ordering::Relaxed);
+}
+
+/// Milliseconds since the last physical (not injected) mouse or keyboard event.
+pub fn physical_idle_ms() -> u64 {
+    guard::idle_ms()
+}
+
+/// Id of the status label drawn by [`set_notice`].
+pub const NOTICE_ID: &str = "ph-notice";
+
+/// Show a short amber status label at the top centre of the main screen
+/// (for example "Paused · you have control"), or remove it with `None`.
+/// The overlay draws it like an annotation; a stop clears it.
+pub fn set_notice(text: Option<&str>) {
+    let Ok(mut store) = annotations::STORE.lock() else {
+        return;
+    };
+    match text {
+        None => {
+            store.clear(Some(&[NOTICE_ID.to_string()]));
+        }
+        Some(text) => {
+            use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN};
+            let width = unsafe { GetSystemMetrics(SM_CXSCREEN) };
+            let spec = notice_spec(text, width);
+            let now = std::time::Instant::now();
+            if let Ok(a) = annotations::parse(&spec, annotations::Space::SCREEN, None, now) {
+                let _ = store.upsert(a);
+            }
+        }
+    }
+}
+
+fn notice_spec(text: &str, screen_width: i32) -> Value {
+    let (w, _) = annotations::bubble_size(text, 18);
+    json!({
+        "id": NOTICE_ID,
+        "kind": "text",
+        "text": text,
+        "x": ((screen_width as f32 - w) / 2.0).max(0.0),
+        "y": 24,
+        "font_size": 18,
+        "background": "#F5B300",
+        "text_color": "#1F1400",
+        "color": "#8A5A00",
+        "z": 100
+    })
+}
+
+const SHARED_STOP_EVENT: &str = r"Local\PointHand.StopAll";
+
+fn shared_stop_name() -> Vec<u16> {
+    SHARED_STOP_EVENT.encode_utf16().chain(Some(0)).collect()
+}
+
+/// Stop this process and every other PointHand process in this session
+/// (the app and any MCP host), as the Stop button and double Escape do.
+pub fn broadcast_stop() {
+    use windows::Win32::System::Threading::{CreateEventW, ResetEvent, SetEvent};
+    request_stop();
+    let name = shared_stop_name();
+    unsafe {
+        let Ok(handle) = CreateEventW(None, true, false, windows::core::PCWSTR(name.as_ptr()))
+        else {
+            return;
+        };
+        let _ = SetEvent(handle);
+        let raw = handle.0 as usize;
+        // Waiting processes have woken once the event is set; reset it so a
+        // later run in the app is not stopped again.
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(300));
+            let handle = windows::Win32::Foundation::HANDLE(raw as *mut _);
+            let _ = ResetEvent(handle);
+            let _ = windows::Win32::Foundation::CloseHandle(handle);
+        });
+    }
+}
+
+/// Stop whenever another PointHand process broadcasts a stop. Runs forever
+/// on its own thread (the app; the MCP host uses [`watch_stop_event`]).
+pub fn watch_shared_stop() {
+    use windows::Win32::Foundation::WAIT_OBJECT_0;
+    use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject, INFINITE};
+    let name = shared_stop_name();
+    let handle =
+        match unsafe { CreateEventW(None, true, false, windows::core::PCWSTR(name.as_ptr())) } {
+            Ok(handle) => handle,
+            Err(error) => {
+                eprintln!("PointHand shared stop event unavailable: {error}");
+                return;
+            }
+        };
+    loop {
+        if unsafe { WaitForSingleObject(handle, INFINITE) } != WAIT_OBJECT_0 {
+            return;
+        }
+        request_stop();
+        // Wait for the reset before listening again.
+        while unsafe { WaitForSingleObject(handle, 0) } == WAIT_OBJECT_0 {
+            thread::sleep(Duration::from_millis(50));
+        }
+    }
 }
 
 /// Pixels of the visible desktop, captured at full resolution.
@@ -368,8 +472,9 @@ pub fn signal_stop(pid: u32) -> Result<(), String> {
 }
 /// Block on this process's named stop event, then stop. Run on its own thread.
 pub fn watch_stop_event() {
-    use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject, INFINITE};
+    use windows::Win32::System::Threading::{CreateEventW, WaitForMultipleObjects, INFINITE};
     let name = stop_event_name(std::process::id());
+    let shared = shared_stop_name();
     unsafe {
         let handle = match CreateEventW(None, true, false, windows::core::PCWSTR(name.as_ptr())) {
             Ok(handle) => handle,
@@ -378,7 +483,16 @@ pub fn watch_stop_event() {
                 return;
             }
         };
-        let _ = WaitForSingleObject(handle, INFINITE);
+        // A stop broadcast by the app (or another host) stops this host too.
+        match CreateEventW(None, true, false, windows::core::PCWSTR(shared.as_ptr())) {
+            Ok(all) => {
+                let _ = WaitForMultipleObjects(&[handle, all], false, INFINITE);
+                let _ = windows::Win32::Foundation::CloseHandle(all);
+            }
+            Err(_) => {
+                let _ = WaitForMultipleObjects(&[handle], false, INFINITE);
+            }
+        }
         STOPPED.store(true, Ordering::Relaxed);
         // A stop also clears everything PointHand drew on the screen.
         if let Ok(mut store) = annotations::STORE.lock() {
@@ -409,6 +523,33 @@ mod api_tests {
         for method in ["click", "type_text", "batch", "launch_app", "screenshot"] {
             assert!(!allowed_while_stopped(method), "{method}");
         }
+    }
+
+    #[test]
+    fn shared_stop_event_is_session_wide() {
+        let name = shared_stop_name();
+        assert_eq!(name.last(), Some(&0));
+        assert_eq!(
+            String::from_utf16(&name[..name.len() - 1]).unwrap(),
+            r"Local\PointHand.StopAll"
+        );
+    }
+
+    #[test]
+    fn notice_is_centred_text_on_top() {
+        let spec = notice_spec("Paused · you have control", 1920);
+        assert_eq!(spec["id"], NOTICE_ID);
+        let a = annotations::parse(
+            &spec,
+            annotations::Space::SCREEN,
+            None,
+            std::time::Instant::now(),
+        )
+        .unwrap();
+        assert_eq!(a.kind, annotations::Kind::Text);
+        let mid = a.rect.0 + a.rect.2 / 2.0;
+        assert!((mid - 960.0).abs() < 2.0, "{mid}");
+        assert!(a.z > 50);
     }
 
     #[test]

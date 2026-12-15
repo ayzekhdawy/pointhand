@@ -480,3 +480,268 @@ async fn a_scripted_worker_completes_through_the_coordinator() {
     }
     assert!(saw_finish);
 }
+
+/// An executor whose physical-input monitor the test drives.
+#[derive(Clone, Default)]
+struct Hands {
+    takeovers: Arc<AtomicU64>,
+    idle_ms: Arc<AtomicU64>,
+    /// The next execute fails as if the user grabbed the mouse mid-action.
+    interrupt_next: Arc<std::sync::atomic::AtomicBool>,
+    executed: Arc<AtomicUsize>,
+}
+impl Executor for Hands {
+    async fn observe(&self) -> Result<Observation, String> {
+        Err("unused".into())
+    }
+    fn context(&self, _: &str, _: &Value, _: &Observation) -> ActionContext {
+        ActionContext::default()
+    }
+    async fn focus(&self) -> FocusState {
+        FocusState {
+            window_id: None,
+            process: String::new(),
+            role: String::new(),
+            editable: false,
+        }
+    }
+    async fn execute(&self, _tool: &str, _args: &Value) -> Result<String, String> {
+        if self.interrupt_next.swap(false, Ordering::SeqCst) {
+            self.takeovers.fetch_add(1, Ordering::SeqCst);
+            self.idle_ms.store(0, Ordering::SeqCst);
+            return Err(format!("{USER_TAKEOVER}: the user moved the mouse"));
+        }
+        self.executed.fetch_add(1, Ordering::SeqCst);
+        Ok("ok".into())
+    }
+    fn takeovers(&self) -> u64 {
+        self.takeovers.load(Ordering::SeqCst)
+    }
+    fn user_idle_ms(&self) -> u64 {
+        self.idle_ms.load(Ordering::SeqCst)
+    }
+}
+
+type Results = Arc<Mutex<Vec<Result<String, String>>>>;
+
+fn hands_runner(hands: Hands, results: Results, calls: usize) -> Runner {
+    Arc::new(move |h: TaskHandle| {
+        let (hands, results) = (hands.clone(), results.clone());
+        Box::pin(async move {
+            let ex = ScheduledExecutor {
+                inner: hands,
+                task: h.clone(),
+                priority: Priority::Worker,
+            };
+            for _ in 0..calls {
+                let r = ex.execute("click", &json!({})).await;
+                let stop = r.as_ref().is_err_and(|e| e == "cancelled");
+                results.lock().unwrap().push(r);
+                if stop {
+                    return Outcome::Cancelled;
+                }
+            }
+            Outcome::Done {
+                summary: "ok".into(),
+                success: true,
+            }
+        })
+    })
+}
+
+async fn wait_state(c: &Coordinator, state: TaskState) {
+    for _ in 0..300 {
+        if c.list_tasks().first().is_some_and(|t| t.state == state) {
+            return;
+        }
+        sleep(Duration::from_millis(10)).await;
+    }
+    panic!("never reached {state:?}: {}", c.task_status(None));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn takeover_pauses_then_auto_resumes_after_idle() {
+    let hands = Hands::default();
+    hands.idle_ms.store(u64::MAX, Ordering::SeqCst);
+    hands.interrupt_next.store(true, Ordering::SeqCst);
+    let results: Results = Arc::default();
+    let c = Coordinator::new(
+        Arc::new(MemoryBoard::default()),
+        1,
+        hands_runner(hands.clone(), results.clone(), 2),
+    );
+    c.set_takeover_policy(true, 200);
+    let mut events = c.subscribe();
+    c.delegate_task("draw", None, "fake");
+    wait_state(&c, TaskState::Paused).await;
+    // Still busy: the task must stay paused.
+    hands.idle_ms.store(150, Ordering::SeqCst);
+    sleep(Duration::from_millis(150)).await;
+    assert_eq!(c.list_tasks()[0].state, TaskState::Paused);
+    assert_eq!(hands.executed.load(Ordering::SeqCst), 0);
+    // Idle for long enough: it resumes and the next action runs.
+    hands.idle_ms.store(250, Ordering::SeqCst);
+    finished(&c, 1).await;
+    let r = results.lock().unwrap().clone();
+    assert!(r[0].as_ref().unwrap_err().starts_with(USER_TAKEOVER));
+    assert!(r[0]
+        .as_ref()
+        .unwrap_err()
+        .contains("observe the screen again"));
+    assert_eq!(r[1].as_deref(), Ok("ok"));
+    let mut seen = Vec::new();
+    while let Ok(e) = events.try_recv() {
+        if let CoordinatorEvent::UserTakeover { paused, .. } = e {
+            seen.push(paused);
+        }
+    }
+    assert_eq!(seen, vec![true, false]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn takeover_between_actions_skips_the_stale_action() {
+    let hands = Hands::default();
+    hands.idle_ms.store(u64::MAX, Ordering::SeqCst);
+    let results: Results = Arc::default();
+    let gate = Arc::new(tokio::sync::Notify::new());
+    let runner: Runner = {
+        let (hands, results, gate) = (hands.clone(), results.clone(), gate.clone());
+        Arc::new(move |h: TaskHandle| {
+            let (hands, results, gate) = (hands.clone(), results.clone(), gate.clone());
+            Box::pin(async move {
+                let ex = ScheduledExecutor {
+                    inner: hands.clone(),
+                    task: h.clone(),
+                    priority: Priority::Worker,
+                };
+                let r = ex.execute("click", &json!({})).await;
+                results.lock().unwrap().push(r);
+                gate.notified().await;
+                let r = ex.execute("click", &json!({})).await;
+                results.lock().unwrap().push(r);
+                let r = ex.execute("click", &json!({})).await;
+                results.lock().unwrap().push(r);
+                Outcome::Done {
+                    summary: "ok".into(),
+                    success: true,
+                }
+            })
+        })
+    };
+    let c = Coordinator::new(Arc::new(MemoryBoard::default()), 1, runner);
+    c.set_takeover_policy(true, 200);
+    c.delegate_task("draw", None, "fake");
+    while results.lock().unwrap().is_empty() {
+        sleep(Duration::from_millis(5)).await;
+    }
+    // The user moves the mouse between two actions.
+    hands.takeovers.fetch_add(1, Ordering::SeqCst);
+    gate.notify_one();
+    finished(&c, 1).await;
+    let r = results.lock().unwrap().clone();
+    assert_eq!(r[0].as_deref(), Ok("ok"));
+    assert!(r[1].as_ref().unwrap_err().contains("did not run"));
+    assert_eq!(r[2].as_deref(), Ok("ok"));
+    assert_eq!(hands.executed.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn takeover_without_auto_resume_waits_for_resume() {
+    let hands = Hands::default();
+    hands.idle_ms.store(u64::MAX, Ordering::SeqCst);
+    hands.interrupt_next.store(true, Ordering::SeqCst);
+    let results: Results = Arc::default();
+    let c = Coordinator::new(
+        Arc::new(MemoryBoard::default()),
+        1,
+        hands_runner(hands.clone(), results.clone(), 2),
+    );
+    c.set_takeover_policy(false, 200);
+    c.delegate_task("draw", None, "fake");
+    wait_state(&c, TaskState::Paused).await;
+    hands.idle_ms.store(u64::MAX, Ordering::SeqCst);
+    sleep(Duration::from_millis(300)).await;
+    assert_eq!(c.list_tasks()[0].state, TaskState::Paused);
+    assert_eq!(hands.executed.load(Ordering::SeqCst), 0);
+    let id = c.list_tasks()[0].id;
+    assert!(c.resume_task(id));
+    finished(&c, 1).await;
+    assert_eq!(hands.executed.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn stop_all_during_takeover_cancels() {
+    let hands = Hands::default();
+    hands.interrupt_next.store(true, Ordering::SeqCst);
+    let results: Results = Arc::default();
+    let c = Coordinator::new(
+        Arc::new(MemoryBoard::default()),
+        1,
+        hands_runner(hands.clone(), results.clone(), 2),
+    );
+    c.set_takeover_policy(true, 200);
+    c.delegate_task("draw", None, "fake");
+    wait_state(&c, TaskState::Paused).await;
+    c.stop_all();
+    finished(&c, 1).await;
+    assert_eq!(c.list_tasks()[0].state, TaskState::Cancelled);
+    // The runner may be dropped before it records the cancelled call; it
+    // must never have acted.
+    assert!(results.lock().unwrap().iter().all(|r| r.is_err()));
+    assert_eq!(hands.executed.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn answering_a_confirmation_is_not_a_takeover() {
+    let hands = Hands::default();
+    hands.idle_ms.store(u64::MAX, Ordering::SeqCst);
+    let results: Results = Arc::default();
+    let runner: Runner = {
+        let (hands, results) = (hands.clone(), results.clone());
+        Arc::new(move |h: TaskHandle| {
+            let (hands, results) = (hands.clone(), results.clone());
+            Box::pin(async move {
+                let ex = ScheduledExecutor {
+                    inner: hands.clone(),
+                    task: h.clone(),
+                    priority: Priority::Worker,
+                };
+                let r = ex.execute("click", &json!({})).await;
+                results.lock().unwrap().push(r);
+                let verdict = h
+                    .confirm(ConfirmationRequest {
+                        action: "click Send".into(),
+                        reason: "sends a message".into(),
+                        target: TargetSnapshot {
+                            window_id: Some(1),
+                            process: "app.exe".into(),
+                            title: "Mail".into(),
+                            element_name: None,
+                        },
+                    })
+                    .await;
+                assert_eq!(verdict, Verdict::Approved);
+                let r = ex.execute("click", &json!({})).await;
+                results.lock().unwrap().push(r);
+                Outcome::Done {
+                    summary: "ok".into(),
+                    success: true,
+                }
+            })
+        })
+    };
+    let c = Coordinator::new(Arc::new(MemoryBoard::default()), 1, runner);
+    c.delegate_task("send", None, "fake");
+    let id = loop {
+        if let Some(p) = c.pending_confirmations().first() {
+            break p.id;
+        }
+        sleep(Duration::from_millis(5)).await;
+    };
+    // The user moves the mouse to the card and clicks Allow.
+    hands.takeovers.fetch_add(1, Ordering::SeqCst);
+    assert!(c.answer_confirmation(id, AnswerSource::Click { approve: true }));
+    finished(&c, 1).await;
+    let r = results.lock().unwrap().clone();
+    assert_eq!(r, vec![Ok("ok".to_string()), Ok("ok".to_string())]);
+}

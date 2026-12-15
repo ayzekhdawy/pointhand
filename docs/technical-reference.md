@@ -204,7 +204,12 @@ Input waits until the keyboard and mouse have been idle for a short moment.
 If that does not happen within about five seconds the call returns `user_active`
 and does nothing. After the action starts, moving or clicking the mouse does
 not cancel it. Physical Escape stops the active stroke and later mutations
-until the MCP server restarts. `POINTHAND_ALLOW` is a comma-separated list of
+until the MCP server restarts. `POINTHAND_TAKEOVER=1` makes the user's own click,
+key, wheel or sustained mouse movement end the action at its next step with
+`user_takeover` (held input is released). `POINTHAND_STOP_MODE=double` needs
+two Escapes within one second to stop; one Escape then stops nothing.
+`guard_status` reports `stop_mode`, `takeover` and `takeovers` (a count). A stop
+from the desktop app also stops MCP hosts in the same session. `POINTHAND_ALLOW` is a comma-separated list of
 paths, exe names, or names without an extension (`notepad.exe` also allows
 `notepad`). An empty list allows every app.
 

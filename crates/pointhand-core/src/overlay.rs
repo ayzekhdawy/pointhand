@@ -779,7 +779,7 @@ mod tests {
         let p = cursor_sprite();
         assert_eq!(p.len(), (CURSOR * CURSOR * 4) as usize);
         assert_eq!(&p[p.len() - 4..], &[0, 0, 0, 0]);
-        for pixel in p.chunks_exact(4) {
+        for pixel in p.as_chunks::<4>().0 {
             assert!(pixel[..3].iter().all(|v| *v <= pixel[3]));
         }
         let index = (((PAD + 8) * CURSOR + PAD + 2) * 4) as usize;

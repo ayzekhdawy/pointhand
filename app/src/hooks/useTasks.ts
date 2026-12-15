@@ -44,6 +44,8 @@ export function useTasks() {
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [questions, setQuestions] = useState<PendingQuestion[]>([]);
   const [live, setLive] = useState<Record<number, string>>({});
+  /** Tasks waiting because the user took the mouse or keyboard. */
+  const [takenOver, setTakenOver] = useState<number[]>([]);
 
   const refresh = useCallback(async () => {
     try {
@@ -81,7 +83,16 @@ export function useTasks() {
     let alive = true;
     let unlisten: (() => void) | undefined;
     void refresh();
-    listen('pointhand://tasks', () => {
+    listen<{ type?: string; task_id?: number; paused?: boolean }>('pointhand://tasks', (e) => {
+      const ev = e?.payload;
+      if (ev && typeof ev.task_id === 'number') {
+        const id = ev.task_id;
+        if (ev.type === 'user_takeover') {
+          setTakenOver((prev) => (ev.paused ? [...prev.filter((x) => x !== id), id] : prev.filter((x) => x !== id)));
+        } else if (ev.type === 'task_finished') {
+          setTakenOver((prev) => prev.filter((x) => x !== id));
+        }
+      }
       void refresh();
     })
       .then((u) => {
@@ -106,9 +117,12 @@ export function useTasks() {
     [refresh],
   );
 
+  const active = tasks.filter((t) => !isFinished(t.state));
   return {
     tasks,
-    active: tasks.filter((t) => !isFinished(t.state)),
+    active,
+    takenOver: takenOver.length > 0,
+    allPaused: active.length > 0 && active.every((t) => t.state === 'paused'),
     questions,
     live,
     refresh,
@@ -116,6 +130,8 @@ export function useTasks() {
     pause: (taskId: number) => call('pause_task', { taskId }),
     resume: (taskId: number) => call('resume_task', { taskId }),
     stopAll: () => call('stop_all_tasks'),
+    pauseAll: () => call('pause_all_tasks'),
+    resumeAll: () => call('resume_all_tasks'),
     answer: (taskId: number, answer: string) => call('answer_worker', { taskId, answer }),
   };
 }

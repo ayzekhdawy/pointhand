@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Physical-input activity only: no key text, button history, or coordinates are logged.
+use crate::control::{self, Decision, UserInput};
 use serde_json::{json, Value};
 use std::cell::Cell;
 use std::sync::{
@@ -76,18 +77,31 @@ static READY: AtomicBool = AtomicBool::new(false);
 static LAST_PHYSICAL: AtomicU64 = AtomicU64::new(0);
 static EPOCH: AtomicU64 = AtomicU64::new(0);
 thread_local! {static ACTION_EPOCH:Cell<Option<u64>>=const {Cell::new(None)};}
+thread_local! {static ACTION_TAKEOVERS:Cell<Option<u64>>=const {Cell::new(None)};}
+static ESCAPE_HELD: AtomicBool = AtomicBool::new(false);
 thread_local! {static NEXT_DESKTOP_CHECK:Cell<Option<Instant>>=const {Cell::new(None)};}
 pub fn status() -> Value {
-    json!({"ready":READY.load(Ordering::Acquire),"stopped":crate::STOPPED.load(Ordering::Acquire),"physical_idle_ms":idle_ms(),"physical_events":EPOCH.load(Ordering::Relaxed),"desktop_available":desktop_available().is_ok(),"desktop_check_interval_ms":50,"logs_input_content":false})
+    let stop_mode = match control::stop_mode() {
+        control::StopMode::Single => "single",
+        control::StopMode::Double => "double",
+    };
+    json!({"ready":READY.load(Ordering::Acquire),"stopped":crate::STOPPED.load(Ordering::Acquire),"physical_idle_ms":idle_ms(),"physical_events":EPOCH.load(Ordering::Relaxed),"desktop_available":desktop_available().is_ok(),"desktop_check_interval_ms":50,"logs_input_content":false,"stop_mode":stop_mode,"takeover":control::takeover_enabled(),"takeovers":control::takeovers()})
 }
 pub fn idle_ms() -> u64 {
     unsafe { GetTickCount64().saturating_sub(LAST_PHYSICAL.load(Ordering::Relaxed)) }
 }
 pub fn begin_action() {
+    if ACTION_TAKEOVERS.with(Cell::get).is_none() {
+        ACTION_TAKEOVERS.with(|slot| slot.set(Some(control::takeovers())));
+        control::action_started();
+    }
     ACTION_EPOCH.with(|slot| slot.set(Some(EPOCH.load(Ordering::Acquire))));
     NEXT_DESKTOP_CHECK.with(|slot| slot.set(None));
 }
 pub fn end_action() {
+    if ACTION_TAKEOVERS.with(|slot| slot.take()).is_some() {
+        control::action_ended();
+    }
     ACTION_EPOCH.with(|slot| slot.set(None));
     NEXT_DESKTOP_CHECK.with(|slot| slot.set(None));
 }
@@ -98,6 +112,9 @@ pub fn check_action() -> Result<(), String> {
     // Mouse movement, clicks, and keys other than Escape update the idle clock
     // only. They must not abandon a stroke that has already started.
     check_monitor(READY.load(Ordering::Acquire))?;
+    // Takeover (app mode, or POINTHAND_TAKEOVER=1): the user's own input
+    // ends this action at the next step; held input is released on error.
+    check_takeover(ACTION_TAKEOVERS.with(Cell::get), control::takeovers())?;
     NEXT_DESKTOP_CHECK.with(|slot| {
         let now = Instant::now();
         if slot.get().is_none_or(|next| now >= next) {
@@ -106,6 +123,15 @@ pub fn check_action() -> Result<(), String> {
         }
         Ok(())
     })
+}
+fn check_takeover(at_start: Option<u64>, now: u64) -> Result<(), String> {
+    match at_start {
+        Some(start) if start != now => Err(
+            "user_takeover: you used the mouse or keyboard, so PointHand paused and released its input"
+                .into(),
+        ),
+        _ => Ok(()),
+    }
 }
 fn check_monitor(ready: bool) -> Result<(), String> {
     if !ready {
@@ -159,6 +185,36 @@ pub fn desktop_available() -> Result<(), String> {
     }
 }
 
+/// What a physical keyboard event means for the control model. Holding
+/// Escape auto-repeats; only the first press counts.
+fn key_input(virtual_key: u32, down: bool, escape_was_held: bool) -> Option<UserInput> {
+    if cancels_started_work(true, virtual_key) {
+        match (down, escape_was_held) {
+            (true, false) => Some(UserInput::EscapeDown),
+            (true, true) => None,
+            (false, _) => Some(UserInput::KeyUp),
+        }
+    } else if down {
+        Some(UserInput::KeyDown)
+    } else {
+        Some(UserInput::KeyUp)
+    }
+}
+fn mouse_input(message: u32) -> Option<UserInput> {
+    Some(match message {
+        WM_MOUSEMOVE => UserInput::MouseMove,
+        WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN => UserInput::MouseDown,
+        WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP | WM_XBUTTONUP => UserInput::MouseUp,
+        WM_MOUSEWHEEL | WM_MOUSEHWHEEL => UserInput::Scroll,
+        _ => return None,
+    })
+}
+fn feed(input: UserInput) {
+    let now = unsafe { GetTickCount64() };
+    if control::physical(input, now) == Decision::Stop {
+        crate::STOPPED.store(true, Ordering::Release);
+    }
+}
 fn physical(flags: u32, keyboard: bool) -> bool {
     flags
         & if keyboard {
@@ -179,6 +235,9 @@ unsafe extern "system" fn mouse_hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESU
         let data = &*(lp.0 as *const MSLLHOOKSTRUCT);
         if physical(data.flags, false) {
             record();
+            if let Some(input) = mouse_input(wp.0 as u32) {
+                feed(input);
+            }
         }
     }
     CallNextHookEx(None, code, wp, lp)
@@ -188,10 +247,11 @@ unsafe extern "system" fn key_hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
         let data = &*(lp.0 as *const KBDLLHOOKSTRUCT);
         if physical(data.flags.0, true) {
             record();
-            if cancels_started_work(true, data.vkCode)
-                && [WM_KEYDOWN as usize, WM_SYSKEYDOWN as usize].contains(&wp.0)
-            {
-                crate::STOPPED.store(true, Ordering::Release);
+            let down = [WM_KEYDOWN as usize, WM_SYSKEYDOWN as usize].contains(&wp.0);
+            let held =
+                cancels_started_work(true, data.vkCode) && ESCAPE_HELD.swap(down, Ordering::AcqRel);
+            if let Some(input) = key_input(data.vkCode, down, held) {
+                feed(input);
             }
         }
     }
@@ -285,6 +345,30 @@ mod tests {
         assert!(!cancels_started_work(false, 0x01));
         assert!(!cancels_started_work(true, 0x41));
         assert!(cancels_started_work(true, 0x1B));
+    }
+    #[test]
+    fn held_escape_counts_once_and_other_keys_map() {
+        assert_eq!(key_input(0x1B, true, false), Some(UserInput::EscapeDown));
+        assert_eq!(key_input(0x1B, true, true), None);
+        assert_eq!(key_input(0x1B, false, true), Some(UserInput::KeyUp));
+        assert_eq!(key_input(0x41, true, false), Some(UserInput::KeyDown));
+        assert_eq!(key_input(0x41, false, false), Some(UserInput::KeyUp));
+    }
+    #[test]
+    fn mouse_messages_map_to_inputs() {
+        assert_eq!(mouse_input(WM_MOUSEMOVE), Some(UserInput::MouseMove));
+        assert_eq!(mouse_input(WM_RBUTTONDOWN), Some(UserInput::MouseDown));
+        assert_eq!(mouse_input(WM_XBUTTONUP), Some(UserInput::MouseUp));
+        assert_eq!(mouse_input(WM_MOUSEHWHEEL), Some(UserInput::Scroll));
+        assert_eq!(mouse_input(0), None);
+    }
+    #[test]
+    fn takeover_ends_only_an_action_it_interrupted() {
+        assert!(check_takeover(None, 5).is_ok());
+        assert!(check_takeover(Some(5), 5).is_ok());
+        assert!(check_takeover(Some(4), 5)
+            .unwrap_err()
+            .starts_with("user_takeover"));
     }
     #[test]
     fn synthetic_events_do_not_look_like_human_input() {

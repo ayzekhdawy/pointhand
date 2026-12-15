@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 ayzekhdawy. PointHand.
-import { memo, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useI18n, type MessageKey } from '../i18n';
 import type { PendingQuestion, TaskRecord } from '../hooks/useTasks';
 
@@ -14,6 +14,10 @@ interface TasksPanelProps {
   onResume: (taskId: number) => void;
   onStopAll: () => void;
   onAnswer: (taskId: number, answer: string) => void;
+  /** The user has the mouse and keyboard; tasks wait for them. */
+  takenOver?: boolean;
+  /** Changes when PointHand is summoned while tasks run: focus Stop all. */
+  stopFocusToken?: number;
 }
 
 const buttonCls =
@@ -72,9 +76,16 @@ export const TasksPanel = memo(function TasksPanel({
   onResume,
   onStopAll,
   onAnswer,
+  takenOver = false,
+  stopFocusToken = 0,
 }: TasksPanelProps) {
   const { t } = useI18n();
-  if (tasks.length === 0) return null;
+  const stopRef = useRef<HTMLButtonElement>(null);
+  const hasTasks = tasks.length > 0;
+  useEffect(() => {
+    if (stopFocusToken > 0 && hasTasks) stopRef.current?.focus();
+  }, [stopFocusToken, hasTasks]);
+  if (!hasTasks) return null;
   return (
     <section
       aria-label={t('tasks.region')}
@@ -82,10 +93,19 @@ export const TasksPanel = memo(function TasksPanel({
     >
       <div className="flex items-center justify-between">
         <h2 className="text-xs font-medium text-text-primary">{t('tasks.title', { count: tasks.length })}</h2>
-        <button type="button" className={buttonCls} onClick={onStopAll}>
+        <button ref={stopRef} type="button" className={buttonCls} onClick={onStopAll}>
           {t('tasks.stopAll')}
         </button>
       </div>
+      {takenOver ? (
+        <div
+          role="status"
+          className="flex flex-col gap-0.5 px-2 py-1.5 rounded-md bg-[var(--ph-color-warning)]/15 border border-[var(--ph-color-warning)]/40"
+        >
+          <span className="text-xs font-medium text-text-primary">{t('tasks.takeover')}</span>
+          <span className="text-xs text-text-secondary">{t('tasks.takeoverHint')}</span>
+        </div>
+      ) : null}
       <ul className="flex flex-col gap-2">
         {tasks.map((task) => (
           <li key={task.id} className="flex flex-col gap-1">

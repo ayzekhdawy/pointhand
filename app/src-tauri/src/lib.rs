@@ -662,8 +662,23 @@ pub fn run() {
         .setup(|app| {
             // ── System tray icon + menu ───────────────────────────────────
             let show_item = MenuItem::with_id(app, "show", "Open PointHand", true, None::<&str>)?;
+            let stop_item =
+                MenuItem::with_id(app, "stop_all", "Stop all tasks", true, None::<&str>)?;
+            let pause_item =
+                MenuItem::with_id(app, "pause_all", "Pause all tasks", true, None::<&str>)?;
+            let resume_item =
+                MenuItem::with_id(app, "resume_all", "Resume all tasks", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let tray_menu = Menu::with_items(app, &[&show_item, &quit_item])?;
+            let tray_menu = Menu::with_items(
+                app,
+                &[
+                    &show_item,
+                    &stop_item,
+                    &pause_item,
+                    &resume_item,
+                    &quit_item,
+                ],
+            )?;
 
             let tray_icon = tauri::image::Image::from_bytes(include_bytes!("../icons/128x128.png"))
                 .expect("Failed to load tray icon");
@@ -677,6 +692,23 @@ pub fn run() {
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => {
                         show_overlay(app, crate::context::ActivationContext::empty());
+                    }
+                    #[cfg(target_os = "windows")]
+                    "stop_all" => match app.try_state::<Arc<tasks::TaskRuntime>>() {
+                        Some(rt) => rt.stop_all(),
+                        None => pointhand_bridge::stop(),
+                    },
+                    #[cfg(target_os = "windows")]
+                    "pause_all" => {
+                        if let Some(rt) = app.try_state::<Arc<tasks::TaskRuntime>>() {
+                            rt.pause_all();
+                        }
+                    }
+                    #[cfg(target_os = "windows")]
+                    "resume_all" => {
+                        if let Some(rt) = app.try_state::<Arc<tasks::TaskRuntime>>() {
+                            rt.resume_all();
+                        }
                     }
                     "quit" => {
                         app.state::<crate::commands::GenerationState>().cancel();
@@ -782,8 +814,17 @@ pub fn run() {
                 let max_workers = tasks::max_workers(
                     database::get_config(&db_conn, "agent_max_workers").ok().flatten(),
                 );
-                let runtime = tasks::start(app.handle(), task_conn, agent_state, max_workers)
-                    .expect("failed to start the task board");
+                let auto_resume = tasks::auto_resume(
+                    database::get_config(&db_conn, "agent_auto_resume").ok().flatten(),
+                );
+                let runtime = tasks::start(
+                    app.handle(),
+                    task_conn,
+                    agent_state,
+                    max_workers,
+                    auto_resume,
+                )
+                .expect("failed to start the task board");
                 app.manage(runtime);
             }
             app.manage(history::Database(std::sync::Mutex::new(db_conn)));
@@ -887,6 +928,10 @@ pub fn run() {
             tasks::resume_task,
             #[cfg(target_os = "windows")]
             tasks::stop_all_tasks,
+            tasks::pause_all_tasks,
+            tasks::resume_all_tasks,
+            tasks::set_auto_resume,
+            tasks::set_takeover_notice_text,
             #[cfg(target_os = "windows")]
             tasks::pending_confirmations,
             #[cfg(target_os = "windows")]

@@ -93,4 +93,15 @@ describe('AgentTab API key', () => {
     fireEvent.change(select, { target: { value: '1' } });
     await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('set_setting', { key: 'agent_max_workers', value: '1' }));
   });
+
+  it('turns automatic resume after a takeover off and on', async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => (cmd === 'get_settings' ? { agent_auto_resume: 'false' } : undefined));
+    renderTab('ollama');
+    const toggle = await screen.findByRole('switch', { name: 'Continue by itself when I stop using the mouse' });
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+    fireEvent.click(toggle);
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('set_setting', { key: 'agent_auto_resume', value: 'true' }));
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('set_auto_resume', { enabled: true }));
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+  });
 });

@@ -65,4 +65,31 @@ describe('MinibarView', () => {
     const dot = document.querySelector('.animate-pulse');
     expect(dot).not.toBeNull();
   });
+
+  it('hides Stop and Pause when no task runs', () => {
+    render(<MinibarView status={null} lastMessage={null} onClick={() => {}} onStop={() => {}} onPauseToggle={() => {}} />);
+    expect(screen.queryByRole('button', { name: 'Stop all' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pause all' })).toBeNull();
+  });
+
+  it('Stop and Pause work without restoring the window', () => {
+    const onClick = vi.fn();
+    const onStop = vi.fn();
+    const onPauseToggle = vi.fn();
+    const { rerender } = render(
+      <MinibarView status="executing" lastMessage={null} onClick={onClick} running onStop={onStop} onPauseToggle={onPauseToggle} />,
+    );
+    const stop = screen.getByRole('button', { name: 'Stop all' });
+    fireEvent.pointerDown(stop);
+    fireEvent.pointerUp(stop);
+    fireEvent.click(stop);
+    expect(onStop).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause all' }));
+    expect(onPauseToggle).toHaveBeenCalledOnce();
+    expect(onClick).not.toHaveBeenCalled();
+    rerender(
+      <MinibarView status="executing" lastMessage={null} onClick={onClick} running paused onStop={onStop} onPauseToggle={onPauseToggle} />,
+    );
+    expect(screen.getByRole('button', { name: 'Resume all' }).getAttribute('aria-pressed')).toBe('true');
+  });
 });

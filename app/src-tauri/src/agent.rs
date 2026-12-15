@@ -124,7 +124,9 @@ pub fn agent_event_for(event: &CoordinatorEvent) -> Option<AgentEvent> {
             summary: summary.clone(),
         },
         CoordinatorEvent::TaskFinished { summary, .. } => AgentEvent::Error(summary.clone()),
-        CoordinatorEvent::ConfirmationResolved { .. } => return None,
+        CoordinatorEvent::ConfirmationResolved { .. } | CoordinatorEvent::UserTakeover { .. } => {
+            return None
+        }
     })
 }
 

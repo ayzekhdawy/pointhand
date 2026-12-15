@@ -17,7 +17,7 @@ use pointhand_agent::coordinator::board::{TaskEvent, TaskRecord, TaskState, Task
 use pointhand_agent::coordinator::lease::Priority;
 use pointhand_agent::coordinator::{
     Coordinator, CoordinatorEvent, PendingConfirmation, PendingQuestion, Runner, ScheduledExecutor,
-    TaskHandle,
+    TaskHandle, DEFAULT_RESUME_AFTER_MS,
 };
 use pointhand_agent::observe::{fit_long_edge, parse_focus, parse_tree, Observation};
 use pointhand_agent::policy::{ActionContext, ElementInfo, Policy, WindowInfo};
@@ -432,6 +432,14 @@ impl Executor for HostExecutor {
         host(tool, args).await.map(compact_result)
     }
 
+    fn takeovers(&self) -> u64 {
+        crate::pointhand_bridge::takeovers()
+    }
+
+    fn user_idle_ms(&self) -> u64 {
+        crate::pointhand_bridge::user_idle_ms()
+    }
+
     async fn focus(&self) -> FocusState {
         let Ok(list) = host("list_windows", json!({})).await else {
             return parse_focus(None, "", None);
@@ -557,6 +565,38 @@ impl TaskRuntime {
         crate::pointhand_bridge::stop();
     }
 
+    /// Tray and minibar Pause: holds every unfinished task.
+    pub fn pause_all(&self) -> usize {
+        self.unfinished(|s| s != TaskState::Paused)
+            .filter(|id| self.coordinator.pause_task(*id))
+            .count()
+    }
+
+    /// Tray and minibar Resume.
+    pub fn resume_all(&self) -> usize {
+        self.unfinished(|s| s == TaskState::Paused)
+            .filter(|id| self.coordinator.resume_task(*id))
+            .count()
+    }
+
+    fn unfinished(&self, keep: impl Fn(TaskState) -> bool) -> std::vec::IntoIter<u64> {
+        self.coordinator
+            .list_tasks()
+            .into_iter()
+            .filter(|t| !t.state.is_finished() && keep(t.state))
+            .map(|t| t.id)
+            .collect::<Vec<_>>()
+            .into_iter()
+    }
+
+    /// A task is working (not queued, paused or waiting for the user).
+    fn acting(&self) -> bool {
+        self.coordinator
+            .list_tasks()
+            .iter()
+            .any(|t| t.state == TaskState::Running)
+    }
+
     fn running(&self) -> bool {
         self.coordinator
             .list_tasks()
@@ -573,12 +613,91 @@ pub fn max_workers(setting: Option<String>) -> usize {
         .unwrap_or(DEFAULT_MAX_WORKERS)
 }
 
+// ─── Control: takeover, Escape, Stop ────────────────────────────────────────
+
+/// Overlay label while the user has control (the UI sends the translation).
+pub const DEFAULT_NOTICE: &str = "Paused · you have control";
+static NOTICE_TEXT: Mutex<String> = Mutex::new(String::new());
+static TAKEN_OVER: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+
+fn notice_text() -> String {
+    let text = NOTICE_TEXT.lock().map(|t| t.clone()).unwrap_or_default();
+    if text.trim().is_empty() {
+        DEFAULT_NOTICE.into()
+    } else {
+        text
+    }
+}
+
+/// Tracks which tasks wait for the user after a takeover. Returns whether
+/// the "you have control" label should show.
+pub fn note_takeover(taken: &mut Vec<u64>, task_id: u64, paused: bool) -> bool {
+    taken.retain(|id| *id != task_id);
+    if paused {
+        taken.push(task_id);
+    }
+    !taken.is_empty()
+}
+
+fn on_takeover(task_id: u64, paused: bool) {
+    let show = TAKEN_OVER
+        .lock()
+        .map(|mut t| note_takeover(&mut t, task_id, paused))
+        .unwrap_or(false);
+    crate::pointhand_bridge::set_notice(show.then(notice_text).as_deref());
+}
+
+/// What the control loop does on one tick.
+#[derive(Debug, Default, PartialEq)]
+pub struct ControlTick {
+    pub stop_all: bool,
+    pub reject_pending: bool,
+}
+
+/// Double Escape (or a stop from an MCP host) cancels every task; a new
+/// single Escape rejects pending confirmation cards.
+pub fn control_tick(stopped: bool, running: bool, escapes: u64, seen_escapes: u64) -> ControlTick {
+    ControlTick {
+        stop_all: stopped && running,
+        reject_pending: escapes != seen_escapes,
+    }
+}
+
+fn control_loop(rt: Arc<TaskRuntime>) {
+    let mut seen = crate::pointhand_bridge::escapes();
+    loop {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let running = rt.running();
+        // Input counts as a takeover only while a task is acting, not while
+        // it waits for the user's answer.
+        crate::pointhand_bridge::set_agent_active(rt.acting());
+        let escapes = crate::pointhand_bridge::escapes();
+        let tick = control_tick(
+            crate::pointhand_bridge::is_stopped(),
+            running,
+            escapes,
+            seen,
+        );
+        seen = escapes;
+        if tick.stop_all {
+            rt.coordinator.stop_all();
+        }
+        if tick.reject_pending {
+            for p in rt.coordinator.pending_confirmations() {
+                rt.coordinator
+                    .answer_confirmation(p.id, AnswerSource::Click { approve: false });
+            }
+        }
+    }
+}
+
 /// Opens the board and starts forwarding coordinator events to the UI.
 pub fn start(
     app: &tauri::AppHandle,
     conn: Connection,
     agent: Arc<crate::agent::AgentState>,
     max_workers: usize,
+    auto_resume: bool,
 ) -> Result<Arc<TaskRuntime>, String> {
     let board: Arc<dyn TaskStore> = Arc::new(SqliteBoard::open(conn)?);
     let text_app = app.clone();
@@ -591,6 +710,17 @@ pub fn start(
     let _ = TEXT_SINK.set(emit);
     let runtime =
         tauri::async_runtime::block_on(async { Arc::new(TaskRuntime::new(board, max_workers)) });
+    runtime
+        .coordinator
+        .set_takeover_policy(auto_resume, DEFAULT_RESUME_AFTER_MS);
+    crate::pointhand_bridge::configure_control();
+    {
+        let rt = runtime.clone();
+        std::thread::Builder::new()
+            .name("pointhand-control".into())
+            .spawn(move || control_loop(rt))
+            .map_err(|e| e.to_string())?;
+    }
     let mut rx = runtime.coordinator.subscribe();
     let (app, rt) = (app.clone(), runtime.clone());
     tauri::async_runtime::spawn(async move {
@@ -604,7 +734,11 @@ pub fn start(
                     {
                         crate::agent::set_capture_excluded(&app, true);
                     }
-                    if let CoordinatorEvent::TaskFinished { .. } = ev {
+                    if let CoordinatorEvent::UserTakeover { task_id, paused } = ev {
+                        on_takeover(task_id, paused);
+                    }
+                    if let CoordinatorEvent::TaskFinished { task_id, .. } = ev {
+                        on_takeover(task_id, false);
                         if !rt.running() {
                             crate::agent::set_capture_excluded(&app, false);
                         }
@@ -658,6 +792,37 @@ pub fn resume_task(runtime: Rt<'_>, task_id: u64) -> bool {
 #[tauri::command]
 pub fn stop_all_tasks(runtime: Rt<'_>) {
     runtime.stop_all();
+}
+
+#[tauri::command]
+pub fn pause_all_tasks(runtime: Rt<'_>) -> usize {
+    runtime.pause_all()
+}
+
+#[tauri::command]
+pub fn resume_all_tasks(runtime: Rt<'_>) -> usize {
+    runtime.resume_all()
+}
+
+/// "Resume by itself when I stop using the mouse" (Settings → Agent).
+#[tauri::command]
+pub fn set_auto_resume(runtime: Rt<'_>, enabled: bool) {
+    runtime
+        .coordinator
+        .set_takeover_policy(enabled, DEFAULT_RESUME_AFTER_MS);
+}
+
+/// The overlay label in the UI language.
+#[tauri::command]
+pub fn set_takeover_notice_text(text: String) {
+    if let Ok(mut t) = NOTICE_TEXT.lock() {
+        *t = text.chars().take(60).collect();
+    }
+}
+
+/// The "Resume by itself" setting; on unless turned off.
+pub fn auto_resume(setting: Option<String>) -> bool {
+    setting.as_deref().map(str::trim) != Some("false")
 }
 
 #[tauri::command]
@@ -759,6 +924,44 @@ mod tests {
         assert!(!drain_lines(&mut buf, &mut stop));
         assert_eq!(buf, b"y\n");
         assert!(text_sink(1).is_none());
+    }
+
+    #[test]
+    fn takeover_label_shows_while_any_task_waits() {
+        let mut taken = Vec::new();
+        assert!(note_takeover(&mut taken, 1, true));
+        assert!(note_takeover(&mut taken, 2, true));
+        assert!(note_takeover(&mut taken, 1, false));
+        assert!(!note_takeover(&mut taken, 2, false));
+        assert!(!note_takeover(&mut taken, 3, false));
+        assert!(note_takeover(&mut taken, 3, true));
+        assert!(note_takeover(&mut taken, 3, true));
+        assert_eq!(taken, vec![3]);
+    }
+
+    #[test]
+    fn control_tick_stops_and_rejects() {
+        assert_eq!(control_tick(false, true, 0, 0), ControlTick::default());
+        assert!(control_tick(true, true, 0, 0).stop_all);
+        assert!(!control_tick(true, false, 0, 0).stop_all);
+        let t = control_tick(false, false, 3, 2);
+        assert!(t.reject_pending && !t.stop_all);
+    }
+
+    #[test]
+    fn auto_resume_defaults_on() {
+        assert!(auto_resume(None));
+        assert!(auto_resume(Some("true".into())));
+        assert!(!auto_resume(Some(" false ".into())));
+    }
+
+    #[test]
+    fn notice_falls_back_to_english() {
+        set_takeover_notice_text("   ".into());
+        assert_eq!(notice_text(), DEFAULT_NOTICE);
+        set_takeover_notice_text("Duraklatıldı · kontrol sende".into());
+        assert_eq!(notice_text(), "Duraklatıldı · kontrol sende");
+        set_takeover_notice_text(String::new());
     }
 
     #[test]

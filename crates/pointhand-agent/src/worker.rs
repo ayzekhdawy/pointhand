@@ -29,6 +29,16 @@ pub trait Executor: Send + Sync {
         args: &Value,
     ) -> impl Future<Output = Result<String, String>> + Send;
     fn focus(&self) -> impl Future<Output = FocusState> + Send;
+    /// How many times the user has taken over with their own mouse or
+    /// keyboard (only ever grows). Executors without a physical-input
+    /// monitor report 0.
+    fn takeovers(&self) -> u64 {
+        0
+    }
+    /// Milliseconds since the user last touched the mouse or keyboard.
+    fn user_idle_ms(&self) -> u64 {
+        u64::MAX
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

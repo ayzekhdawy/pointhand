@@ -110,7 +110,7 @@ Physical Escape still stops PointHand at any time. Full walkthrough: the Grok Ap
 ## Visible control. A clear way to stop.
 
 - **Native feedback:** a click-through glass frame, activity label, cursor trail and click ripple show PointHand's activity. The overlay targets 60 FPS and is excluded from screenshots by default.
-- **Stop:** once an action has started, mouse movement and clicks do not cancel it. Physical Escape stops further mutations until the server restarts.
+- **Stop:** once an action has started, mouse movement and clicks do not cancel it. Physical Escape stops further mutations until the server restarts. `POINTHAND_TAKEOVER=1` lets your own mouse or keyboard end the current action instead, and `POINTHAND_STOP_MODE=double` needs two Escapes within a second (the desktop app works this way). See [input behavior](docs/input-behavior.md#who-is-in-control).
 - **Scoped access:** restrict receiving apps with executable names or exact paths in `POINTHAND_ALLOW`.
 - **Input cleanup:** interrupted strokes release held buttons. Alpha 2 also provides an out-of-band `emergency_stop` tool that stops active and queued mutations until restart.
 

@@ -7,7 +7,9 @@ Source: https://github.com/walidboulanouar/freefall
 Used in: crates/pointhand-agent/policy/rules.toml, crates/pointhand-agent/src/policy.rs
 (risk rules adapted from src/freefall/safety/gate.py) and
 crates/pointhand-agent/src/elements.rs (numbered UI element table design from
-clients/windows/src/uia.rs). Modified for PointHand.
+clients/windows/src/uia.rs), and crates/pointhand-core/src/control.rs (double-Escape
+kill switch and user-input arbiter from clients/core/src/safety.rs and
+clients/windows/src/hooks.rs). Modified for PointHand.
 
 MIT License
 

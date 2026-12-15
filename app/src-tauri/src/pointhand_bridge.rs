@@ -93,8 +93,46 @@ pub fn begin_run() {
 }
 
 /// Stop every action in flight and refuse new ones until the next run.
+/// Also stops any PointHand MCP host in this Windows session.
 pub fn stop() {
-    pointhand_core::request_stop();
+    pointhand_core::broadcast_stop();
+}
+
+/// App control model: two Escapes within a second stop everything (one
+/// Escape only rejects a pending confirmation), and the user's own mouse or
+/// keyboard pauses the agent. Listens for stops broadcast by MCP hosts.
+pub fn configure_control() {
+    use pointhand_core::control;
+    control::set_stop_mode(control::StopMode::Double);
+    control::set_takeover(true);
+    let _ = thread::Builder::new()
+        .name("pointhand-shared-stop".into())
+        .spawn(pointhand_core::watch_shared_stop);
+}
+
+/// Takeovers so far (only grows).
+pub fn takeovers() -> u64 {
+    pointhand_core::control::takeovers()
+}
+
+/// Single Escape presses so far (only grows).
+pub fn escapes() -> u64 {
+    pointhand_core::control::escapes()
+}
+
+/// Milliseconds since the user's last physical mouse or keyboard event.
+pub fn user_idle_ms() -> u64 {
+    pointhand_core::physical_idle_ms()
+}
+
+/// The agent has work in progress: input between actions also pauses it.
+pub fn set_agent_active(active: bool) {
+    pointhand_core::control::set_agent_active(active);
+}
+
+/// The amber "you have control" label on the screen overlay.
+pub fn set_notice(text: Option<&str>) {
+    pointhand_core::set_notice(text);
 }
 
 /// True after physical Escape or [`stop`].

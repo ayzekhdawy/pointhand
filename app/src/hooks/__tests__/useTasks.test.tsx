@@ -84,4 +84,26 @@ describe('useTasks', () => {
     expect(result.current.live[1]).toHaveLength(LIVE_CHARS);
     expect(result.current.live[1].endsWith('x')).toBe(true);
   });
+
+  it('tracks takeovers and pauses or resumes everything', async () => {
+    tasks = [rec(1, 'paused'), rec(3, 'paused')];
+    const { result } = renderHook(() => useTasks());
+    await waitFor(() => expect(result.current.active).toHaveLength(2));
+    expect(result.current.allPaused).toBe(true);
+    expect(result.current.takenOver).toBe(false);
+    const fire = handler as unknown as (e: { payload: Record<string, unknown> }) => void;
+    act(() => fire({ payload: { type: 'user_takeover', task_id: 1, paused: true } }));
+    act(() => fire({ payload: { type: 'user_takeover', task_id: 3, paused: true } }));
+    await waitFor(() => expect(result.current.takenOver).toBe(true));
+    act(() => fire({ payload: { type: 'user_takeover', task_id: 1, paused: false } }));
+    expect(result.current.takenOver).toBe(true);
+    act(() => fire({ payload: { type: 'task_finished', task_id: 3, success: false, summary: '' } }));
+    await waitFor(() => expect(result.current.takenOver).toBe(false));
+    await act(async () => {
+      await result.current.pauseAll();
+      await result.current.resumeAll();
+    });
+    expect(mockInvoke).toHaveBeenCalledWith('pause_all_tasks', undefined);
+    expect(mockInvoke).toHaveBeenCalledWith('resume_all_tasks', undefined);
+  });
 });
