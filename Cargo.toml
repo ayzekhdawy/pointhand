@@ -1,15 +1,17 @@
-[package]
-name = "pointhand-computer-use"
+# SPDX-License-Identifier: Apache-2.0
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+exclude = []
+
+[workspace.package]
 version = "0.2.0"
 edition = "2021"
-description = "PointHand Windows computer-use host. JSON-lines on stdin/stdout."
 license = "Apache-2.0"
+repository = "https://github.com/ayzekhdawy/pointhand"
 
-[[bin]]
-name = "pointhand-computer-use"
-path = "src/main.rs"
-
-[dependencies]
+[workspace.dependencies]
+pointhand-core = { path = "crates/pointhand-core" }
 base64 = "0.22"
 png = "0.18"
 serde = { version = "1", features = ["derive"] }

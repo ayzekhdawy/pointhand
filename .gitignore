@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 dist/
 node_modules/
+/target/
 host/target/
 engine/.build/
 *.exe

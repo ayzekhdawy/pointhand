@@ -31,9 +31,9 @@ Run the checks relevant to your changes; explain what you ran in your PR. Docume
 ```powershell
 npm test --prefix client
 node --test tests/js/*.test.mjs
-cargo fmt --manifest-path host/Cargo.toml --check
-cargo test --manifest-path host/Cargo.toml
-cargo clippy --manifest-path host/Cargo.toml -- -D warnings
+cargo fmt --all --check
+cargo test --workspace
+cargo clippy --workspace -- -D warnings
 node --test scripts/host-regression.mjs
 ```
 

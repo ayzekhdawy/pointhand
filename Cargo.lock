@@ -249,15 +249,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "pointhand-computer-use"
+name = "pointhand-core"
 version = "0.2.0"
 dependencies = [
  "base64",
  "png",
- "serde",
  "serde_json",
  "uiautomation",
  "windows",
+]
+
+[[package]]
+name = "pointhand-host"
+version = "0.2.0"
+dependencies = [
+ "pointhand-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

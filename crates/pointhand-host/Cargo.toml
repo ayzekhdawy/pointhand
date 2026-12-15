@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "pointhand-host"
+description = "PointHand Windows computer-use host. JSON-lines on stdin/stdout."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "pointhand-computer-use"
+path = "src/main.rs"
+
+[dependencies]
+pointhand-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true

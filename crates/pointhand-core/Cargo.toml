@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "pointhand-core"
+description = "PointHand native Windows desktop layer: input, UI Automation, capture, overlay, guard and audio."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "pointhand_core"
+path = "src/lib.rs"
+
+[dependencies]
+base64.workspace = true
+png.workspace = true
+serde_json.workspace = true
+uiautomation.workspace = true
+windows.workspace = true

@@ -74,6 +74,8 @@ export class ComputerUseHost {
     const candidates = [
       path.resolve(here, "../../bin/windows/x64/pointhand-computer-use.exe"),
       path.resolve(here, "../../../bin/windows/x64/pointhand-computer-use.exe"),
+      path.resolve(here, "../../target/release/pointhand-computer-use.exe"),
+      path.resolve(here, "../../../target/release/pointhand-computer-use.exe"),
       path.resolve(here, "../../host/target/release/pointhand-computer-use.exe"),
       path.resolve(here, "../../../host/target/release/pointhand-computer-use.exe"),
     ];

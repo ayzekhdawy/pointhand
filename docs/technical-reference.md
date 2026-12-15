@@ -8,7 +8,8 @@ Implementation details and API conventions for the current alpha. See the [chang
 | Piece | Role |
 | --- | --- |
 | `client/` | TypeScript MCP server. Speaks JSON-lines to the host and returns PNG tool results as images and WAV tool results as audio. |
-| `host/` | `pointhand-computer-use.exe`. Windows, input, screenshots, accessibility, clipboard, speaker loopback, idle guard, allow-list, Escape stop, native overlay. |
+| `crates/pointhand-core/` | Rust library: Windows, input, screenshots, accessibility, clipboard, speaker loopback, idle guard, allow-list, Escape stop, native overlay. Public API: `Session`, `dispatch`/`execute` (one host-protocol method), `InputGuard`, `Overlay`, `InputLock` and the stop functions. |
+| `crates/pointhand-host/` | `pointhand-computer-use.exe`: argument parsing and the JSON-lines loop over `pointhand-core`. |
 | `pointhand/` | Python MCP server. Optional reference implementation with its own Python overlay. |
 | `scripts/` | `build-windows.ps1` (build + manifest), `mcp-smoke.mjs` (talk to the server like a real client). |
 

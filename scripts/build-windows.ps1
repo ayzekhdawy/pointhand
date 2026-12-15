@@ -19,9 +19,9 @@ $publicFlags = @(
 $env:CARGO_ENCODED_RUSTFLAGS = if ($previousEncodedFlags) {
     $previousEncodedFlags + [char]31 + $publicFlags
 } else { $publicFlags }
-Push-Location (Join-Path $root "host")
+Push-Location $root
 try {
-    & $cargo build --release
+    & $cargo build --release -p pointhand-host
     if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 }
 finally {
@@ -31,7 +31,7 @@ finally {
 
 $out = Join-Path $root "bin\windows\x64"
 New-Item -ItemType Directory -Force -Path $out | Out-Null
-$hostExe = Join-Path $root "host\target\release\pointhand-computer-use.exe"
+$hostExe = Join-Path $root "target\release\pointhand-computer-use.exe"
 Copy-Item -LiteralPath $hostExe -Destination (Join-Path $out "pointhand-computer-use.exe") -Force
 
 $manifest = @()

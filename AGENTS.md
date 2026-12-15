@@ -11,18 +11,19 @@ PointHand is a Windows 10/11 desktop agent. It has two faces:
 
 ## Layout
 
-Today (before phase P1):
+Today:
 
 | Path | Responsibility |
 | :--- | :--- |
-| `host/` | Rust host `pointhand-computer-use.exe`: input, UI Automation, capture, overlay, guard, audio, JSON-lines protocol for the MCP server |
+| `crates/pointhand-core/` | Input, UI Automation, capture, overlay, guard, audio (library) |
+| `crates/pointhand-host/` | `pointhand-computer-use.exe`, JSON-lines protocol for the MCP server |
 | `client/` | MCP server (TypeScript) |
 | `scripts/` | Build, package and verification scripts; interactive e2e checks (`*-e2e.mjs`) |
 | `tests/` | JavaScript (`tests/js`) and Python tests |
 | `docs/` | Technical reference, validation notes, roadmap |
 | `pointhand/` | Optional Python reference server; do not change unless asked |
 
-Target layout (phases P1–P3, see `docs/roadmap-skydive.md`):
+Target layout (phases P2–P3, see `docs/roadmap-skydive.md`):
 
 | Path | Responsibility |
 | :--- | :--- |
@@ -38,10 +39,10 @@ When a phase moves code, update this file in the same PR.
 ## Commands
 
 ```powershell
-# Rust host
-cargo fmt --manifest-path host/Cargo.toml --check
-cargo clippy --manifest-path host/Cargo.toml --release -- -D warnings
-cargo test --manifest-path host/Cargo.toml --release
+# Rust (Cargo workspace at the repo root)
+cargo fmt --all --check
+cargo clippy --workspace --release -- -D warnings
+cargo test --workspace --release
 ./scripts/build-windows.ps1            # builds bin/windows/x64/pointhand-computer-use.exe + manifest.json
 node --test scripts/host-regression.mjs # real binary, no input sent
 
@@ -64,7 +65,7 @@ python -m pytest -q tests/test_image_stroke_plan.py
 
 The desktop app (`app/`, phase P2) adds: `cd app; bun install; bun run lint; bun run typecheck; bun run test; bun run build:all`.
 
-The Rust host, build and package steps run on Windows only; `check-spdx.mjs`, `tests/js` and the client tests also run elsewhere. If your machine is not Windows, run what you can (formatting, TypeScript tests, `cargo check --target x86_64-pc-windows-msvc`, pure-Rust unit tests behind `cfg(test)` that do not touch Win32) and say plainly in the PR which checks you could not run and that CI (`.github/workflows/windows.yml`, `windows-latest`) is the source of truth. Never claim a check passed if you did not see it pass.
+The Rust crates, build and package steps run on Windows only; `check-spdx.mjs`, `tests/js` and the client tests also run elsewhere. If your machine is not Windows, run what you can (formatting, TypeScript tests, `cargo clippy --workspace --target x86_64-pc-windows-msvc -- -D warnings`, pure-Rust unit tests behind `cfg(test)` that do not touch Win32) and say plainly in the PR which checks you could not run and that CI (`.github/workflows/windows.yml`, `windows-latest`) is the source of truth. Never claim a check passed if you did not see it pass.
 
 Interactive tests (`scripts/*-e2e.mjs`) move the real mouse and need a person at the machine. Do not run them in CI or on a shared machine; list them under "Manual verification" in the PR.
 

@@ -149,7 +149,8 @@ The main implementation uses **TypeScript + Rust + Windows APIs**. The optional 
 | Directory | Responsibility |
 | :--- | :--- |
 | [`client/`](client/) | MCP tools, request lifecycle and image results |
-| [`host/`](host/) | Native input, UI Automation, screenshots, clipboard, guards and overlay |
+| [`crates/pointhand-core/`](crates/pointhand-core/) | Native input, UI Automation, screenshots, clipboard, guards and overlay (library) |
+| [`crates/pointhand-host/`](crates/pointhand-host/) | `pointhand-computer-use.exe`, the JSON-lines host the MCP server spawns |
 | [`scripts/`](scripts/) | Build, packaging, verification and creative examples |
 | [`pointhand/`](pointhand/) | Optional Python reference server |
 
@@ -181,8 +182,8 @@ To build and verify a portable package:
 ```powershell
 npm test --prefix client
 node --test tests/js/*.test.mjs
-cargo test --release --manifest-path host/Cargo.toml
-cargo clippy --release --manifest-path host/Cargo.toml -- -D warnings
+cargo test --workspace --release
+cargo clippy --workspace --release -- -D warnings
 node --test scripts/host-regression.mjs
 ```
 

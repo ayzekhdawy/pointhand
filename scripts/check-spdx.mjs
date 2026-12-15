@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const LICENSE_ID = "Apache-2.0";
-export const ROOTS = ["host/src", "client/src", "client/test", "pointhand", "scripts", "tests"];
+export const ROOTS = ["crates", "host", "client/src", "client/test", "pointhand", "scripts", "tests"];
 // Extension -> comment prefix.
 export const COMMENT = {
   ".rs": "//",
