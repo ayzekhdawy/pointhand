@@ -273,17 +273,16 @@ fn drain_lines(buf: &mut Vec<u8>, on_line: &mut (dyn FnMut(&str) -> bool + Send)
     true
 }
 
-static TEXT_SINK: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+type Emit = Box<dyn Fn(u64, &str) + Send + Sync>;
+
+/// Where streamed text goes (set once by `start`). Kept free of Tauri types
+/// so unit tests don't link the webview runtime.
+static TEXT_SINK: std::sync::OnceLock<Emit> = std::sync::OnceLock::new();
 
 /// Streams a task's model text to the UI; nothing is stored.
 fn text_sink(task_id: u64) -> Option<TextSink> {
-    let app = TEXT_SINK.get()?.clone();
-    Some(Arc::new(move |delta: &str| {
-        let _ = app.emit(
-            TASK_TEXT_EVENT,
-            json!({ "task_id": task_id, "delta": delta }),
-        );
-    }))
+    let emit = TEXT_SINK.get()?;
+    Some(Arc::new(move |delta: &str| emit(task_id, delta)))
 }
 
 // ─── Host executor ──────────────────────────────────────────────────────────
@@ -582,7 +581,14 @@ pub fn start(
     max_workers: usize,
 ) -> Result<Arc<TaskRuntime>, String> {
     let board: Arc<dyn TaskStore> = Arc::new(SqliteBoard::open(conn)?);
-    let _ = TEXT_SINK.set(app.clone());
+    let text_app = app.clone();
+    let emit: Emit = Box::new(move |task_id: u64, delta: &str| {
+        let _ = text_app.emit(
+            TASK_TEXT_EVENT,
+            json!({ "task_id": task_id, "delta": delta }),
+        );
+    });
+    let _ = TEXT_SINK.set(emit);
     let runtime =
         tauri::async_runtime::block_on(async { Arc::new(TaskRuntime::new(board, max_workers)) });
     let mut rx = runtime.coordinator.subscribe();
