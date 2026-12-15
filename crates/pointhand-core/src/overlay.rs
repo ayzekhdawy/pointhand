@@ -454,6 +454,108 @@ fn label(surface: &mut Surface) -> Result<(), String> {
     }
     Ok(())
 }
+/// Draws GDI text into `surface.pixels` (premultiplied) inside `rect`.
+fn draw_text(surface: &mut Surface, job: &crate::annotations::TextJob) {
+    let (l, t, r, b) = job.rect;
+    let (l, t) = (l.max(0), t.max(0));
+    let (r, b) = (r.min(surface.width), b.min(surface.height));
+    if r <= l || b <= t {
+        return;
+    }
+    unsafe {
+        std::ptr::write_bytes(surface.bits, 0, surface.pixels.len());
+        let font = CreateFontW(
+            -job.font_size,
+            0,
+            0,
+            0,
+            500,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS,
+            CLIP_DEFAULT_PRECIS,
+            ANTIALIASED_QUALITY,
+            0,
+            w!("Segoe UI Variable Text"),
+        );
+        if font.0.is_null() {
+            return;
+        }
+        let old = SelectObject(surface.dc, HGDIOBJ(font.0));
+        SetBkMode(surface.dc, TRANSPARENT);
+        SetTextColor(surface.dc, COLORREF(0xFFFFFF));
+        let mut text = job.text.encode_utf16().collect::<Vec<_>>();
+        let mut rect = RECT {
+            left: l,
+            top: t,
+            right: r,
+            bottom: b,
+        };
+        DrawTextW(
+            surface.dc,
+            &mut text,
+            &mut rect,
+            DT_WORDBREAK | DT_NOPREFIX | DT_EDITCONTROL,
+        );
+        let _ = GdiFlush();
+        let bits = std::slice::from_raw_parts(surface.bits, surface.pixels.len());
+        for y in t..b {
+            for x in l..r {
+                let i = ((y * surface.width + x) * 4) as usize;
+                let a = bits[i].max(bits[i + 1]).max(bits[i + 2]);
+                if a > 0 {
+                    blend(&mut surface.pixels, i, job.color, a);
+                }
+            }
+        }
+        SelectObject(surface.dc, old);
+        let _ = DeleteObject(HGDIOBJ(font.0));
+    }
+}
+/// Keeps the annotation window in step with the store. Renders only when
+/// the annotations change or expire, so an idle overlay costs nothing.
+fn annotations_tick(
+    instance: HINSTANCE,
+    layer: &mut Option<(Surface, (i32, i32))>,
+    seen: &mut u64,
+) -> Result<(), String> {
+    let (items, generation) = {
+        let mut store = crate::annotations::STORE
+            .lock()
+            .map_err(|_| "annotation store poisoned".to_string())?;
+        store.expire(Instant::now());
+        if store.generation == *seen {
+            return Ok(());
+        }
+        (store.ordered(), store.generation)
+    };
+    *seen = generation;
+    let Some((canvas, jobs)) = crate::annotations::render(&items, bounds()) else {
+        *layer = None;
+        return Ok(());
+    };
+    let reuse =
+        matches!(layer, Some((s, _)) if s.width == canvas.width && s.height == canvas.height);
+    if !reuse {
+        *layer = None;
+        *layer = Some((
+            Surface::new(instance, canvas.width, canvas.height)?,
+            canvas.origin,
+        ));
+    }
+    if let Some((surface, origin)) = layer.as_mut() {
+        *origin = canvas.origin;
+        surface.pixels.copy_from_slice(&canvas.pixels);
+        for job in &jobs {
+            draw_text(surface, job);
+        }
+        surface.present(origin.0, origin.1)?;
+        surface.show(true);
+    }
+    Ok(())
+}
 fn bounds() -> (i32, i32, i32, i32) {
     unsafe {
         (
@@ -536,6 +638,8 @@ fn run(stop: &AtomicBool) -> Result<(), String> {
             let mut seen_click = 0;
             let mut ripple: Option<Instant> = None;
             let mut trail = VecDeque::with_capacity(7);
+            let mut notes: Option<(Surface, (i32, i32))> = None;
+            let mut notes_seen = u64::MAX;
             READY.store(true, Ordering::Relaxed);
             while !stop.load(Ordering::Relaxed) {
                 let mut msg = MSG::default();
@@ -545,6 +649,11 @@ fn run(stop: &AtomicBool) -> Result<(), String> {
                     }
                     let _ = TranslateMessage(&msg);
                     DispatchMessageW(&msg);
+                }
+                if let Err(error) = annotations_tick(instance, &mut notes, &mut notes_seen) {
+                    if let Ok(mut slot) = ERROR.lock() {
+                        *slot = Some(format!("annotations: {error}"));
+                    }
                 }
                 let now = Instant::now();
                 let (active, click, fallback) = ACTIVITY

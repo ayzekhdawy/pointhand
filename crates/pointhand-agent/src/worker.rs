@@ -6,7 +6,7 @@
 
 use std::future::Future;
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
 use crate::confirm::{target_unchanged, TargetSnapshot, Verdict};
@@ -95,6 +95,9 @@ fn describe(tool: &str, ctx: &ActionContext) -> String {
     }
 }
 
+/// Annotation ids for the target shown while the user decides.
+pub const CONFIRM_MARKS: [&str; 2] = ["ph-confirm-target", "ph-confirm-text"];
+
 pub struct Worker<'a, P: StepProvider, E: Executor, U: UserChannel> {
     pub goal: String,
     pub provider: &'a P,
@@ -105,6 +108,32 @@ pub struct Worker<'a, P: StepProvider, E: Executor, U: UserChannel> {
 }
 
 impl<P: StepProvider, E: Executor, U: UserChannel> Worker<'_, P, E, U> {
+    /// Frames the target element on screen with the planned action while
+    /// the user decides. Returns true when something was drawn.
+    async fn show_target(
+        &self,
+        name: &str,
+        args: &Value,
+        obs: &Observation,
+        ctx: &ActionContext,
+    ) -> bool {
+        let (Some(window_id), Some(index), Some(_)) = (
+            obs.window_id,
+            args.get("element_index").and_then(Value::as_u64),
+            ctx.element.as_ref(),
+        ) else {
+            return false;
+        };
+        let marks = json!({
+            "window_id": window_id,
+            "annotations": [
+                { "id": CONFIRM_MARKS[0], "kind": "highlight", "element_index": index },
+                { "id": CONFIRM_MARKS[1], "kind": "text", "element_index": index, "text": describe(name, ctx) },
+            ],
+        });
+        self.exec.execute("annotate", &marks).await.is_ok()
+    }
+
     pub async fn run(&self, cancel: &CancellationToken) -> (Outcome, Vec<StepRecord>) {
         let mut records = Vec::new();
         let mut turns: Vec<Turn> = Vec::new();
@@ -326,6 +355,7 @@ impl<P: StepProvider, E: Executor, U: UserChannel> Worker<'_, P, E, U> {
             }
             Risk::R2 => {
                 let approved_target = snapshot(obs, &ctx);
+                let shown = self.show_target(name, args, obs, &ctx).await;
                 let verdict = self
                     .user
                     .confirm(ConfirmationRequest {
@@ -334,6 +364,12 @@ impl<P: StepProvider, E: Executor, U: UserChannel> Worker<'_, P, E, U> {
                         target: approved_target.clone(),
                     })
                     .await;
+                if shown {
+                    let _ = self
+                        .exec
+                        .execute("clear_annotations", &json!({ "ids": CONFIRM_MARKS }))
+                        .await;
+                }
                 if cancel.is_cancelled() {
                     return (Handled::Finish(Outcome::Cancelled), true);
                 }
@@ -644,7 +680,11 @@ mod tests {
         .await;
         assert!(matches!(o, Outcome::Done { success: false, .. }));
         assert_eq!(rec[0].result, "declined");
-        assert!(desk.executed.lock().unwrap().is_empty());
+        // The target was shown while asking, then cleared; the click never ran.
+        assert_eq!(
+            *desk.executed.lock().unwrap(),
+            vec!["annotate", "clear_annotations"]
+        );
         assert_eq!(*user.confirms.lock().unwrap(), 1);
     }
 
@@ -663,7 +703,10 @@ mod tests {
         )
         .await;
         assert_eq!(rec[0].result, "ok");
-        assert_eq!(*desk.executed.lock().unwrap(), vec!["click"]);
+        assert_eq!(
+            *desk.executed.lock().unwrap(),
+            vec!["annotate", "clear_annotations", "click"]
+        );
     }
 
     #[tokio::test]
@@ -682,7 +725,10 @@ mod tests {
         )
         .await;
         assert_eq!(rec[0].result, "target_changed");
-        assert!(desk.executed.lock().unwrap().is_empty());
+        assert_eq!(
+            *desk.executed.lock().unwrap(),
+            vec!["annotate", "clear_annotations"]
+        );
     }
 
     #[tokio::test]

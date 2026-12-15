@@ -410,6 +410,59 @@ server.registerTool(
   async (args) => run("get_element", args),
 );
 
+const hexColor = z.string().regex(/^#?[0-9a-fA-F]{6}$/).optional();
+const xy = z.tuple([z.number(), z.number()]);
+const annotation = z.object({
+  id: z.string().min(1).max(64).optional().describe("Reuse an id to move or change an annotation; omit to create a new one."),
+  kind: z.enum(["text", "arrow", "circle", "rect", "highlight", "path", "spotlight"]),
+  x: z.number().optional().describe("Left edge (text, circle, rect, highlight, spotlight hole)."),
+  y: z.number().optional().describe("Top edge."),
+  width: z.number().min(0).optional(),
+  height: z.number().min(0).optional(),
+  from: xy.optional().describe("Arrow tail [x, y]."),
+  to: xy.optional().describe("Arrow tip [x, y]; or point it at element_index."),
+  points: z.array(xy).min(2).max(2000).optional().describe("Path points [[x, y], ...]."),
+  window_id: windowId.optional(),
+  element_index: z.number().int().min(0).optional().describe("Target an element from the latest accessibility snapshot of window_id (highlight, rect, circle, text, spotlight, arrow tip)."),
+  coordinate_space: z.enum(["screen", "window"]).optional().describe("screen (default): physical screen pixels. window: pixels of a window_id screenshot taken at scale."),
+  scale: z.number().positive().max(4).optional().describe("Screenshot scale for coordinate_space window (default 1)."),
+  text: z.string().max(500).optional().describe("Bubble text (kind text)."),
+  color: hexColor.describe("Stroke colour, #RRGGBB."),
+  fill: hexColor.describe("Fill colour for rect and circle, #RRGGBB."),
+  text_color: hexColor,
+  background: hexColor.describe("Bubble background, #RRGGBB."),
+  stroke_width: z.number().min(1).max(24).optional(),
+  font_size: z.number().int().min(10).max(72).optional(),
+  ttl_ms: z.number().int().min(100).max(600000).optional().describe("Remove after this long; omit to keep until cleared."),
+  z: z.number().int().min(-100).max(100).optional(),
+});
+
+server.registerTool(
+  "annotate",
+  {
+    description:
+      "Draw on the screen for the user: text bubbles, arrows, circles, rectangles, element highlights, freehand paths and a spotlight that dims everything else. " +
+      "Annotations are click-through, never appear in PointHand screenshots, send no input and do not wait for idle. Returns the ids; reuse an id to update. " +
+      "Escape (stop) clears them. Up to 64 at once.",
+    inputSchema: {
+      annotations: z.array(annotation).min(1).max(64),
+      window_id: windowId.optional().describe("Default window_id for every annotation."),
+    },
+  },
+  async (args) => run("annotate", args),
+);
+
+server.registerTool(
+  "clear_annotations",
+  {
+    description: "Remove annotations by id, or all of them when ids is omitted. Works even after a stop.",
+    inputSchema: {
+      ids: z.array(z.string().min(1).max(64)).max(64).optional(),
+    },
+  },
+  async (args) => run("clear_annotations", args),
+);
+
 server.registerTool(
   "wait_for",
   {

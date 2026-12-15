@@ -35,6 +35,8 @@ pub const WORKER_DESKTOP_TOOLS: &[&str] = &[
     "set_window_state",
     "move_window",
     "close_window",
+    "annotate",
+    "clear_annotations",
 ];
 
 /// What a tool call needs from the desktop, for input scheduling.
@@ -133,6 +135,9 @@ pub fn is_read_only(name: &str) -> bool {
             | "find_elements"
             | "get_element"
             | "wait_for"
+            // Display only: drawn on the overlay, no input.
+            | "annotate"
+            | "clear_annotations"
     )
 }
 

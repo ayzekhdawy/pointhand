@@ -31,6 +31,11 @@ When it is configured as the `pointhand` MCP server, its tools appear as `pointh
    not minimized. Verify every step with `get_window_state` (`background: true`).
 9. **Verify.** Take another `get_window_state` or `screenshot` and confirm the result before reporting success.
 
+## Showing the user
+
+- `annotate` points things out without touching anything: a `highlight` on `window_id` + `element_index`, an `arrow` with a `text` bubble, or a `spotlight` around one window. Reuse the returned id to move an annotation, and call `clear_annotations` when you are done.
+- Annotations never appear in screenshots, so they do not confuse your own view.
+
 ## Safety rules
 
 - The user can press **Escape** at any time. It stops all further input until the server restarts.

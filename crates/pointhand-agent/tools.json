@@ -35,6 +35,165 @@
     }
   },
   {
+    "name": "annotate",
+    "description": "Draw on the screen for the user: text bubbles, arrows, circles, rectangles, element highlights, freehand paths and a spotlight that dims everything else. Annotations are click-through, never appear in PointHand screenshots, send no input and do not wait for idle. Returns the ids; reuse an id to update. Escape (stop) clears them. Up to 64 at once.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "annotations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "Reuse an id to move or change an annotation; omit to create a new one."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "arrow",
+                  "circle",
+                  "rect",
+                  "highlight",
+                  "path",
+                  "spotlight"
+                ]
+              },
+              "x": {
+                "type": "number",
+                "description": "Left edge (text, circle, rect, highlight, spotlight hole)."
+              },
+              "y": {
+                "type": "number",
+                "description": "Top edge."
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0
+              },
+              "height": {
+                "type": "number",
+                "minimum": 0
+              },
+              "from": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "description": "Arrow tail [x, y]."
+              },
+              "to": {
+                "$ref": "#/properties/annotations/items/properties/from",
+                "description": "Arrow tip [x, y]; or point it at element_index."
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/properties/annotations/items/properties/from"
+                },
+                "minItems": 2,
+                "maxItems": 2000,
+                "description": "Path points [[x, y], ...]."
+              },
+              "window_id": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "description": "Window id from list_windows."
+              },
+              "element_index": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Target an element from the latest accessibility snapshot of window_id (highlight, rect, circle, text, spotlight, arrow tip)."
+              },
+              "coordinate_space": {
+                "type": "string",
+                "enum": [
+                  "screen",
+                  "window"
+                ],
+                "description": "screen (default): physical screen pixels. window: pixels of a window_id screenshot taken at scale."
+              },
+              "scale": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 4,
+                "description": "Screenshot scale for coordinate_space window (default 1)."
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 500,
+                "description": "Bubble text (kind text)."
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#?[0-9a-fA-F]{6}$",
+                "description": "Stroke colour, #RRGGBB."
+              },
+              "fill": {
+                "$ref": "#/properties/annotations/items/properties/color",
+                "description": "Fill colour for rect and circle, #RRGGBB."
+              },
+              "text_color": {
+                "$ref": "#/properties/annotations/items/properties/color"
+              },
+              "background": {
+                "$ref": "#/properties/annotations/items/properties/color",
+                "description": "Bubble background, #RRGGBB."
+              },
+              "stroke_width": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 24
+              },
+              "font_size": {
+                "type": "integer",
+                "minimum": 10,
+                "maximum": 72
+              },
+              "ttl_ms": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 600000,
+                "description": "Remove after this long; omit to keep until cleared."
+              },
+              "z": {
+                "type": "integer",
+                "minimum": -100,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 64
+        },
+        "window_id": {
+          "$ref": "#/properties/annotations/items/properties/window_id",
+          "description": "Default window_id for every annotation."
+        }
+      },
+      "required": [
+        "annotations"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
     "name": "batch",
     "description": "Run up to 50 actions in order and stop at the first error. A covered point stops the batch without sending that input; call get_window_state and retry once. Actions: click, double_click, triple_click, right_click, move, drag, draw, scroll, type, key, set_value, secondary, toggle, select, paste, focus_window, window_state, move_window, wait, wait_for. Input waits until the user has been idle, and Escape stops further actions.",
     "inputSchema": {
@@ -67,6 +226,26 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
       "properties": {}
+    }
+  },
+  {
+    "name": "clear_annotations",
+    "description": "Remove annotations by id, or all of them when ids is omitted. Works even after a stop.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "maxItems": 64
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
     }
   },
   {

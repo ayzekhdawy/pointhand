@@ -37,7 +37,9 @@ impl InputLock {
             | "ping"
             | "close"
             | "start_audio_recording"
-            | "stop_audio_recording" => false,
+            | "stop_audio_recording"
+            | "annotate"
+            | "clear_annotations" => false,
             "get_window_state" => params
                 .get("include_screenshot")
                 .and_then(|v| v.as_bool())

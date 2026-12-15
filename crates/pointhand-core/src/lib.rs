@@ -20,6 +20,7 @@
 //!
 //! Everything else is `pub(crate)` and may change without notice.
 
+pub mod annotations;
 mod audio;
 mod desktop;
 mod guard;
@@ -63,6 +64,9 @@ pub fn is_stopped() -> bool {
 /// Stop this process: every later action is refused until restart.
 pub fn request_stop() {
     STOPPED.store(true, Ordering::Relaxed);
+    if let Ok(mut store) = annotations::STORE.lock() {
+        store.clear(None);
+    }
 }
 
 /// Resume after a stop.
@@ -137,7 +141,81 @@ pub fn allowed_while_stopped(method: &str) -> bool {
             | "guard_status"
             | "get_system_info"
             | "stop_audio_recording"
+            | "clear_annotations"
     )
+}
+
+fn rect4(v: Option<&Value>) -> Option<(f32, f32, f32, f32)> {
+    let a = v?.as_array()?;
+    let n = |i: usize| a.get(i).and_then(Value::as_f64).map(|f| f as f32);
+    Some((n(0)?, n(1)?, n(2)?, n(3)?))
+}
+
+/// `annotate`: create or update annotations. Shows only; sends no input.
+fn annotate(session: &mut Session, params: &Value) -> Result<Value, String> {
+    let list: Vec<Value> = match params.get("annotations") {
+        Some(Value::Array(a)) => a.clone(),
+        Some(_) => return Err("annotations must be a list".into()),
+        None => vec![params.clone()],
+    };
+    if list.is_empty() {
+        return Err("annotations is empty".into());
+    }
+    let now = std::time::Instant::now();
+    let mut built = Vec::with_capacity(list.len());
+    for item in &list {
+        let window_id = item
+            .get("window_id")
+            .or_else(|| params.get("window_id"))
+            .and_then(Value::as_i64);
+        let element_rect = match (window_id, item.get("element_index").and_then(Value::as_u64)) {
+            (Some(w), Some(i)) => {
+                let e = session.get_element(&json!({ "window_id": w, "element_index": i }))?;
+                Some(rect4(e.get("rect")).ok_or("that element has no rectangle on screen")?)
+            }
+            (None, Some(_)) => return Err("element_index needs window_id".into()),
+            _ => None,
+        };
+        let space = match (
+            window_id,
+            item.get("coordinate_space").and_then(Value::as_str),
+        ) {
+            (Some(w), Some("window")) => {
+                let info = session.get_window(w)?;
+                let r = rect4(info.get("rect")).ok_or("the window has no rectangle")?;
+                annotations::Space {
+                    origin: (r.0, r.1),
+                    scale: item.get("scale").and_then(Value::as_f64).unwrap_or(1.0) as f32,
+                }
+            }
+            (None, Some("window")) => return Err("coordinate_space window needs window_id".into()),
+            _ => annotations::Space::SCREEN,
+        };
+        built.push(annotations::parse(item, space, element_rect, now)?);
+    }
+    let mut store = annotations::STORE
+        .lock()
+        .map_err(|_| "annotation store unavailable".to_string())?;
+    let ids = built
+        .into_iter()
+        .map(|a| store.upsert(a))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(json!({ "ids": ids, "count": store.len(), "overlay_ready": overlay::status()["ready"] }))
+}
+
+/// `clear_annotations`: remove the given ids, or all of them.
+fn clear_annotations(params: &Value) -> Result<Value, String> {
+    let ids: Option<Vec<String>> = params.get("ids").and_then(Value::as_array).map(|a| {
+        a.iter()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect()
+    });
+    let mut store = annotations::STORE
+        .lock()
+        .map_err(|_| "annotation store unavailable".to_string())?;
+    let cleared = store.clear(ids.as_deref());
+    Ok(json!({ "cleared": cleared, "remaining": store.len() }))
 }
 
 pub(crate) fn cancellable_wait(duration: Duration) -> Result<(), String> {
@@ -219,6 +297,8 @@ pub fn dispatch(session: &mut Session, method: &str, params: &Value) -> Result<V
         "perform_secondary_action" => session.secondary(params),
         "find_elements" => session.find_elements(params),
         "get_element" => session.get_element(params),
+        "annotate" => annotate(session, params),
+        "clear_annotations" => clear_annotations(params),
         "wait_for" => session.wait_for(params),
         "set_window_state" => session.set_window_state(params),
         "move_window" => session.move_window(params),
@@ -300,6 +380,10 @@ pub fn watch_stop_event() {
         };
         let _ = WaitForSingleObject(handle, INFINITE);
         STOPPED.store(true, Ordering::Relaxed);
+        // A stop also clears everything PointHand drew on the screen.
+        if let Ok(mut store) = annotations::STORE.lock() {
+            store.clear(None);
+        }
         let _ = windows::Win32::Foundation::CloseHandle(handle);
     }
 }
@@ -317,9 +401,11 @@ mod api_tests {
             "guard_status",
             "get_system_info",
             "stop_audio_recording",
+            "clear_annotations",
         ] {
             assert!(allowed_while_stopped(method), "{method}");
         }
+        assert!(!allowed_while_stopped("annotate"));
         for method in ["click", "type_text", "batch", "launch_app", "screenshot"] {
             assert!(!allowed_while_stopped(method), "{method}");
         }

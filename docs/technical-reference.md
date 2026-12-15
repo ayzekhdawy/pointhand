@@ -41,7 +41,7 @@ omits the image bytes; call `get_window_state`, then retry once.
 `stop_audio_recording`, `batch`, `overlay_status`, `guard_status`,
 `get_system_info`, `draw_strokes`, `emergency_stop`, `find_elements`,
 `wait_for`, `set_window_state`, `move_window`, `close_window`, `get_element`,
-`check_for_updates`.
+`check_for_updates`, `annotate`, `clear_annotations`.
 
 ## Update notices
 
@@ -101,6 +101,22 @@ window's own pixels even while it is covered.
 `automation_id`, class, rectangle, enabled, offscreen, focused, value, toggle
 state and runnable actions. A password field never returns its value.
 `perform_secondary_action` also accepts `Focus`.
+
+`annotate` draws on the screen for the user: `text` bubbles, `arrow`s, `circle`s,
+`rect`angles, element `highlight`s, freehand `path`s and a `spotlight` that dims
+everything except one box. Coordinates are physical screen pixels by default.
+With `coordinate_space: "window"` they are pixels of a `window_id` screenshot
+taken at `scale`, and with `window_id` plus `element_index` the annotation
+targets that element's rectangle. Each call returns ids; sending an id again
+updates that annotation. `ttl_ms` removes it after a while. The annotation
+window is click-through and excluded from capture, so it never shows in
+PointHand screenshots. Annotations send no input, skip the idle wait and the
+input lane, and are cleared by a stop. `clear_annotations` removes ids or
+everything and also works after a stop. Shapes are drawn with an anti-aliased
+software rasteriser into the overlay's premultiplied layered window (only when
+something changes), and text uses GDI with Segoe UI Variable, so Turkish
+characters render correctly. Default colours: indigo `#3B2BE0`, cyan `#19D3F0`,
+amber `#FFB020`, coral `#FF4D5E`, bubble `#0E0F1A`.
 
 `emergency_stop` is available in Alpha 2: it interrupts active
 input without waiting for the request queue. Restart the MCP server to resume.
