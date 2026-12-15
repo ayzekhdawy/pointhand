@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 ayzekhdawy. PointHand.
-//! Shared memory (\`MEMORY.md\`) and per-task notes.
+//! Shared memory (`MEMORY.md`) and per-task notes.
 //!
 //! MEMORY.md is loaded into the front agent and every worker. It is written
-//! only through [\`SharedMemory::remember\`], which creates a pending entry;
+//! only through [`SharedMemory::remember`], which creates a pending entry;
 //! the entry is appended (with a date) only after the user confirms it.
-//! Each task has \`tasks/<id>/notes.md\` (plan, decisions, next step) so a
+//! Each task has `tasks/<id>/notes.md` (plan, decisions, next step) so a
 //! restarted worker can resume.
 
 use std::collections::HashMap;
@@ -35,7 +35,7 @@ pub fn date_string(unix_secs: u64) -> String {
 }
 
 impl SharedMemory {
-    /// \`base\` is %APPDATA%\\PointHand; the file is \`memory/MEMORY.md\`.
+    /// `base` is %APPDATA%\\PointHand; the file is `memory/MEMORY.md`.
     pub fn new(base: &Path) -> Self {
         Self {
             path: base.join("memory").join("MEMORY.md"),
@@ -52,7 +52,7 @@ impl SharedMemory {
         std::fs::read_to_string(&self.path).unwrap_or_default()
     }
 
-    /// Proposes an entry. Nothing is written until [\`Self::confirm\`].
+    /// Proposes an entry. Nothing is written until [`Self::confirm`].
     pub fn remember(&self, text: &str) -> u64 {
         let mut n = self.next.lock().unwrap();
         let id = *n;

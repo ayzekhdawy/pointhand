@@ -3113,6 +3113,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "pointhand-agent"
+version = "0.2.0"
+dependencies = [
+ "regex",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "toml 0.8.2",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "pointhand-app"
 version = "0.2.0"
 dependencies = [
@@ -3125,6 +3138,7 @@ dependencies = [
  "image",
  "mockito",
  "parking_lot",
+ "pointhand-agent",
  "pointhand-core",
  "reqwest",
  "rusqlite",

@@ -33,6 +33,9 @@ mod pointhand_bridge;
 mod window_materials;
 #[cfg(target_os = "windows")]
 mod agent;
+mod keys;
+#[cfg(target_os = "windows")]
+mod tasks;
 #[cfg(target_os = "windows")]
 mod autostart;
 
@@ -764,6 +767,22 @@ pub fn run() {
                 .expect("failed to resolve app data directory");
             let db_conn = database::open_database(&app_data_dir)
                 .expect("failed to initialise SQLite database");
+            // API keys move from the settings table to Credential Manager.
+            match keys::migrate(&db_conn, keys::store().as_ref()) {
+                Ok(0) => {}
+                Ok(n) => eprintln!("pointhand: moved {n} API key setting(s) to Credential Manager"),
+                Err(e) => eprintln!("pointhand: API key migration failed: {e}"),
+            }
+            // ── Background tasks (Windows only) ─────────────────────
+            #[cfg(target_os = "windows")]
+            {
+                let agent_state = app.state::<Arc<agent::AgentState>>().inner().clone();
+                let task_conn = database::open_database(&app_data_dir)
+                    .expect("failed to open the task board");
+                let runtime = tasks::start(app.handle(), task_conn, agent_state)
+                    .expect("failed to start the task board");
+                app.manage(runtime);
+            }
             app.manage(history::Database(std::sync::Mutex::new(db_conn)));
 
             // ── Orphaned image cleanup (startup + periodic) ─────────
@@ -853,6 +872,29 @@ pub fn run() {
             agent::set_agent_provider,
             #[cfg(all(target_os = "windows", not(coverage)))]
             agent::get_agent_provider,
+            #[cfg(target_os = "windows")]
+            tasks::delegate_task,
+            #[cfg(target_os = "windows")]
+            tasks::list_tasks,
+            #[cfg(target_os = "windows")]
+            tasks::cancel_task,
+            #[cfg(target_os = "windows")]
+            tasks::pause_task,
+            #[cfg(target_os = "windows")]
+            tasks::resume_task,
+            #[cfg(target_os = "windows")]
+            tasks::stop_all_tasks,
+            #[cfg(target_os = "windows")]
+            tasks::pending_confirmations,
+            #[cfg(target_os = "windows")]
+            tasks::pending_questions,
+            #[cfg(target_os = "windows")]
+            tasks::answer_confirmation,
+            #[cfg(target_os = "windows")]
+            tasks::answer_worker,
+            keys::set_api_key,
+            keys::has_api_key,
+            keys::clear_api_key,
             #[cfg(all(target_os = "windows", not(coverage)))]
             computer_control::execute_action_command,
             #[cfg(all(target_os = "windows", not(coverage)))]

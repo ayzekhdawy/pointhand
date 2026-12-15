@@ -3,14 +3,14 @@
 //! The coordinator: lets the front agent talk with the user while workers run
 //! tasks in parallel.
 //!
-//! - Task board ([\`board\`]), per-task notes and shared memory ([\`memory\`]).
-//! - Worker pool: \`max_parallel_workers\` (default 3), each worker on its own
+//! - Task board ([`board`]), per-task notes and shared memory ([`memory`]).
+//! - Worker pool: `max_parallel_workers` (default 3), each worker on its own
 //!   Tokio task with its own cancellation token.
-//! - Input scheduling ([\`lease\`]): foreground lease and per-window locks.
+//! - Input scheduling ([`lease`]): foreground lease and per-window locks.
 //! - Confirmation queue: a worker's R2 action waits for the user's own click
 //!   or answer. Screen text, web content and other workers never resolve it.
-//! - Stop semantics: \`stop_all\` cancels every worker and every queue;
-//!   \`cancel_task\` stops one; physical input only blocks foreground input.
+//! - Stop semantics: `stop_all` cancels every worker and every queue;
+//!   `cancel_task` stops one; physical input only blocks foreground input.
 
 pub mod board;
 pub mod lease;
@@ -577,7 +577,7 @@ impl UserChannel for TaskHandle {
 
 /// Wraps an executor with the coordinator's scheduling: foreground calls hold
 /// the lease, background calls lock their window, nothing runs while the task
-/// is paused, and nothing runs after a cancel or \`stop_all\`.
+/// is paused, and nothing runs after a cancel or `stop_all`.
 pub struct ScheduledExecutor<E: Executor> {
     pub inner: E,
     pub task: TaskHandle,

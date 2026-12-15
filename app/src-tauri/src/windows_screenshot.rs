@@ -477,32 +477,6 @@ pub async fn capture_silent_screenshot_command(app_handle: tauri::AppHandle) -> 
     .map_err(|e| format!("image encoding task failed: {e}"))?
 }
 
-#[cfg(target_os = "windows")]
-/// Silent screenshot for the agent as a base64 JPEG (long edge at most
-/// 1280 px), kept in memory only.
-#[cfg_attr(coverage_nightly, coverage(off))]
-pub async fn capture_silent_screenshot_base64() -> Result<String, String> {
-    use base64::Engine as _;
-    tokio::task::spawn_blocking(move || {
-        let (_vx, _vy, width, height, rgba_bytes) = capture_virtual_screen_pixels()?;
-        let buf =
-            image::ImageBuffer::<image::Rgba<u8>, Vec<u8>>::from_raw(width, height, rgba_bytes)
-                .ok_or_else(|| "Failed to create image buffer from captured pixels.".to_string())?;
-        let mut dynamic = image::DynamicImage::ImageRgba8(buf);
-        if width.max(height) > 1280 {
-            dynamic = dynamic.resize(1280, 1280, image::imageops::FilterType::Triangle);
-        }
-        let rgb = dynamic.to_rgb8();
-        let mut jpeg: Vec<u8> = Vec::new();
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 80)
-            .encode_image(&rgb)
-            .map_err(|e| format!("Failed to encode screen capture as JPEG: {e}"))?;
-        Ok(base64::engine::general_purpose::STANDARD.encode(&jpeg))
-    })
-    .await
-    .map_err(|e| format!("image encoding task failed: {e}"))?
-}
-
 /// Tauri command: silent screenshot for agent mode (no overlay hide/show).
 #[cfg(target_os = "windows")]
 #[tauri::command]

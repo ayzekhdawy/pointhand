@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 ayzekhdawy. PointHand.
 //! Task board. The app stores it in its SQLite database
-//! (\`tasks\`, \`task_steps\`, \`task_events\`); [\`MemoryBoard\`] is the in-memory
+//! (`tasks`, `task_steps`, `task_events`); [`MemoryBoard`] is the in-memory
 //! version used in tests. Events hold action names and outcomes only: never
 //! typed text, clipboard contents, images or audio.
 

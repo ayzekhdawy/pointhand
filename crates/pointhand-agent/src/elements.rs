@@ -29,7 +29,7 @@ pub struct Element {
     pub rect: (i32, i32, i32, i32),
 }
 
-/// One observation's element list. \`generation\` grows with every new snapshot.
+/// One observation's element list. `generation` grows with every new snapshot.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ElementTable {
     pub generation: u64,
@@ -58,6 +58,17 @@ impl ElementTable {
             if e.is_password {
                 e.value = None;
             }
+        }
+        Self {
+            generation,
+            elements,
+        }
+    }
+
+    /// Keeps the numbers the elements already have (from the host's tree).
+    pub fn from_indexed(generation: u64, mut elements: Vec<Element>) -> Self {
+        for e in elements.iter_mut().filter(|e| e.is_password) {
+            e.value = None;
         }
         Self {
             generation,
@@ -96,7 +107,7 @@ impl ElementTable {
         out
     }
 
-    /// The element for a number from snapshot \`generation\`.
+    /// The element for a number from snapshot `generation`.
     pub fn resolve(&self, generation: u64, index: usize) -> Result<&Element, Refusal> {
         if generation != self.generation {
             return Err(Refusal::Stale {

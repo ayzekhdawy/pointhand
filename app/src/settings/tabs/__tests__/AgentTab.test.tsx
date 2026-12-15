@@ -1,0 +1,86 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { invoke } from '@tauri-apps/api/core';
+import { AgentTab } from '../AgentTab';
+import type { RawAppConfig } from '../../types';
+
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: vi.fn(),
+}));
+
+const mockInvoke = invoke as unknown as ReturnType<typeof vi.fn>;
+
+function config(provider: string): RawAppConfig {
+  return { agent: { provider, model: 'm', base_url: 'https://example.invalid' } } as unknown as RawAppConfig;
+}
+
+function renderTab(provider = 'openai') {
+  return render(<AgentTab config={config(provider)} resyncToken={0} onSaved={() => {}} />);
+}
+
+function keyInput(): HTMLInputElement {
+  return document.querySelector('input[type="password"]') as HTMLInputElement;
+}
+
+describe('AgentTab API key', () => {
+  beforeEach(() => {
+    mockInvoke.mockReset();
+  });
+
+  it('shows that a key is saved without reading it', async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => (cmd === 'has_api_key' ? true : undefined));
+    renderTab();
+    await waitFor(() => expect(keyInput().placeholder).toMatch(/Saved/));
+    expect(keyInput().value).toBe('');
+    expect(mockInvoke).toHaveBeenCalledWith('has_api_key', { provider: 'openai' });
+    expect(mockInvoke).not.toHaveBeenCalledWith('get_settings');
+    expect(screen.getByText(/Windows Credential Manager/)).toBeTruthy();
+  });
+
+  it('stores a typed key in Credential Manager and clears the field', async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => (cmd === 'has_api_key' ? false : undefined));
+    renderTab('anthropic');
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('has_api_key', { provider: 'anthropic' }));
+    fireEvent.change(keyInput(), { target: { value: 'sk-ant-1' } });
+    fireEvent.blur(keyInput());
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('set_api_key', { provider: 'anthropic', key: 'sk-ant-1' }));
+    await waitFor(() => expect(keyInput().value).toBe(''));
+    expect(mockInvoke).not.toHaveBeenCalledWith('set_setting', expect.anything());
+  });
+
+  it('never saves an empty field over a saved key', async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => (cmd === 'has_api_key' ? true : undefined));
+    renderTab();
+    await waitFor(() => expect(keyInput().placeholder).toMatch(/Saved/));
+    fireEvent.blur(keyInput());
+    expect(mockInvoke).not.toHaveBeenCalledWith('set_api_key', expect.anything());
+  });
+
+  it('removes a saved key', async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => (cmd === 'has_api_key' ? true : undefined));
+    renderTab();
+    const button = await screen.findByRole('button', { name: 'Remove saved key' });
+    fireEvent.click(button);
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('clear_api_key', { provider: 'openai' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove saved key' })).toBeNull());
+  });
+
+  it('keeps the key field away for local models', () => {
+    renderTab('ollama');
+    expect(keyInput()).toBeNull();
+    expect(mockInvoke).not.toHaveBeenCalledWith('has_api_key', expect.anything());
+  });
+
+  it('keeps a typed key when saving fails', async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'has_api_key') throw new Error('no store');
+      if (cmd === 'set_api_key') throw new Error('locked');
+      return undefined;
+    });
+    renderTab();
+    fireEvent.change(keyInput(), { target: { value: 'sk-9' } });
+    fireEvent.blur(keyInput());
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('set_api_key', { provider: 'openai', key: 'sk-9' }));
+    expect(keyInput().value).toBe('sk-9');
+  });
+});

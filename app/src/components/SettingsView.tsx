@@ -59,6 +59,7 @@ export function SettingsView({ modelConfig, onClose, isStandalone }: SettingsVie
   const [agentProvider, setAgentProvider] = useState<AgentProvider>('ollama');
   const [agentModel, setAgentModel] = useState('gpt-4o');
   const [agentApiKey, setAgentApiKey] = useState('');
+  const [agentHasKey, setAgentHasKey] = useState(false);
   const [agentBaseUrl, setAgentBaseUrl] = useState('https://api.openai.com/v1');
 
   const [notificationSound, setNotificationSound] = useState<NotificationSound>('system');
@@ -102,13 +103,12 @@ export function SettingsView({ modelConfig, onClose, isStandalone }: SettingsVie
           setAgentProvider(provider.provider as AgentProvider);
           setAgentModel(provider.model || PROVIDER_MODELS[provider.provider as AgentProvider][0]);
           setAgentBaseUrl(provider.base_url || PROVIDER_URLS[provider.provider as AgentProvider]);
+          setAgentHasKey(provider.has_api_key);
         }
       } catch { /* not set yet */ }
 
       try {
         const settings = await invoke<Record<string, string>>('get_settings');
-        const prov = settings['agent_provider'] || 'ollama';
-        if (prov !== 'ollama' && settings[`api_key_${prov}`]) setAgentApiKey(settings[`api_key_${prov}`]);
         if (settings['agent_model']) setAgentModel(settings['agent_model']);
         if (settings['agent_base_url']) setAgentBaseUrl(settings['agent_base_url']);
       } catch { /* use defaults */ }
@@ -145,8 +145,8 @@ export function SettingsView({ modelConfig, onClose, isStandalone }: SettingsVie
       await invoke('set_setting', { key: 'agent_provider', value: agentProvider });
       await invoke('set_setting', { key: 'agent_model', value: agentModel });
       await invoke('set_setting', { key: 'agent_base_url', value: agentBaseUrl });
-      // TODO(P3): API keys are stored in the plain settings table; P3 moves them to Windows Credential Manager.
-      if (agentProvider !== 'ollama') { await invoke('set_setting', { key: `api_key_${agentProvider}`, value: agentApiKey }); }
+      // set_agent_provider stores a typed key in Windows Credential Manager.
+      if (agentApiKey.trim()) { setAgentHasKey(true); setAgentApiKey(''); }
       await invoke('set_setting', { key: 'notification_sound', value: notificationSound });
       await invoke('set_setting', { key: 'tts_voice', value: ttsVoice });
       await invoke('set_setting', { key: 'tts_rate', value: String(ttsRate) });
@@ -291,7 +291,7 @@ export function SettingsView({ modelConfig, onClose, isStandalone }: SettingsVie
             {agentProvider !== 'ollama' && (
               <div>
                 <label className={labelCls}>API Key</label>
-                <input type="password" value={agentApiKey} onChange={(e) => setAgentApiKey(e.target.value)} placeholder={agentProvider === 'openai' ? 'sk-...' : 'sk-ant-...'} className={inputCls} />
+                <input type="password" value={agentApiKey} onChange={(e) => setAgentApiKey(e.target.value)} placeholder={agentHasKey ? 'Saved in Credential Manager. Type to replace.' : agentProvider === 'openai' ? 'sk-...' : 'sk-ant-...'} className={inputCls} />
               </div>
             )}
             <div>

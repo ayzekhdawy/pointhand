@@ -23,7 +23,7 @@ pub const ANSWER_TIMEOUT: Duration = Duration::from_secs(12);
 pub enum AnswerSource {
     /// The user pressed Approve or Reject on the card.
     Click { approve: bool },
-    /// The user's own speech, \`after\` the question was shown.
+    /// The user's own speech, `after` the question was shown.
     Voice { text: String, after: Duration },
     /// The user typed into PointHand's own ask bar.
     Typed { text: String },
@@ -126,7 +126,7 @@ pub fn judge(answer: &AnswerSource) -> Verdict {
     }
 }
 
-/// Waits for the first real answer, up to [\`ANSWER_TIMEOUT\`]. Ignored answers
+/// Waits for the first real answer, up to [`ANSWER_TIMEOUT`]. Ignored answers
 /// keep waiting; the timeout, a closed channel or cancellation mean no.
 pub async fn wait_for_answer(
     answers: &mut tokio::sync::mpsc::Receiver<AnswerSource>,

@@ -206,7 +206,7 @@ impl Policy {
         Self::from_toml(DEFAULT_RULES).expect("built-in rules parse")
     }
 
-    /// The sensitive word in \`text\`, if any.
+    /// The sensitive word in `text`, if any.
     pub fn sensitive_word(&self, text: &str) -> Option<String> {
         let tokens = words_of(text);
         let folded = fold(text);

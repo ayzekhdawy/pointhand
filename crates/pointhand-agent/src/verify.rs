@@ -58,7 +58,7 @@ fn exempt(process: &str) -> bool {
     EXEMPT.contains(&p)
 }
 
-/// After \`type_text\`, \`paste\` or \`set_value\`.
+/// After `type_text`, `paste` or `set_value`.
 pub fn after_text(expected_window: Option<i64>, now: &FocusState) -> Check {
     if expected_window.is_some() && now.window_id != expected_window {
         return Check::WrongWindow {

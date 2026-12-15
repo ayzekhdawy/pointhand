@@ -202,6 +202,8 @@ pub async fn execute_action_command(action: AgentAction) -> Result<String, Strin
 
 /// Parses an agent action from a line of text.
 /// Format: ACTION_NAME params (e.g., "CLICK 500 300", "TYPE Hello World", "KEY_PRESS ctrl+c")
+/// The worker now uses the host's tool calls; kept for its tests.
+#[cfg(test)]
 pub fn parse_action_line(line: &str) -> Option<AgentAction> {
     let line = line.trim();
     if line.is_empty() {

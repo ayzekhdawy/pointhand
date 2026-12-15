@@ -8,7 +8,7 @@
 //! - **Window locks:** background-mode calls run in parallel only on
 //!   different windows.
 //!
-//! The cross-process input mutex in \`pointhand-core\` stays the final guard.
+//! The cross-process input mutex in `pointhand-core` stays the final guard.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -82,7 +82,7 @@ impl ForegroundLease {
         self.state.lock().unwrap().holder
     }
 
-    /// Waits for the lease. Returns None when \`cancel\` fires first.
+    /// Waits for the lease. Returns None when `cancel` fires first.
     pub async fn acquire(
         self: &Arc<Self>,
         owner: u64,

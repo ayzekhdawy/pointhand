@@ -1,0 +1,704 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 ayzekhdawy.
+//! Background tasks: the coordinator, its SQLite task board, and the worker
+//! that drives the PointHand host through `pointhand_bridge`.
+//!
+//! Privacy: the board keeps the user's goal, state changes and action names
+//! with ok/failed. Typed text, clipboard and screenshots are never stored;
+//! screenshots stay in memory for one model call.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use base64::Engine;
+use pointhand_agent::confirm::AnswerSource;
+use pointhand_agent::coordinator::board::{TaskEvent, TaskRecord, TaskState, TaskStore};
+use pointhand_agent::coordinator::lease::Priority;
+use pointhand_agent::coordinator::{
+    Coordinator, CoordinatorEvent, PendingConfirmation, PendingQuestion, Runner, ScheduledExecutor,
+    TaskHandle,
+};
+use pointhand_agent::observe::{fit_long_edge, parse_focus, parse_tree, Observation};
+use pointhand_agent::policy::{ActionContext, ElementInfo, Policy, WindowInfo};
+use pointhand_agent::provider::{HttpStepProvider, ProviderKind, Transport};
+use pointhand_agent::verify::FocusState;
+use pointhand_agent::worker::{Executor, Outcome, Worker, WorkerConfig};
+use rusqlite::{params, Connection};
+use serde_json::{json, Value};
+use tauri::Emitter;
+
+use crate::providers::{Provider, ProviderConfig};
+
+/// Event name for the task board stream.
+pub const TASK_EVENT: &str = "pointhand://tasks";
+/// Long edge of the screenshot sent to the model.
+const MAX_IMAGE_EDGE: u32 = 1280;
+
+// ─── SQLite task board ──────────────────────────────────────────────────────
+
+const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS tasks (
+  id INTEGER PRIMARY KEY, title TEXT NOT NULL, goal TEXT NOT NULL,
+  state TEXT NOT NULL, provider TEXT NOT NULL, created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL, last_note TEXT, result_summary TEXT);
+CREATE TABLE IF NOT EXISTS task_steps (
+  task_id INTEGER NOT NULL, ord INTEGER NOT NULL, title TEXT NOT NULL,
+  state TEXT NOT NULL, PRIMARY KEY (task_id, ord));
+CREATE TABLE IF NOT EXISTS task_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, task_id INTEGER NOT NULL,
+  ts INTEGER NOT NULL, kind TEXT NOT NULL, payload_json TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS task_events_task ON task_events (task_id);
+";
+
+pub struct SqliteBoard(Mutex<Connection>);
+
+fn state_str(s: TaskState) -> String {
+    serde_json::to_value(s)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
+fn parse_state(s: &str) -> TaskState {
+    serde_json::from_value(Value::String(s.to_string())).unwrap_or(TaskState::Failed)
+}
+
+impl SqliteBoard {
+    /// Creates the tables. Tasks that were still open when the app last
+    /// closed are marked cancelled: their worker is gone.
+    pub fn open(conn: Connection) -> Result<Self, String> {
+        conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
+        conn.execute(
+            "UPDATE tasks SET state = 'cancelled' WHERE state IN ('queued','running','waiting_user','paused')",
+            [],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(Self(Mutex::new(conn)))
+    }
+
+    fn with<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T, String> {
+        let conn = self.0.lock().map_err(|e| e.to_string())?;
+        f(&conn).map_err(|e| e.to_string())
+    }
+}
+
+impl TaskStore for SqliteBoard {
+    fn insert(&self, t: &TaskRecord) -> Result<(), String> {
+        self.with(|c| {
+            c.execute(
+                "INSERT INTO tasks (id, title, goal, state, provider, created_at, updated_at, last_note, result_summary)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                params![t.id as i64, t.title, t.goal, state_str(t.state), t.provider,
+                        t.created_at as i64, t.updated_at as i64, t.last_note, t.result_summary],
+            )
+            .map(|_| ())
+        })
+    }
+
+    fn update(&self, t: &TaskRecord) -> Result<(), String> {
+        self.with(|c| {
+            c.execute(
+                "UPDATE tasks SET title = ?2, state = ?3, updated_at = ?4, last_note = ?5, result_summary = ?6 WHERE id = ?1",
+                params![t.id as i64, t.title, state_str(t.state), t.updated_at as i64, t.last_note, t.result_summary],
+            )
+            .map(|_| ())
+        })
+    }
+
+    fn add_event(&self, e: &TaskEvent) -> Result<(), String> {
+        self.with(|c| {
+            c.execute(
+                "INSERT INTO task_events (task_id, ts, kind, payload_json) VALUES (?1, ?2, ?3, ?4)",
+                params![e.task_id as i64, e.ts as i64, e.kind, e.payload_json],
+            )
+            .map(|_| ())
+        })
+    }
+
+    fn set_steps(&self, task_id: u64, steps: &[(String, String)]) -> Result<(), String> {
+        self.with(|c| {
+            c.execute(
+                "DELETE FROM task_steps WHERE task_id = ?1",
+                [task_id as i64],
+            )?;
+            for (i, (title, state)) in steps.iter().enumerate() {
+                c.execute(
+                    "INSERT INTO task_steps (task_id, ord, title, state) VALUES (?1, ?2, ?3, ?4)",
+                    params![task_id as i64, i as i64, title, state],
+                )?;
+            }
+            Ok(())
+        })
+    }
+
+    fn list(&self) -> Result<Vec<TaskRecord>, String> {
+        self.with(|c| {
+            let mut stmt = c.prepare(
+                "SELECT id, title, goal, state, provider, created_at, updated_at, last_note, result_summary
+                 FROM tasks ORDER BY id",
+            )?;
+            let rows = stmt.query_map([], |r| {
+                Ok(TaskRecord {
+                    id: r.get::<_, i64>(0)? as u64,
+                    title: r.get(1)?,
+                    goal: r.get(2)?,
+                    state: parse_state(&r.get::<_, String>(3)?),
+                    provider: r.get(4)?,
+                    created_at: r.get::<_, i64>(5)? as u64,
+                    updated_at: r.get::<_, i64>(6)? as u64,
+                    last_note: r.get(7)?,
+                    result_summary: r.get(8)?,
+                })
+            })?;
+            rows.collect()
+        })
+    }
+
+    fn events(&self, task_id: u64) -> Result<Vec<TaskEvent>, String> {
+        self.with(|c| {
+            let mut stmt = c.prepare(
+                "SELECT task_id, ts, kind, payload_json FROM task_events WHERE task_id = ?1 ORDER BY id",
+            )?;
+            let rows = stmt.query_map([task_id as i64], |r| {
+                Ok(TaskEvent {
+                    task_id: r.get::<_, i64>(0)? as u64,
+                    ts: r.get::<_, i64>(1)? as u64,
+                    kind: r.get(2)?,
+                    payload_json: r.get(3)?,
+                })
+            })?;
+            rows.collect()
+        })
+    }
+}
+
+// ─── Model transport ────────────────────────────────────────────────────────
+
+pub struct ReqwestTransport(reqwest::Client);
+
+impl ReqwestTransport {
+    pub fn new() -> Self {
+        Self(reqwest::Client::new())
+    }
+}
+
+impl Transport for ReqwestTransport {
+    async fn post_json(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        body: &Value,
+    ) -> Result<Value, String> {
+        let mut req = self
+            .0
+            .post(url)
+            .json(body)
+            .timeout(Duration::from_secs(120));
+        for (k, v) in headers {
+            req = req.header(k.as_str(), v.as_str());
+        }
+        let resp = req.send().await.map_err(|e| e.without_url().to_string())?;
+        let status = resp.status();
+        let value: Value = resp.json().await.map_err(|e| e.without_url().to_string())?;
+        if !status.is_success() {
+            let msg = value
+                .pointer("/error/message")
+                .or_else(|| value.get("error"))
+                .map(|v| v.to_string())
+                .unwrap_or_default();
+            return Err(format!(
+                "HTTP {status}: {}",
+                msg.chars().take(300).collect::<String>()
+            ));
+        }
+        Ok(value)
+    }
+}
+
+// ─── Host executor ──────────────────────────────────────────────────────────
+
+async fn host(method: &str, params: Value) -> Result<Value, String> {
+    let method = method.to_string();
+    tokio::task::spawn_blocking(move || crate::pointhand_bridge::call(&method, params))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// The window the user sees: the topmost window that is not PointHand's own.
+pub fn foreground(list: &Value) -> Option<&Value> {
+    list.as_array()?.iter().find(|w| {
+        !w.get("app")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_ascii_lowercase()
+            .contains("pointhand")
+    })
+}
+
+fn str_field<'a>(v: &'a Value, key: &str) -> &'a str {
+    v.get(key).and_then(Value::as_str).unwrap_or("")
+}
+
+/// The tree text, whether the host sent one string or a list of lines.
+fn tree_text(state: &Value) -> String {
+    match state.pointer("/accessibility/tree") {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Array(lines)) => lines
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => String::new(),
+    }
+}
+
+/// PNG data URL from the host → JPEG bytes, long edge at most 1280.
+pub fn png_url_to_jpeg(url: &str) -> Option<Vec<u8>> {
+    let b64 = url.split_once("base64,")?.1;
+    let png = base64::engine::general_purpose::STANDARD.decode(b64).ok()?;
+    let img = image::load_from_memory(&png).ok()?;
+    let (w, h) = fit_long_edge(img.width(), img.height(), MAX_IMAGE_EDGE);
+    let img = if (w, h) == (img.width(), img.height()) {
+        img
+    } else {
+        img.resize_exact(w, h, image::imageops::FilterType::Triangle)
+    };
+    let mut out = std::io::Cursor::new(Vec::new());
+    img.to_rgb8()
+        .write_to(&mut out, image::ImageFormat::Jpeg)
+        .ok()?;
+    Some(out.into_inner())
+}
+
+/// Removes images and raw text from a tool result before the model sees it.
+fn compact_result(mut v: Value) -> String {
+    if let Some(o) = v.as_object_mut() {
+        o.remove("screenshot");
+        o.remove("screenshots");
+    }
+    let s = v.to_string();
+    if s.chars().count() > 2000 {
+        s.chars().take(2000).collect::<String>() + "…"
+    } else {
+        s
+    }
+}
+
+/// Works on the foreground window through the host.
+#[derive(Default)]
+pub struct HostExecutor {
+    window: Mutex<Option<i64>>,
+    elevated: Mutex<bool>,
+    generation: AtomicU64,
+}
+
+impl Executor for HostExecutor {
+    async fn observe(&self) -> Result<Observation, String> {
+        let list = host("list_windows", json!({})).await?;
+        let win = foreground(&list).ok_or("no window to work on")?;
+        let id = win.get("id").and_then(Value::as_i64);
+        *self.window.lock().unwrap() = id;
+        let state = host(
+            "get_window_state",
+            json!({ "window_id": id, "include_screenshot": true, "include_text": true, "scale": 1.0 }),
+        )
+        .await?;
+        let w = state.get("window").unwrap_or(win);
+        *self.elevated.lock().unwrap() =
+            w.get("elevated").and_then(Value::as_bool).unwrap_or(false);
+        let url = state
+            .pointer("/screenshots/0/url")
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        let jpeg = match url {
+            Some(u) => tokio::task::spawn_blocking(move || png_url_to_jpeg(&u))
+                .await
+                .ok()
+                .flatten(),
+            None => None,
+        };
+        let generation = self.generation.fetch_add(1, Ordering::Relaxed) + 1;
+        Ok(Observation {
+            window_id: id,
+            title: str_field(w, "title").to_string(),
+            process: str_field(w, "app").to_string(),
+            jpeg,
+            table: parse_tree(&tree_text(&state), generation),
+        })
+    }
+
+    fn context(&self, _tool: &str, args: &Value, obs: &Observation) -> ActionContext {
+        let element = args
+            .get("element_index")
+            .and_then(Value::as_u64)
+            .and_then(|i| obs.table.elements.iter().find(|e| e.index as u64 == i))
+            .map(|e| ElementInfo {
+                role: e.role.clone(),
+                name: e.name.clone(),
+                is_password: e.is_password,
+            });
+        ActionContext {
+            window: Some(WindowInfo {
+                title: obs.title.clone(),
+                process: obs.process.clone(),
+                elevated: *self.elevated.lock().unwrap(),
+                secure_desktop: false,
+            }),
+            element,
+            allow_list: None,
+        }
+    }
+
+    async fn execute(&self, tool: &str, args: &Value) -> Result<String, String> {
+        // Escape (or Stop) aborts what is left of the run.
+        if crate::pointhand_bridge::is_stopped() {
+            return Err("Stopped by the user.".into());
+        }
+        let mut args = args.clone();
+        let current = *self.window.lock().unwrap();
+        if let (Some(o), Some(id)) = (args.as_object_mut(), current) {
+            o.entry("window_id").or_insert(json!(id));
+        }
+        host(tool, args).await.map(compact_result)
+    }
+
+    async fn focus(&self) -> FocusState {
+        let Ok(list) = host("list_windows", json!({})).await else {
+            return parse_focus(None, "", None);
+        };
+        let Some(win) = foreground(&list) else {
+            return parse_focus(None, "", None);
+        };
+        let id = win.get("id").and_then(Value::as_i64);
+        let process = str_field(win, "app").to_string();
+        let state = host(
+            "get_window_state",
+            json!({ "window_id": id, "include_screenshot": false, "include_text": true }),
+        )
+        .await
+        .unwrap_or(Value::Null);
+        let line = state
+            .pointer("/accessibility/focused_element")
+            .and_then(Value::as_str);
+        parse_focus(id, &process, line)
+    }
+}
+
+// ─── Runtime ────────────────────────────────────────────────────────────────
+
+fn kind_of(p: &Provider) -> ProviderKind {
+    match p {
+        Provider::Ollama => ProviderKind::Ollama,
+        Provider::OpenAI => ProviderKind::OpenAi,
+        Provider::Anthropic => ProviderKind::Anthropic,
+    }
+}
+
+fn provider_name(p: &Provider) -> &'static str {
+    match p {
+        Provider::Ollama => "ollama",
+        Provider::OpenAI => "openai",
+        Provider::Anthropic => "anthropic",
+    }
+}
+
+/// Builds the worker for a task: the provider picked for it, the host
+/// executor behind the scheduler, and the task itself as the user channel.
+fn runner(configs: Arc<Mutex<std::collections::HashMap<u64, ProviderConfig>>>) -> Runner {
+    Arc::new(move |h: TaskHandle| {
+        let config = configs.lock().unwrap().remove(&h.id).unwrap_or_default();
+        Box::pin(async move {
+            let api_key = crate::keys::get(
+                crate::keys::store().as_ref(),
+                provider_name(&config.provider),
+            )
+            .unwrap_or_default();
+            if config.provider != Provider::Ollama && api_key.is_empty() {
+                return Outcome::Failed(
+                    "No API key saved for this provider. Add one in Settings → Agent.".into(),
+                );
+            }
+            let provider = HttpStepProvider {
+                kind: kind_of(&config.provider),
+                base_url: config.base_url,
+                model: config.model,
+                api_key,
+                transport: ReqwestTransport::new(),
+            };
+            let exec = ScheduledExecutor {
+                inner: HostExecutor::default(),
+                task: h.clone(),
+                priority: Priority::Worker,
+            };
+            let policy = Policy::standard();
+            let worker = Worker {
+                goal: h.goal.clone(),
+                provider: &provider,
+                exec: &exec,
+                user: &h,
+                policy: &policy,
+                config: WorkerConfig::default(),
+            };
+            worker.run(&h.cancel).await.0
+        })
+    })
+}
+
+/// Default number of workers that run at once.
+pub const DEFAULT_MAX_WORKERS: usize = 2;
+
+pub struct TaskRuntime {
+    pub coordinator: Coordinator,
+    configs: Arc<Mutex<std::collections::HashMap<u64, ProviderConfig>>>,
+}
+
+impl TaskRuntime {
+    pub fn new(store: Arc<dyn TaskStore>, max_workers: usize) -> Self {
+        let configs = Arc::new(Mutex::new(std::collections::HashMap::new()));
+        // Task ids are only known after delegate_task; the runner starts on a
+        // spawned task, after `delegate` has stored the config.
+        let coordinator = Coordinator::new(store, max_workers, runner(configs.clone()));
+        Self {
+            coordinator,
+            configs,
+        }
+    }
+
+    /// Starts a task with this provider. A new user request also clears an
+    /// earlier Escape stop.
+    pub fn delegate(&self, goal: &str, config: ProviderConfig) -> Result<u64, String> {
+        let goal = goal.trim();
+        if goal.is_empty() {
+            return Err("Say what to do.".into());
+        }
+        crate::pointhand_bridge::begin_run();
+        let name = provider_name(&config.provider);
+        let mut configs = self.configs.lock().unwrap();
+        let id = self.coordinator.delegate_task(goal, None, name);
+        configs.insert(id, config);
+        Ok(id)
+    }
+
+    /// Stops every task and the action in flight.
+    pub fn stop_all(&self) {
+        self.coordinator.stop_all();
+        crate::pointhand_bridge::stop();
+    }
+
+    fn running(&self) -> bool {
+        self.coordinator
+            .list_tasks()
+            .iter()
+            .any(|t| !t.state.is_finished())
+    }
+}
+
+/// Opens the board and starts forwarding coordinator events to the UI.
+pub fn start(
+    app: &tauri::AppHandle,
+    conn: Connection,
+    agent: Arc<crate::agent::AgentState>,
+) -> Result<Arc<TaskRuntime>, String> {
+    let board: Arc<dyn TaskStore> = Arc::new(SqliteBoard::open(conn)?);
+    let runtime = tauri::async_runtime::block_on(async {
+        Arc::new(TaskRuntime::new(board, DEFAULT_MAX_WORKERS))
+    });
+    let mut rx = runtime.coordinator.subscribe();
+    let (app, rt) = (app.clone(), runtime.clone());
+    tauri::async_runtime::spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(ev) => {
+                    if let CoordinatorEvent::TaskStateChanged {
+                        state: TaskState::Running,
+                        ..
+                    } = ev
+                    {
+                        crate::agent::set_capture_excluded(&app, true);
+                    }
+                    if let CoordinatorEvent::TaskFinished { .. } = ev {
+                        if !rt.running() {
+                            crate::agent::set_capture_excluded(&app, false);
+                        }
+                    }
+                    let _ = app.emit(TASK_EVENT, &ev);
+                    crate::agent::forward(&app, &agent, &ev);
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(_) => break,
+            }
+        }
+    });
+    Ok(runtime)
+}
+
+// ─── Tauri commands ─────────────────────────────────────────────────────────
+
+type Rt<'a> = tauri::State<'a, Arc<TaskRuntime>>;
+
+/// Starts a background task with the agent provider from Settings.
+#[tauri::command]
+pub async fn delegate_task(
+    runtime: Rt<'_>,
+    agent: tauri::State<'_, Arc<crate::agent::AgentState>>,
+    goal: String,
+) -> Result<u64, String> {
+    let config = agent.get_provider_config().unwrap_or_default();
+    runtime.delegate(&goal, config)
+}
+
+#[tauri::command]
+pub fn list_tasks(runtime: Rt<'_>) -> Vec<TaskRecord> {
+    runtime.coordinator.list_tasks()
+}
+
+#[tauri::command]
+pub fn cancel_task(runtime: Rt<'_>, task_id: u64) -> bool {
+    runtime.coordinator.cancel_task(task_id)
+}
+
+#[tauri::command]
+pub fn pause_task(runtime: Rt<'_>, task_id: u64) -> bool {
+    runtime.coordinator.pause_task(task_id)
+}
+
+#[tauri::command]
+pub fn resume_task(runtime: Rt<'_>, task_id: u64) -> bool {
+    runtime.coordinator.resume_task(task_id)
+}
+
+#[tauri::command]
+pub fn stop_all_tasks(runtime: Rt<'_>) {
+    runtime.stop_all();
+}
+
+#[tauri::command]
+pub fn pending_confirmations(runtime: Rt<'_>) -> Vec<PendingConfirmation> {
+    runtime.coordinator.pending_confirmations()
+}
+
+#[tauri::command]
+pub fn pending_questions(runtime: Rt<'_>) -> Vec<PendingQuestion> {
+    runtime.coordinator.pending_questions()
+}
+
+/// A click on Approve or Reject. Only clicks and the user's own words count
+/// as consent; see `pointhand_agent::confirm`.
+#[tauri::command]
+pub fn answer_confirmation(runtime: Rt<'_>, id: u64, approve: bool) -> bool {
+    runtime
+        .coordinator
+        .answer_confirmation(id, AnswerSource::Click { approve })
+}
+
+/// The user's typed answer to a worker's question.
+#[tauri::command]
+pub fn answer_worker(runtime: Rt<'_>, task_id: u64, answer: String) -> bool {
+    runtime.coordinator.answer_worker(task_id, &answer)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn record(id: u64, state: TaskState) -> TaskRecord {
+        TaskRecord {
+            id,
+            title: "Mail".into(),
+            goal: "send the report".into(),
+            state,
+            provider: "ollama".into(),
+            created_at: 1,
+            updated_at: 2,
+            last_note: None,
+            result_summary: None,
+        }
+    }
+
+    #[test]
+    fn board_round_trips_and_closes_stale_tasks() {
+        let conn = Connection::open_in_memory().unwrap();
+        let board = SqliteBoard::open(conn).unwrap();
+        board.insert(&record(1, TaskState::Running)).unwrap();
+        let mut r = record(2, TaskState::Queued);
+        board.insert(&r).unwrap();
+        r.state = TaskState::Done;
+        r.result_summary = Some("sent".into());
+        board.update(&r).unwrap();
+        board
+            .add_event(&TaskEvent {
+                task_id: 2,
+                ts: 3,
+                kind: "action".into(),
+                payload_json: "{}".into(),
+            })
+            .unwrap();
+        board
+            .set_steps(
+                2,
+                &[
+                    ("open".into(), "done".into()),
+                    ("send".into(), "done".into()),
+                ],
+            )
+            .unwrap();
+        let list = board.list().unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[1].state, TaskState::Done);
+        assert_eq!(list[1].result_summary.as_deref(), Some("sent"));
+        assert_eq!(board.events(2).unwrap().len(), 1);
+        // Reopening marks the task that was running as cancelled.
+        let conn = board.0.into_inner().unwrap();
+        let board = SqliteBoard::open(conn).unwrap();
+        assert_eq!(board.list().unwrap()[0].state, TaskState::Cancelled);
+        assert_eq!(state_str(TaskState::WaitingUser), "waiting_user");
+        assert_eq!(parse_state("bogus"), TaskState::Failed);
+    }
+
+    #[test]
+    fn picks_foreground_window_and_tree_text() {
+        let list = json!([{ "id": 1, "app": "PointHand.exe" }, { "id": 2, "app": "notepad.exe" }]);
+        assert_eq!(foreground(&list).unwrap()["id"], 2);
+        assert!(foreground(&json!([])).is_none());
+        let s = json!({ "accessibility": { "tree": ["[1] Button \"OK\"", "[2] Edit"] } });
+        assert_eq!(tree_text(&s), "[1] Button \"OK\"\n[2] Edit");
+        assert_eq!(tree_text(&json!({})), "");
+    }
+
+    #[test]
+    fn compacts_results_and_converts_images() {
+        let s = compact_result(json!({ "ok": true, "screenshots": [1], "screenshot": "x" }));
+        assert_eq!(s, "{\"ok\":true}");
+        assert!(compact_result(json!("a".repeat(3000))).ends_with('…'));
+        let img = image::RgbImage::from_pixel(2000, 1000, image::Rgb([10, 20, 30]));
+        let mut png = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut png, image::ImageFormat::Png).unwrap();
+        let url = format!(
+            "data:image/png;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(png.into_inner())
+        );
+        let jpeg = png_url_to_jpeg(&url).unwrap();
+        let back = image::load_from_memory(&jpeg).unwrap();
+        assert_eq!((back.width(), back.height()), (1280, 640));
+        assert!(png_url_to_jpeg("data:image/png;base64,!!").is_none());
+    }
+
+    #[test]
+    fn context_resolves_target_element() {
+        let exec = HostExecutor::default();
+        let obs = Observation {
+            window_id: Some(2),
+            title: "Mail".into(),
+            process: "outlook.exe".into(),
+            jpeg: None,
+            table: parse_tree("[4] Button \"Send\"", 1),
+        };
+        let ctx = exec.context("click", &json!({ "element_index": 4 }), &obs);
+        assert_eq!(ctx.element.unwrap().name, "Send");
+        assert_eq!(ctx.window.unwrap().process, "outlook.exe");
+        assert!(exec.context("click", &json!({}), &obs).element.is_none());
+        assert_eq!(provider_name(&Provider::Anthropic), "anthropic");
+        assert!(matches!(kind_of(&Provider::OpenAI), ProviderKind::OpenAi));
+    }
+}

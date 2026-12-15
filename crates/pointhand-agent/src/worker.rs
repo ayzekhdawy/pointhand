@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 ayzekhdawy. PointHand.
 //! The step worker: observe → step → policy → (confirm) → execute → verify,
-//! until \`done\`, the step limit (default 40), cancellation, or 3 failures in
+//! until `done`, the step limit (default 40), cancellation, or 3 failures in
 //! a row.
 
 use std::future::Future;
@@ -18,7 +18,7 @@ use crate::provider::{Part, Role, Step, StepProvider, StepRequest, Turn};
 use crate::tools;
 use crate::verify::{self, Check, FocusState};
 
-/// Desktop access, implemented by the app on top of \`pointhand-core\`.
+/// Desktop access, implemented by the app on top of `pointhand-core`.
 pub trait Executor: Send + Sync {
     fn observe(&self) -> impl Future<Output = Result<Observation, String>> + Send;
     /// Window and element facts the policy needs for this call.

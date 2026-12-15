@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 ayzekhdawy. PointHand.
 //! Provider API keys live in Windows Credential Manager (generic credentials
-//! named "PointHand/<name>", current user only). [\`migrate_plain_keys\`] moves
+//! named "PointHand/<name>", current user only). [`migrate_plain_keys`] moves
 //! any key still sitting in a plain config file into the store and removes it
 //! from the file.
 
@@ -120,9 +120,34 @@ mod credman {
     }
 }
 
+/// The user's secret store: Credential Manager on Windows, memory elsewhere.
+pub fn system_store() -> std::sync::Arc<dyn SecretStore> {
+    #[cfg(windows)]
+    {
+        std::sync::Arc::new(CredentialManager)
+    }
+    #[cfg(not(windows))]
+    {
+        std::sync::Arc::new(MemoryStore::default())
+    }
+}
+
+/// Moves plain-text keys kept as settings rows (name, value) into the store.
+/// Returns the names of the rows that are safe to delete: stored ones and
+/// empty ones. A row whose store write fails is kept, so no key is lost.
+pub fn migrate_rows(rows: &[(String, String)], store: &dyn SecretStore) -> Vec<String> {
+    let mut done = Vec::new();
+    for (name, value) in rows {
+        if value.trim().is_empty() || store.set(name, value.trim()).is_ok() {
+            done.push(name.clone());
+        }
+    }
+    done
+}
+
 /// Moves plain-text keys out of a TOML config.
 ///
-/// \`keys\` maps a dotted config path (for example "agent.api_key") to the
+/// `keys` maps a dotted config path (for example "agent.api_key") to the
 /// secret name in the store. Non-empty values are stored, then removed from
 /// the file. Returns the new file text (None when nothing changed) and the
 /// secret names that were migrated. The file is only rewritten after every
@@ -174,6 +199,31 @@ fn take(table: &mut Table, parts: &[&str]) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn migrate_rows_moves_keys_and_keeps_failures() {
+        struct Failing;
+        impl SecretStore for Failing {
+            fn get(&self, _: &str) -> Result<Option<String>, String> {
+                Ok(None)
+            }
+            fn set(&self, _: &str, _: &str) -> Result<(), String> {
+                Err("locked".into())
+            }
+            fn delete(&self, _: &str) -> Result<(), String> {
+                Ok(())
+            }
+        }
+        let rows = vec![
+            ("api_key_openai".to_string(), " sk-1 ".to_string()),
+            ("api_key_x".to_string(), String::new()),
+        ];
+        let s = MemoryStore::default();
+        assert_eq!(migrate_rows(&rows, &s), vec!["api_key_openai", "api_key_x"]);
+        assert_eq!(s.get("api_key_openai").unwrap().as_deref(), Some("sk-1"));
+        assert_eq!(migrate_rows(&rows, &Failing), vec!["api_key_x"]);
+        let _ = system_store();
+    }
 
     #[test]
     fn memory_store_round_trip() {

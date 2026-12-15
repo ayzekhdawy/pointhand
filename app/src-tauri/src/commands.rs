@@ -332,6 +332,10 @@ pub fn get_settings(db: State<'_, crate::history::Database>) -> Result<serde_jso
 
     for row in rows {
         let (key, value) = row.map_err(|e| e.to_string())?;
+        // Keys are secrets; the UI asks has_api_key instead.
+        if crate::keys::is_key_setting(&key) {
+            continue;
+        }
         settings.insert(key, serde_json::Value::String(value));
     }
 
@@ -346,6 +350,10 @@ pub fn set_setting(
     value: String,
     db: State<'_, crate::history::Database>,
 ) -> Result<(), String> {
+    // API keys go to Credential Manager, never to the settings table.
+    if let Some(provider) = key.strip_prefix(crate::keys::PREFIX) {
+        return crate::keys::set(crate::keys::store().as_ref(), provider, &value);
+    }
     let conn = db.0.lock().map_err(|e: std::sync::PoisonError<_>| e.to_string())?;
     crate::database::set_config(&conn, &key, &value).map_err(|e| e.to_string())
 }

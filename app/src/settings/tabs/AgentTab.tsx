@@ -31,27 +31,33 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
   const [apiKey, setApiKey] = useState('');
   const provider = config.agent.provider as AgentProvider;
 
-  // Load API key from SQLite (not in TOML for security)
+  const [hasKey, setHasKey] = useState(false);
+
+  // Keys live in Windows Credential Manager; the UI only learns whether one is saved.
   useEffect(() => {
-    async function loadApiKey() {
-      try {
-        const settings = await invoke<Record<string, string>>('get_settings');
-        const prov = settings['agent_provider'] || 'ollama';
-        if (prov !== 'ollama' && settings[`api_key_${prov}`]) {
-          setApiKey(settings[`api_key_${prov}`]);
-        }
-      } catch {
-        // not set yet
-      }
-    }
-    void loadApiKey();
-  }, []);
+    if (provider === 'ollama') return;
+    let alive = true;
+    invoke<boolean>('has_api_key', { provider })
+      .then((has) => { if (alive) setHasKey(Boolean(has)); })
+      .catch(() => { if (alive) setHasKey(false); });
+    return () => { alive = false; };
+  }, [provider]);
 
   async function saveApiKey(key: string) {
+    if (provider === 'ollama' || !key.trim()) return;
     try {
-      if (provider !== 'ollama') {
-        await invoke('set_setting', { key: `api_key_${provider}`, value: key });
-      }
+      await invoke('set_api_key', { provider, key });
+      setHasKey(true);
+      setApiKey('');
+    } catch {
+      // keep the typed key so the user can retry
+    }
+  }
+
+  async function clearApiKey() {
+    try {
+      await invoke('clear_api_key', { provider });
+      setHasKey(false);
     } catch {
       // ignore
     }
@@ -138,13 +144,23 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               onBlur={() => saveApiKey(apiKey)}
-              placeholder={provider === 'openai' ? 'sk-...' : 'sk-ant-...'}
+              placeholder={hasKey ? 'Saved. Type a new key to replace it.' : provider === 'openai' ? 'sk-...' : 'sk-ant-...'}
               className="w-full bg-transparent border-b border-white/20 text-sm focus:outline-none focus:border-primary"
               style={{ color: 'var(--ph-color-text)', padding: '4px 0' }}
             />
             <span className="text-xs" style={{ color: 'var(--ph-color-text-secondary)' }}>
-              Stored securely in local database, not in config.toml.
+              Stored in Windows Credential Manager, never in config.toml or the app database.
             </span>
+            {hasKey ? (
+              <button
+                type="button"
+                onClick={() => void clearApiKey()}
+                className="self-start text-xs underline"
+                style={{ color: 'var(--ph-color-text-secondary)' }}
+              >
+                Remove saved key
+              </button>
+            ) : null}
           </div>
         </Section>
       ) : null}

@@ -2,10 +2,10 @@
 // Copyright 2026 ayzekhdawy. PointHand.
 //! Step providers: one model call returns one step (a tool call or text).
 //!
-//! [\`HttpStepProvider\`] speaks the Anthropic Messages, OpenAI-compatible Chat
-//! Completions and Ollama chat formats over a [\`Transport\`] the app supplies
+//! [`HttpStepProvider`] speaks the Anthropic Messages, OpenAI-compatible Chat
+//! Completions and Ollama chat formats over a [`Transport`] the app supplies
 //! (its existing HTTP client). Every call is cancellable. Ollama models that
-//! answer with text instead of a tool call are parsed by [\`parse_text_step\`].
+//! answer with text instead of a tool call are parsed by [`parse_text_step`].
 //! API keys are passed per call from the secret store and never logged.
 
 use std::future::Future;
