@@ -20,6 +20,13 @@ test("adds a header in the file's comment syntax", () => {
   assert.equal(addSpdx("param()\r\n", ".ps1"), "# SPDX-License-Identifier: Apache-2.0\r\nparam()\r\n");
 });
 
+test("uses block comments for CSS and adds extra lines", () => {
+  assert.equal(
+    addSpdx("a {}\n", ".css", ["Copyright X"]),
+    "/* SPDX-License-Identifier: Apache-2.0 */\n/* Copyright X */\na {}\n",
+  );
+});
+
 test("keeps a shebang on the first line", () => {
   const out = addSpdx("#!/usr/bin/env node\nconsole.log(1);\n", ".ts");
   assert.equal(out, "#!/usr/bin/env node\n// SPDX-License-Identifier: Apache-2.0\nconsole.log(1);\n");

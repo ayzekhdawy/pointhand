@@ -2087,7 +2087,7 @@ fn densify(points: &[(i32, i32)], step: i32) -> Result<Vec<(i32, i32)>, String> 
     Ok(dense)
 }
 
-fn virtual_screen() -> (i32, i32, i32, i32) {
+pub(crate) fn virtual_screen() -> (i32, i32, i32, i32) {
     unsafe {
         (
             GetSystemMetrics(SM_XVIRTUALSCREEN),
@@ -2363,6 +2363,30 @@ fn key_event(code: u16, up: bool) -> Result<(), String> {
     if !up {
         crate::check_running()?;
     }
+    send_key_input(code, up)
+}
+
+/// A key chord the user just asked for (for example copying the selection
+/// when the desktop app is summoned). The user is the actor, so there is no
+/// idle wait, allow-list or stop check; an elevated foreground window is
+/// still refused and every pressed key is released.
+pub(crate) fn send_user_chord(chord: &str) -> Result<(), String> {
+    crate::guard::desktop_available()?;
+    let combo = crate::keys::parse_combo(chord)?;
+    let foreground = unsafe { GetForegroundWindow() }.0 as isize;
+    windows_ops::ensure_reachable(foreground)?;
+    let mut codes = combo.modifiers.clone();
+    codes.push(combo.key);
+    key_transaction(&codes, |code, up| {
+        send_key_input(code, up)?;
+        if !up {
+            std::thread::sleep(Duration::from_millis(35));
+        }
+        Ok(())
+    })
+}
+
+fn send_key_input(code: u16, up: bool) -> Result<(), String> {
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         SendInput, INPUT, INPUT_0, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY,
     };
@@ -2913,6 +2937,15 @@ fn params_with_window<'a>(
     copy["window_id"] = json!(window_id);
     *stash = Some(copy);
     stash.as_ref().unwrap()
+}
+
+/// Full-resolution RGBA8 pixels of the visible desktop inside `rect`.
+pub(crate) fn capture_rgba(rect: Rect) -> Result<(u32, u32, Vec<u8>), String> {
+    crate::guard::desktop_available()?;
+    let shot = Screenshot::capture_rect(rect)
+        .map_err(|err| err.to_string())?
+        .to_rgba();
+    Ok((shot.width(), shot.height(), shot.pixels().to_vec()))
 }
 
 fn capture_png(rect: Rect, scale: f32) -> Result<(String, f32, u32, u32), String> {

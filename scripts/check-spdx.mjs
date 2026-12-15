@@ -7,7 +7,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const LICENSE_ID = "Apache-2.0";
-export const ROOTS = ["crates", "host", "client/src", "client/test", "pointhand", "scripts", "tests"];
+export const ROOTS = [
+  "crates",
+  "host",
+  "client/src",
+  "client/test",
+  "pointhand",
+  "scripts",
+  "tests",
+  "app/src",
+  "app/src-tauri/src",
+];
 // Extension -> comment prefix.
 export const COMMENT = {
   ".rs": "//",
@@ -19,6 +29,7 @@ export const COMMENT = {
   ".py": "#",
   ".ps1": "#",
   ".toml": "#",
+  ".css": ["/*", "*/"],
 };
 const SKIP_DIRS = new Set(["node_modules", "dist", "target", "__pycache__", ".venv", "gen"]);
 const HEADER_WINDOW = 5; // lines searched for the SPDX tag
@@ -29,10 +40,19 @@ export function hasSpdx(text) {
     .some((line) => line.includes("SPDX-License-Identifier: " + LICENSE_ID));
 }
 
-export function addSpdx(text, ext) {
-  const prefix = COMMENT[ext];
-  if (!prefix) throw new Error("no comment syntax for " + ext);
-  const header = prefix + " SPDX-License-Identifier: " + LICENSE_ID;
+/** One comment line in the file's syntax. */
+export function commentLine(ext, body) {
+  const syntax = COMMENT[ext];
+  if (!syntax) throw new Error("no comment syntax for " + ext);
+  return Array.isArray(syntax) ? syntax[0] + " " + body + " " + syntax[1] : syntax + " " + body;
+}
+
+/** Prepend the SPDX line (and optional extra lines, e.g. copyright) after a shebang. */
+export function addSpdx(text, ext, extraLines = []) {
+  const eolGuess = text.includes("\r\n") ? "\r\n" : "\n";
+  const header = [commentLine(ext, "SPDX-License-Identifier: " + LICENSE_ID)]
+    .concat(extraLines.map((line) => commentLine(ext, line)))
+    .join(eolGuess);
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const bom = text.startsWith("\uFEFF") ? "\uFEFF" : "";
   const body = bom ? text.slice(1) : text;

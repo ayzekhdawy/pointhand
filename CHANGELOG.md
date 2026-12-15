@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New desktop app in `app/`: double-tap Ctrl, ask bar, selected-text quote, minibar, chat history, slash commands, Ollama/OpenAI/Anthropic providers, TTS. Agent mode (`/do`) and screen capture now run through `pointhand-core`, so the allow-list, idle wait, elevated-window refusal, overlay and Escape stop apply to the app too. Escape ends the current run; the next `/do` starts fresh.
+- `pointhand-core` adds `capture_screen`, `virtual_screen`, `clear_stop` and `send_user_chord` for in-process callers. The MCP host does not use them; its behaviour is unchanged.
 - The Rust host is now a Cargo workspace: `crates/pointhand-core` (library with a small public API) and `crates/pointhand-host` (the same `pointhand-computer-use.exe`, same protocol). No behaviour change.
 - PointHand is now licensed under Apache-2.0 (previously MIT). See NOTICE. Releases up to and including v0.2.0-alpha.5 remain available under MIT.
 - Every source file carries an `SPDX-License-Identifier: Apache-2.0` line; `scripts/check-spdx.mjs` enforces it in CI.

@@ -17,13 +17,14 @@ Today:
 | :--- | :--- |
 | `crates/pointhand-core/` | Input, UI Automation, capture, overlay, guard, audio (library) |
 | `crates/pointhand-host/` | `pointhand-computer-use.exe`, JSON-lines protocol for the MCP server |
+| `app/` | Desktop app (Tauri v2 + React 19). Every desktop action and capture goes through `pointhand-core` (`app/src-tauri/src/pointhand_bridge.rs`) |
 | `client/` | MCP server (TypeScript) |
 | `scripts/` | Build, package and verification scripts; interactive e2e checks (`*-e2e.mjs`) |
 | `tests/` | JavaScript (`tests/js`) and Python tests |
 | `docs/` | Technical reference, validation notes, roadmap |
 | `pointhand/` | Optional Python reference server; do not change unless asked |
 
-Target layout (phases P2–P3, see `docs/roadmap-skydive.md`):
+Target layout (phase P3 onward, see `docs/roadmap-skydive.md`):
 
 | Path | Responsibility |
 | :--- | :--- |
@@ -63,7 +64,7 @@ python -m pytest -q tests/test_image_stroke_plan.py
 ./scripts/package-windows.ps1; ./scripts/verify-package.ps1
 ```
 
-The desktop app (`app/`, phase P2) adds: `cd app; bun install; bun run lint; bun run typecheck; bun run test; bun run build:all`.
+The desktop app (`app/`) adds: `cd app; bun install; bun run lint; bun run typecheck; bun run test; bun run build:all`.
 
 The Rust crates, build and package steps run on Windows only; `check-spdx.mjs`, `tests/js` and the client tests also run elsewhere. If your machine is not Windows, run what you can (formatting, TypeScript tests, `cargo clippy --workspace --target x86_64-pc-windows-msvc -- -D warnings`, pure-Rust unit tests behind `cfg(test)` that do not touch Win32) and say plainly in the PR which checks you could not run and that CI (`.github/workflows/windows.yml`, `windows-latest`) is the source of truth. Never claim a check passed if you did not see it pass.
 

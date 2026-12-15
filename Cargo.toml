@@ -2,7 +2,8 @@
 [workspace]
 resolver = "2"
 members = ["crates/*"]
-exclude = []
+# The Tauri app (app/src-tauri) has its own lockfile and is built with bun.
+exclude = ["app/src-tauri"]
 
 [workspace.package]
 version = "0.2.0"

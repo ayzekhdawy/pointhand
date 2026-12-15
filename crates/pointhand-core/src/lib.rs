@@ -13,7 +13,8 @@
 //! - [`execute`]: [`dispatch`] wrapped in the cross-process input lane and the
 //!   idle-guard bookkeeping. In-process callers should use this.
 //! - [`InputGuard`] and [`Overlay`]: start once per process and keep alive.
-//! - Stop state: [`is_stopped`], [`request_stop`], [`check_running`],
+//! - [`capture_screen`] and [`virtual_screen`]: full-resolution, read-only desktop capture.
+//! - Stop state: [`is_stopped`], [`request_stop`], [`clear_stop`], [`check_running`],
 //!   [`allowed_while_stopped`], plus the named stop event ([`signal_stop`],
 //!   [`watch_stop_event`]).
 //!
@@ -62,6 +63,68 @@ pub fn is_stopped() -> bool {
 /// Stop this process: every later action is refused until restart.
 pub fn request_stop() {
     STOPPED.store(true, Ordering::Relaxed);
+}
+
+/// Resume after a stop.
+///
+/// Only for in-process callers that start a new, user-initiated run (the
+/// desktop app's `/do`). The MCP host never calls this, so there a stop lasts
+/// until restart.
+pub fn clear_stop() {
+    STOPPED.store(false, Ordering::Relaxed);
+}
+
+/// Pixels of the visible desktop, captured at full resolution.
+#[derive(Clone, Debug)]
+pub struct ScreenImage {
+    /// Virtual-screen x of the left edge.
+    pub left: i32,
+    /// Virtual-screen y of the top edge.
+    pub top: i32,
+    pub width: u32,
+    pub height: u32,
+    /// Row-major RGBA8, `width * height * 4` bytes.
+    pub rgba: Vec<u8>,
+}
+
+/// Virtual-screen bounds of all monitors: `(left, top, width, height)`.
+pub fn virtual_screen() -> (i32, i32, i32, i32) {
+    desktop::virtual_screen()
+}
+
+/// Capture the visible desktop composite inside `[left, top, right, bottom)`
+/// (virtual-screen pixels) at full resolution.
+///
+/// Read-only (risk class R0): sends no input and ignores the stop flag, but
+/// refuses on the locked or secure desktop. Windows that opted out of capture
+/// (such as PointHand's overlay) are not in the image.
+pub fn capture_screen(left: i32, top: i32, right: i32, bottom: i32) -> Result<ScreenImage, String> {
+    if right <= left || bottom <= top {
+        return Err("capture region is empty".into());
+    }
+    let rect = uiautomation::types::Rect::new(left, top, right, bottom);
+    let (width, height, rgba) = desktop::capture_rgba(rect)?;
+    if rgba.len() != width as usize * height as usize * 4 {
+        return Err("capture returned an unexpected pixel buffer".into());
+    }
+    Ok(ScreenImage {
+        left,
+        top,
+        width,
+        height,
+        rgba,
+    })
+}
+
+/// Send a key chord immediately on behalf of a command the user just
+/// invoked in the desktop app (for example Ctrl+C to quote the selection).
+///
+/// Takes the cross-process input lane, so it never interleaves with an agent
+/// or MCP action, and refuses an elevated foreground window. It skips the
+/// idle wait, the allow-list and the stop flag because the user is the actor.
+pub fn send_user_chord(chord: &str) -> Result<(), String> {
+    let _lane = InputLock::for_request("press_key", &Value::Null)?;
+    desktop::send_user_chord(chord)
 }
 
 /// Methods that still answer after a stop (status, shutdown, ending a recording).

@@ -151,6 +151,7 @@ The main implementation uses **TypeScript + Rust + Windows APIs**. The optional 
 | [`client/`](client/) | MCP tools, request lifecycle and image results |
 | [`crates/pointhand-core/`](crates/pointhand-core/) | Native input, UI Automation, screenshots, clipboard, guards and overlay (library) |
 | [`crates/pointhand-host/`](crates/pointhand-host/) | `pointhand-computer-use.exe`, the JSON-lines host the MCP server spawns |
+| [`app/`](app/) | Desktop app (Tauri + React); actions run through `pointhand-core` |
 | [`scripts/`](scripts/) | Build, packaging, verification and creative examples |
 | [`pointhand/`](pointhand/) | Optional Python reference server |
 
