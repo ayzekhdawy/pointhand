@@ -13,6 +13,7 @@
 //! the elevated-window refusal as the final guard.
 
 pub mod confirm;
+pub mod coordinator;
 pub mod elements;
 pub mod observe;
 pub mod policy;
