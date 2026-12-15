@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: Apache-2.0
+# Paths the native system tools treat with extra care. Loaded by
+# crates/pointhand-agent/src/paths.rs; every group has tests there.
+#
+# Patterns are matched against the whole path after %VAR% expansion,
+# "/" -> "\" and Turkish-aware lower-casing. "*" matches any run of characters,
+# including "\". Single quotes keep backslashes literal in TOML.
+
+[private]
+# Reading is R2 (asks first); writing, moving or deleting is R3 (refused).
+patterns = [
+  # SSH keys and CLI credentials
+  '*\.ssh', '*\.ssh\*',
+  '*\.aws\*', '*\.azure\*', '*\.kube\*', '*\.docker\config.json',
+  '*\.config\gh\*', '*\appdata\roaming\gcloud\*', '*\appdata\roaming\gh\*',
+  '*\.git-credentials', '*\.netrc', '*\_netrc', '*\.npmrc', '*\.pypirc',
+  '*\.env', '*\.env.*',
+  # Browser profiles, cookies and saved passwords
+  '*\appdata\local\google\chrome\user data*',
+  '*\appdata\local\microsoft\edge\user data*',
+  '*\appdata\local\bravesoftware\brave-browser\user data*',
+  '*\appdata\roaming\mozilla\firefox\profiles*',
+  '*\appdata\roaming\opera software*',
+  # Password managers
+  '*\appdata\roaming\bitwarden*', '*\appdata\local\1password*', '*\appdata\roaming\keepass*',
+  '*.kdbx', '*.kdb', '*.1pif',
+  # Windows credential stores
+  '*\appdata\roaming\microsoft\credentials*', '*\appdata\local\microsoft\credentials*',
+  '*\appdata\roaming\microsoft\protect*', '*\appdata\local\microsoft\vault*',
+  # PointHand's own settings, keys, policy and audit log
+  '*\appdata\roaming\com.pointhand*', '*\appdata\local\com.pointhand*',
+  '*\pointhand-agent\policy\*', '*command_audit*',
+]
+
+[system]
+# Reading is R0; writing, moving or deleting is R3 (refused).
+patterns = [
+  '?:\windows', '?:\windows\*',
+  '?:\program files', '?:\program files\*',
+  '?:\program files (x86)', '?:\program files (x86)\*',
+  '?:\programdata\microsoft\*',
+  '?:\bootmgr', '?:\boot\*', '?:\efi\*', '?:\recovery\*', '?:\system volume information*',
+  '?:\pagefile.sys', '?:\hiberfil.sys', '?:\swapfile.sys',
+]
+
+[open]
+# open_path on these runs a program: always R2.
+run_extensions = [
+  "exe", "com", "bat", "cmd", "ps1", "psm1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "hta",
+  "msi", "msix", "appx", "msp", "scr", "cpl", "lnk", "url", "reg", "jar", "inf", "pif", "application",
+]

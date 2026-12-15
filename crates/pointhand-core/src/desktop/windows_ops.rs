@@ -47,6 +47,11 @@ const PROTECTED: &[&str] = &[
     "textinputhost.exe",
     "lockapp.exe",
 ];
+/// True for a session-critical process name (lower case, with .exe).
+pub(crate) fn is_protected_process(name: &str) -> bool {
+    PROTECTED.contains(&name)
+}
+
 const MIN_WINDOW_SIDE: i32 = 100;
 const CLOSE_WAIT_MS: u64 = 2000;
 

@@ -416,6 +416,7 @@ impl Executor for HostExecutor {
             }),
             element,
             allow_list: None,
+            scope: None,
         }
     }
 

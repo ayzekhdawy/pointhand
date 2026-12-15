@@ -46,6 +46,7 @@ mod elements;
 mod windows_ops;
 
 pub(crate) use background::wants_background;
+pub(crate) use windows_ops::is_protected_process;
 
 const MAX_NODES: usize = 400;
 const MAX_PASTE_CHARS: usize = 200_000;

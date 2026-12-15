@@ -28,6 +28,8 @@ mod guard;
 mod keys;
 mod motion;
 mod overlay;
+mod system;
+mod system_text;
 mod timing;
 mod window_capture;
 
@@ -402,6 +404,23 @@ pub fn dispatch(session: &mut Session, method: &str, params: &Value) -> Result<V
         "find_elements" => session.find_elements(params),
         "get_element" => session.get_element(params),
         "annotate" => annotate(session, params),
+        "fs_list" => system::fs_list(params),
+        "fs_stat" => system::fs_stat(params),
+        "fs_read" => system::fs_read(params),
+        "fs_search" => system::fs_search(params),
+        "fs_write" => system::fs_write(params, false),
+        "fs_append" => system::fs_write(params, true),
+        "fs_mkdir" => system::fs_mkdir(params),
+        "fs_copy" => system::fs_copy_move(params, false),
+        "fs_move" => system::fs_copy_move(params, true),
+        "fs_delete" => system::fs_delete(params),
+        "process_list" => system::process_list(params),
+        "process_stop" => system::process_stop(params),
+        "open_path" => system::open_path(params),
+        "open_url" => system::open_url(params),
+        "registry_read" => system::registry_read(params),
+        "env_read" => system::env_read(params),
+        "system_info" => system::system_info(),
         "clear_annotations" => clear_annotations(params),
         "wait_for" => session.wait_for(params),
         "set_window_state" => session.set_window_state(params),

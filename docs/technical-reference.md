@@ -259,3 +259,28 @@ A window image is that window's own pixels when graphics capture works, so a
 covered window is not photographed as the window in front of it. `capture` is
 `window` or `visible`. Pointer actions raise the target and stop if another
 window remains on top of the point. Desktop screenshots stay the visible composite.
+
+## Native system tools (host protocol)
+
+The desktop app's agent calls these through the in-process core; they are not MCP tools yet. None of them starts a shell or takes the input lane.
+
+| Method | Parameters | Notes |
+|---|---|---|
+| `fs_list` | `path`, `limit` (≤ 500) | names, kinds (file, dir, link), sizes, modified times |
+| `fs_stat` | `path` | size, times, read-only, hidden |
+| `fs_read` | `path`, `max_bytes` (≤ 256 KB, default 64 KB) | UTF-8, UTF-8 BOM, UTF-16 LE/BE; binary files are refused |
+| `fs_search` | `path`, `name` (`*` `?`), `contains`, `max_results` (≤ 200), `max_depth` (≤ 8) | does not follow links; at most 20 000 entries visited; Escape stops it |
+| `fs_write` / `fs_append` | `path`, `text` (≤ 1 MB), `overwrite` | refuses to replace a file unless `overwrite` |
+| `fs_mkdir`, `fs_copy`, `fs_move` | `path` or `from`/`to`, `overwrite` | `fs_copy` copies files only |
+| `fs_delete` | `path`, `permanent` | Recycle Bin by default; never a whole drive |
+| `process_list` | `query`, `limit` | PID, name, window title, memory, CPU seconds, parent PID |
+| `process_stop` | `pid`, `force` | WM_CLOSE to the program's windows; `force` ends it. Session-critical processes and PointHand are refused |
+| `open_path` / `open_url` | `path` / `url` | default handler; links must be http or https |
+| `registry_read` | `key` (HKCU or HKLM), `value` | values and subkeys; secret-looking values masked |
+| `env_read` | `name` | secret-looking values masked |
+| `system_info` | | Windows version and build, processors, memory, disks |
+
+Paths must be full paths (`%VAR%` is expanded); relative paths, `..` and device paths are refused. Writes, moves and deletes refuse any path that passes through a junction or symbolic link.
+
+Risk classes (agent policy, `crates/pointhand-agent/src/paths.rs`): reads are R0 except private data (R2); changes inside the scope folders are R1, elsewhere R2; every delete and every `process_stop` is R2; changing private data, Windows or Program Files is R3. `open_url` for http/https and `open_path` inside the scope are R1; opening a program (`.exe`, `.ps1`, `.lnk` and similar) is R2. The default scope is `%USERPROFILE%\Documents\PointHand Workspace`.
+

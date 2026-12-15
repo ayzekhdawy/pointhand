@@ -75,6 +75,9 @@ pub struct ActionContext {
     pub element: Option<ElementInfo>,
     /// Allowed process names; None means every app is allowed.
     pub allow_list: Option<Vec<String>>,
+    /// Folders where native file tools may change files without asking;
+    /// None means the default PointHand Workspace folder.
+    pub scope: Option<crate::paths::Scope>,
 }
 
 #[derive(Deserialize)]
@@ -242,6 +245,11 @@ impl Policy {
     }
 
     pub fn classify(&self, tool: &str, args: &Value, ctx: &ActionContext) -> Decision {
+        // Native system tools are judged by what they touch, not the window.
+        if crate::paths::is_system_tool(tool) {
+            let scope = ctx.scope.clone().unwrap_or_default();
+            return crate::paths::classify(tool, args, &scope);
+        }
         if tools::is_worker_tool(tool) || tools::is_read_only(tool) {
             return Decision::new(Risk::R0, "read", "Reads the screen or talks to you");
         }

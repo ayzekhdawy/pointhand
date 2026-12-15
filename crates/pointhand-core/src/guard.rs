@@ -40,7 +40,25 @@ impl InputLock {
             | "start_audio_recording"
             | "stop_audio_recording"
             | "annotate"
-            | "clear_annotations" => false,
+            | "clear_annotations"
+            // Native system tools never send mouse or keyboard input.
+            | "fs_list"
+            | "fs_stat"
+            | "fs_read"
+            | "fs_search"
+            | "fs_write"
+            | "fs_append"
+            | "fs_mkdir"
+            | "fs_copy"
+            | "fs_move"
+            | "fs_delete"
+            | "process_list"
+            | "process_stop"
+            | "open_path"
+            | "open_url"
+            | "registry_read"
+            | "env_read"
+            | "system_info" => false,
             "get_window_state" => params
                 .get("include_screenshot")
                 .and_then(|v| v.as_bool())
