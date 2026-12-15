@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { useTasks, isFinished } from '../useTasks';
+import { useTasks, isFinished, LIVE_CHARS } from '../useTasks';
 
 const mockInvoke = invoke as unknown as ReturnType<typeof vi.fn>;
 const mockListen = listen as unknown as ReturnType<typeof vi.fn>;
@@ -13,6 +13,7 @@ const rec = (id: number, state: string) => ({ id, title: 't', goal: 'g', state, 
 
 describe('useTasks', () => {
   let handler: (() => void) | undefined;
+  let textHandler: ((e: { payload: { task_id: number; delta: string } }) => void) | undefined;
   let tasks = [rec(1, 'running'), rec(2, 'done')];
   const unlisten = vi.fn();
 
@@ -26,8 +27,9 @@ describe('useTasks', () => {
       return undefined;
     });
     mockListen.mockReset();
-    mockListen.mockImplementation(async (_name: string, cb: () => void) => {
-      handler = cb;
+    mockListen.mockImplementation(async (name: string, cb: () => void) => {
+      if (name === 'pointhand://task-text') textHandler = cb as unknown as typeof textHandler;
+      else handler = cb;
       return unlisten;
     });
   });
@@ -72,5 +74,14 @@ describe('useTasks', () => {
     expect(result.current.tasks).toEqual([]);
     expect(isFinished('failed')).toBe(true);
     expect(isFinished('paused')).toBe(false);
+  });
+
+  it('keeps the last streamed text per task', async () => {
+    const { result } = renderHook(() => useTasks());
+    await waitFor(() => expect(textHandler).toBeDefined());
+    act(() => textHandler?.({ payload: { task_id: 1, delta: 'Hello ' } }));
+    act(() => textHandler?.({ payload: { task_id: 1, delta: 'x'.repeat(200) } }));
+    expect(result.current.live[1]).toHaveLength(LIVE_CHARS);
+    expect(result.current.live[1].endsWith('x')).toBe(true);
   });
 });

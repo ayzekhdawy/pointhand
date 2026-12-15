@@ -1718,6 +1718,7 @@ function App() {
                 <TasksPanel
                   tasks={taskBoard.active}
                   questions={taskBoard.questions}
+                  live={taskBoard.live}
                   onCancel={(id) => void taskBoard.cancel(id)}
                   onPause={(id) => void taskBoard.pause(id)}
                   onResume={(id) => void taskBoard.resume(id)}

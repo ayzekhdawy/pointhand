@@ -21,7 +21,7 @@ use pointhand_agent::coordinator::{
 };
 use pointhand_agent::observe::{fit_long_edge, parse_focus, parse_tree, Observation};
 use pointhand_agent::policy::{ActionContext, ElementInfo, Policy, WindowInfo};
-use pointhand_agent::provider::{HttpStepProvider, ProviderKind, Transport};
+use pointhand_agent::provider::{HttpStepProvider, ProviderKind, TextSink, Transport};
 use pointhand_agent::verify::FocusState;
 use pointhand_agent::worker::{Executor, Outcome, Worker, WorkerConfig};
 use rusqlite::{params, Connection};
@@ -32,6 +32,8 @@ use crate::providers::{Provider, ProviderConfig};
 
 /// Event name for the task board stream.
 pub const TASK_EVENT: &str = "pointhand://tasks";
+/// Event with model text as it streams in (not stored anywhere).
+pub const TASK_TEXT_EVENT: &str = "pointhand://task-text";
 /// Long edge of the screenshot sent to the model.
 const MAX_IMAGE_EDGE: u32 = 1280;
 
@@ -214,6 +216,74 @@ impl Transport for ReqwestTransport {
         }
         Ok(value)
     }
+
+    async fn post_lines(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        body: &Value,
+        on_line: &mut (dyn FnMut(&str) -> bool + Send),
+    ) -> Result<(), String> {
+        let mut req = self
+            .0
+            .post(url)
+            .json(body)
+            .timeout(Duration::from_secs(180));
+        for (k, v) in headers {
+            req = req.header(k.as_str(), v.as_str());
+        }
+        let mut resp = req.send().await.map_err(|e| e.without_url().to_string())?;
+        let status = resp.status();
+        if !status.is_success() {
+            let text = resp.text().await.unwrap_or_default();
+            return Err(format!(
+                "HTTP {status}: {}",
+                text.chars().take(300).collect::<String>()
+            ));
+        }
+        let mut buf: Vec<u8> = Vec::new();
+        while let Some(chunk) = resp
+            .chunk()
+            .await
+            .map_err(|e| e.without_url().to_string())?
+        {
+            buf.extend_from_slice(&chunk);
+            if !drain_lines(&mut buf, on_line) {
+                return Ok(());
+            }
+        }
+        if !buf.is_empty() {
+            buf.push(b'\n');
+            drain_lines(&mut buf, on_line);
+        }
+        Ok(())
+    }
+}
+
+/// Passes every complete line in `buf` to `on_line` and keeps the rest.
+/// Returns false once `on_line` asks to stop.
+fn drain_lines(buf: &mut Vec<u8>, on_line: &mut (dyn FnMut(&str) -> bool + Send)) -> bool {
+    while let Some(pos) = buf.iter().position(|b| *b == b'\n') {
+        let line: Vec<u8> = buf.drain(..=pos).collect();
+        let line = String::from_utf8_lossy(&line);
+        if !on_line(line.trim_end_matches(['\r', '\n'])) {
+            return false;
+        }
+    }
+    true
+}
+
+static TEXT_SINK: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
+/// Streams a task's model text to the UI; nothing is stored.
+fn text_sink(task_id: u64) -> Option<TextSink> {
+    let app = TEXT_SINK.get()?.clone();
+    Some(Arc::new(move |delta: &str| {
+        let _ = app.emit(
+            TASK_TEXT_EVENT,
+            json!({ "task_id": task_id, "delta": delta }),
+        );
+    }))
 }
 
 // ─── Host executor ──────────────────────────────────────────────────────────
@@ -425,6 +495,8 @@ fn runner(configs: Arc<Mutex<std::collections::HashMap<u64, ProviderConfig>>>) -
                 model: config.model,
                 api_key,
                 transport: ReqwestTransport::new(),
+                stream: true,
+                on_text: text_sink(h.id),
             };
             let exec = ScheduledExecutor {
                 inner: HostExecutor::default(),
@@ -510,6 +582,7 @@ pub fn start(
     max_workers: usize,
 ) -> Result<Arc<TaskRuntime>, String> {
     let board: Arc<dyn TaskStore> = Arc::new(SqliteBoard::open(conn)?);
+    let _ = TEXT_SINK.set(app.clone());
     let runtime =
         tauri::async_runtime::block_on(async { Arc::new(TaskRuntime::new(board, max_workers)) });
     let mut rx = runtime.coordinator.subscribe();
@@ -662,6 +735,24 @@ mod tests {
         assert_eq!(board.list().unwrap()[0].state, TaskState::Cancelled);
         assert_eq!(state_str(TaskState::WaitingUser), "waiting_user");
         assert_eq!(parse_state("bogus"), TaskState::Failed);
+    }
+
+    #[test]
+    fn drains_complete_lines_only() {
+        let mut seen = Vec::new();
+        let mut buf = b"data: a\r\ndata: b\npart".to_vec();
+        let mut on = |l: &str| {
+            seen.push(l.to_string());
+            true
+        };
+        assert!(drain_lines(&mut buf, &mut on));
+        assert_eq!(seen, ["data: a", "data: b"]);
+        assert_eq!(buf, b"part");
+        let mut stop = |_: &str| false;
+        let mut buf = b"x\ny\n".to_vec();
+        assert!(!drain_lines(&mut buf, &mut stop));
+        assert_eq!(buf, b"y\n");
+        assert!(text_sink(1).is_none());
     }
 
     #[test]

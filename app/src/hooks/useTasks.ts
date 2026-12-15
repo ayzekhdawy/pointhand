@@ -32,6 +32,9 @@ export interface PendingQuestion {
   options: string[];
 }
 
+/** Characters of streamed text kept per task. */
+export const LIVE_CHARS = 160;
+
 const FINISHED: TaskState[] = ['done', 'failed', 'cancelled'];
 
 export const isFinished = (s: TaskState) => FINISHED.includes(s);
@@ -40,6 +43,7 @@ export const isFinished = (s: TaskState) => FINISHED.includes(s);
 export function useTasks() {
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [questions, setQuestions] = useState<PendingQuestion[]>([]);
+  const [live, setLive] = useState<Record<number, string>>({});
 
   const refresh = useCallback(async () => {
     try {
@@ -52,6 +56,25 @@ export function useTasks() {
     } catch {
       // No task board (not Windows, or still starting).
     }
+  }, []);
+
+  // Model text as it streams in, per task (kept short, never stored).
+  useEffect(() => {
+    let alive = true;
+    let unlisten: (() => void) | undefined;
+    listen<{ task_id: number; delta: string }>('pointhand://task-text', (e) => {
+      const { task_id, delta } = e.payload ?? { task_id: -1, delta: '' };
+      setLive((prev) => ({ ...prev, [task_id]: ((prev[task_id] ?? '') + delta).slice(-LIVE_CHARS) }));
+    })
+      .then((u) => {
+        if (alive) unlisten = u;
+        else u();
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      unlisten?.();
+    };
   }, []);
 
   useEffect(() => {
@@ -87,6 +110,7 @@ export function useTasks() {
     tasks,
     active: tasks.filter((t) => !isFinished(t.state)),
     questions,
+    live,
     refresh,
     cancel: (taskId: number) => call('cancel_task', { taskId }),
     pause: (taskId: number) => call('pause_task', { taskId }),

@@ -60,4 +60,21 @@ describe('TasksPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(f.onAnswer).toHaveBeenCalledWith(4, 'Plan');
   });
+
+  it('shows streamed text in place of the last note', () => {
+    render(
+      <TasksPanel
+        tasks={[task(5, 'running', 'old note')]}
+        questions={[]}
+        live={{ 5: 'Looking for Send' }}
+        onCancel={vi.fn()}
+        onPause={vi.fn()}
+        onResume={vi.fn()}
+        onStopAll={vi.fn()}
+        onAnswer={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Looking for Send')).toBeTruthy();
+    expect(screen.queryByText('old note')).toBeNull();
+  });
 });

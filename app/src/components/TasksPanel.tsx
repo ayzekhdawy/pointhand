@@ -7,6 +7,8 @@ import type { PendingQuestion, TaskRecord } from '../hooks/useTasks';
 interface TasksPanelProps {
   tasks: TaskRecord[];
   questions: PendingQuestion[];
+  /** Streamed model text per task. */
+  live?: Record<number, string>;
   onCancel: (taskId: number) => void;
   onPause: (taskId: number) => void;
   onResume: (taskId: number) => void;
@@ -64,6 +66,7 @@ const QuestionRow = memo(function QuestionRow({
 export const TasksPanel = memo(function TasksPanel({
   tasks,
   questions,
+  live = {},
   onCancel,
   onPause,
   onResume,
@@ -106,7 +109,9 @@ export const TasksPanel = memo(function TasksPanel({
                 {t('tasks.stop')}
               </button>
             </div>
-            {task.last_note ? <p className="text-xs text-text-secondary truncate">{task.last_note}</p> : null}
+            {live[task.id] || task.last_note ? (
+              <p className="text-xs text-text-secondary truncate">{live[task.id] || task.last_note}</p>
+            ) : null}
             {questions
               .filter((q) => q.task_id === task.id)
               .map((q) => (

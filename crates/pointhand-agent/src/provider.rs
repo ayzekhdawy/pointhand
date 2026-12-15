@@ -94,7 +94,26 @@ pub trait Transport: Send + Sync {
         headers: &[(String, String)],
         body: &Value,
     ) -> impl Future<Output = Result<Value, String>> + Send;
+
+    /// POSTs JSON and calls `on_line` for every line of a streamed reply.
+    /// Transports without streaming return an error, and the provider falls
+    /// back to `post_json`.
+    fn post_lines(
+        &self,
+        _url: &str,
+        _headers: &[(String, String)],
+        _body: &Value,
+        _on_line: &mut (dyn FnMut(&str) -> bool + Send),
+    ) -> impl Future<Output = Result<(), String>> + Send {
+        async { Err(NO_STREAMING.to_string()) }
+    }
 }
+
+/// Receives streamed text.
+pub type TextSink = std::sync::Arc<dyn Fn(&str) + Send + Sync>;
+
+/// Error a transport returns when it cannot stream.
+pub const NO_STREAMING: &str = "streaming not supported";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProviderKind {
@@ -110,6 +129,10 @@ pub struct HttpStepProvider<T: Transport> {
     /// Read from the secret store when the provider is built; empty for Ollama.
     pub api_key: String,
     pub transport: T,
+    /// Stream the reply (falls back to one request when the transport can't).
+    pub stream: bool,
+    /// Called with text as it streams in. Never typed text from the user.
+    pub on_text: Option<TextSink>,
 }
 
 impl<T: Transport> HttpStepProvider<T> {
@@ -144,6 +167,41 @@ impl<T: Transport> HttpStepProvider<T> {
         }
     }
 
+    async fn stream_once(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        body: &Value,
+    ) -> Result<Value, String> {
+        let mut body = body.clone();
+        body["stream"] = Value::Bool(true);
+        let mut asm = crate::stream::Assembler::new(self.kind);
+        let mut failure: Option<String> = None;
+        let on_text = self.on_text.clone();
+        let mut on_line = |line: &str| -> bool {
+            match asm.push_line(line) {
+                Ok(Some(t)) => {
+                    if let Some(f) = &on_text {
+                        f(&t);
+                    }
+                    true
+                }
+                Ok(None) => !asm.is_done(),
+                Err(e) => {
+                    failure = Some(e);
+                    false
+                }
+            }
+        };
+        self.transport
+            .post_lines(url, headers, &body, &mut on_line)
+            .await?;
+        if let Some(e) = failure {
+            return Err(e);
+        }
+        asm.finish()
+    }
+
     pub fn parse(&self, v: &Value) -> Result<Step, ProviderError> {
         match self.kind {
             ProviderKind::Anthropic => parse_anthropic(v),
@@ -162,6 +220,16 @@ impl<T: Transport> StepProvider for HttpStepProvider<T> {
         let url = self.endpoint();
         let headers = self.headers();
         let body = self.body(req);
+        if self.stream {
+            match tokio::select! {
+                _ = cancel.cancelled() => return Err(ProviderError::Cancelled),
+                r = self.stream_once(&url, &headers, &body) => r,
+            } {
+                Err(e) if e == NO_STREAMING => {}
+                Err(e) => return Err(ProviderError::Http(e)),
+                Ok(v) => return self.parse(&v),
+            }
+        }
         tokio::select! {
             _ = cancel.cancelled() => Err(ProviderError::Cancelled),
             r = self.transport.post_json(&url, &headers, &body) => {
@@ -457,7 +525,90 @@ mod tests {
             model: "m".into(),
             api_key: "k".into(),
             transport: t,
+            stream: false,
+            on_text: None,
         }
+    }
+
+    struct Lines(Vec<&'static str>, Mutex<Option<Value>>);
+    impl Transport for Lines {
+        async fn post_json(
+            &self,
+            _: &str,
+            _: &[(String, String)],
+            _: &Value,
+        ) -> Result<Value, String> {
+            Err("should stream".into())
+        }
+        async fn post_lines(
+            &self,
+            _: &str,
+            _: &[(String, String)],
+            body: &Value,
+            on_line: &mut (dyn FnMut(&str) -> bool + Send),
+        ) -> Result<(), String> {
+            *self.1.lock().unwrap() = Some(body.clone());
+            for l in &self.0 {
+                if !on_line(l) {
+                    break;
+                }
+            }
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn streams_and_reports_text() {
+        let t = Lines(
+            vec![
+                r#"data: {"choices":[{"delta":{"content":"Looking"}}]}"#,
+                r#"data: {"choices":[{"delta":{"content":" now"}}]}"#,
+                r#"data: {"choices":[{"delta":{},"finish_reason":"stop"}]}"#,
+                "data: [DONE]",
+            ],
+            Mutex::new(None),
+        );
+        let mut p = provider(ProviderKind::OpenAi, "https://example.invalid/v1", t);
+        p.stream = true;
+        let seen = std::sync::Arc::new(Mutex::new(String::new()));
+        let s2 = seen.clone();
+        p.on_text = Some(std::sync::Arc::new(move |t: &str| {
+            s2.lock().unwrap().push_str(t)
+        }));
+        let step = p
+            .next_step(&req(), &CancellationToken::new())
+            .await
+            .unwrap();
+        assert_eq!(step, Step::Text("Looking now".into()));
+        assert_eq!(*seen.lock().unwrap(), "Looking now");
+        assert_eq!(
+            p.transport.1.lock().unwrap().as_ref().unwrap()["stream"],
+            true
+        );
+        // A bad line stops the stream with an error.
+        let t = Lines(vec!["data: {oops"], Mutex::new(None));
+        let mut p = provider(ProviderKind::OpenAi, "https://example.invalid/v1", t);
+        p.stream = true;
+        assert!(matches!(
+            p.next_step(&req(), &CancellationToken::new()).await,
+            Err(ProviderError::Http(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn falls_back_when_transport_cannot_stream() {
+        let fake = Fake {
+            reply: json!({ "message": { "content": "ok" } }),
+            seen: Mutex::new(Vec::new()),
+        };
+        let mut p = provider(ProviderKind::Ollama, "http://127.0.0.1:11434", fake);
+        p.stream = true;
+        let step = p
+            .next_step(&req(), &CancellationToken::new())
+            .await
+            .unwrap();
+        assert_eq!(step, Step::Text("ok".into()));
+        assert_eq!(p.transport.seen.lock().unwrap().len(), 1);
     }
 
     #[test]
