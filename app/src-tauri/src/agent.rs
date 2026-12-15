@@ -407,7 +407,7 @@ async fn run_tool_use_loop(
         state.set_status(AgentStatus::Capturing);
         let _ = app_handle.emit("pointhand://agent", AgentEvent::StatusChanged(AgentStatus::Capturing));
 
-        let screenshot_path = match capture_screenshot(&app_handle).await {
+        let screenshot_b64 = match capture_screenshot().await {
             Ok(p) => p,
             Err(e) => {
                 eprintln!("pointhand: [agent] screenshot failed: {e}");
@@ -418,14 +418,7 @@ async fn run_tool_use_loop(
             }
         };
 
-        let _ = app_handle.emit("pointhand://agent", AgentEvent::ScreenshotTaken(screenshot_path.clone()));
-
-        let screenshot_b64 = tokio::task::spawn_blocking({
-            let path = screenshot_path.clone();
-            move || read_image_as_base64(&path)
-        })
-        .await
-        .map_err(|e| format!("Failed to read screenshot: {e}"))??;
+        let _ = app_handle.emit("pointhand://agent", AgentEvent::ScreenshotTaken(String::new()));
 
         // Add screenshot to the last user message.
         let last_msg = messages.last_mut().expect("messages non-empty");
@@ -688,7 +681,7 @@ async fn run_text_parse_loop(
         state.set_status(AgentStatus::Capturing);
         let _ = app_handle.emit("pointhand://agent", AgentEvent::StatusChanged(AgentStatus::Capturing));
 
-        let screenshot_path = match capture_screenshot(&app_handle).await {
+        let screenshot_b64 = match capture_screenshot().await {
             Ok(p) => p,
             Err(e) => {
                 eprintln!("pointhand: [agent] screenshot failed: {e}");
@@ -699,14 +692,7 @@ async fn run_text_parse_loop(
             }
         };
 
-        let _ = app_handle.emit("pointhand://agent", AgentEvent::ScreenshotTaken(screenshot_path.clone()));
-
-        let screenshot_b64 = tokio::task::spawn_blocking({
-            let path = screenshot_path.clone();
-            move || read_image_as_base64(&path)
-        })
-        .await
-        .map_err(|e| format!("Failed to read screenshot: {e}"))??;
+        let _ = app_handle.emit("pointhand://agent", AgentEvent::ScreenshotTaken(String::new()));
 
         conversation.push(serde_json::json!({
             "role": "user",
@@ -890,8 +876,10 @@ async fn run_text_parse_loop(
 
 // ─── Screenshot capture ──────────────────────────────────────────────────────────
 
-async fn capture_screenshot(app_handle: &tauri::AppHandle) -> Result<String, String> {
-    crate::windows_screenshot::capture_silent_screenshot_command(app_handle.clone()).await
+/// Captures the screen as a base64 JPEG in memory. Agent screenshots are
+/// never written to disk.
+async fn capture_screenshot() -> Result<String, String> {
+    crate::windows_screenshot::capture_silent_screenshot_base64().await
 }
 
 // ─── Ollama query ────────────────────────────────────────────────────────────────
@@ -938,6 +926,7 @@ async fn query_ollama(
 
 // ─── Image encoding ─────────────────────────────────────────────────────────────
 
+#[cfg(test)]
 fn read_image_as_base64(path: &str) -> Result<String, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("Failed to read screenshot: {e}"))?;
     Ok(base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &bytes))

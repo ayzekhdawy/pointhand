@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "pointhand-agent"
+description = "PointHand agent runtime: tool table, step providers, risk policy, confirmations and the step worker."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "pointhand_agent"
+path = "src/lib.rs"
+
+[dependencies]
+regex = "1"
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["sync", "time", "macros", "rt"] }
+tokio-util = "0.7"
+toml = "0.8"
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Win32_Security_Credentials"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["sync", "time", "macros", "rt", "rt-multi-thread", "test-util"] }

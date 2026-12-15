@@ -8,5 +8,9 @@ those releases remain available under MIT.
 This product includes software Copyright 2026 Logan Nguyen, licensed under
 the Apache License, Version 2.0. Those files were modified for PointHand.
 
+This product includes software adapted from Freefall
+(https://github.com/walidboulanouar/freefall), Copyright (c) 2026 Freefall
+contributors, licensed under the MIT License; see THIRD_PARTY_LICENSES.
+
 Some features were inspired by Vercel Labs' agent-desktop
 (https://github.com/vercel-labs/agent-desktop, Apache-2.0); no code was copied.

@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: Apache-2.0 AND MIT
+# Risk rules for every agent action. Loaded by crates/pointhand-agent/src/policy.rs;
+# every rule has a positive and a negative test there.
+#
+# The shell deny pattern, the send/delete shortcut lists and the sensitive field
+# words are adapted from Freefall (https://github.com/walidboulanouar/freefall,
+# src/freefall/safety/gate.py), Copyright (c) 2026 Freefall contributors, MIT
+# License (see THIRD_PARTY_LICENSES). Turkish words were added.
+#
+# Words: matched against whole words after Turkish-aware lower-casing.
+# A trailing * matches a word prefix (gönder* matches gönderin, gönderildi).
+# Short Turkish stems are listed form by form so "sil" does not catch "silver".
+
+[sensitive_actions]
+# R2: the step needs the user's explicit confirmation.
+words = [
+  "send", "send*", "delete", "remove", "erase", "pay", "payment", "buy", "purchase", "order", "checkout",
+  "publish", "share", "submit", "post", "confirm", "transfer", "sign", "approve", "allow", "accept",
+  "gönder*", "yolla*", "sil", "silin", "siliniz", "silindi", "silme", "silmek", "kaldır*",
+  "öde", "ödeme", "öden", "ödeyin", "satın", "sipariş*", "yayınla*", "yayımla*",
+  "paylaş*", "onayla*", "onay", "transfer*", "havale*", "eft", "imzala*", "izin", "kabul",
+]
+
+[apps]
+# Process names without .exe, lower case.
+messaging = [
+  "outlook", "olk", "hxoutlook", "thunderbird", "mailspring", "teams", "ms-teams", "slack", "discord",
+  "whatsapp", "telegram", "signal", "skype", "zoom", "messenger",
+]
+terminals = [
+  "cmd", "powershell", "pwsh", "windowsterminal", "wt", "conhost", "openconsole", "bash", "wsl",
+  "alacritty", "wezterm-gui", "mintty", "putty", "kitty",
+]
+password_managers = [
+  "1password", "bitwarden", "keepass", "keepassxc", "lastpass", "dashlane", "enpass", "nordpass", "roboform",
+]
+# Secure desktop, sign-in and elevation prompts.
+secure = ["consent", "logonui", "credentialuibroker", "lockapp", "securityhealthsystray"]
+
+[windows]
+# R2 for any input while the window title contains one of these words.
+payment_title_words = [
+  "bank", "banking", "payment", "checkout", "paypal", "wallet", "stripe", "iyzico",
+  "banka", "bankacılık", "ödeme", "kart", "cüzdan", "internet şubesi",
+]
+
+[keys]
+# R2 chords: Shift+Delete deletes without the Recycle Bin; Ctrl+Enter and Alt+S send in mail and chat apps.
+sensitive_chords = [["shift", "delete"], ["ctrl", "enter"], ["alt", "s"]]
+
+[fields]
+# Typing into a field whose name matches is R2 (card, IBAN, codes, account data).
+sensitive = '''(?x)
+  pass|pwd|parola|şifre|sifre|password|
+  card|kart|cvv|cvc|csc|iban|swift|routing|sort\ code|
+  code|kod|otp|one-time|one\ time|doğrulama|dogrulama|verif|
+  token|secret|gizli|seed|recovery|mnemonic|wallet|
+  expir|son\ kullanma|mm/yy|mm/aa|
+  ssn|social\ security|tax|vergi|tc\ kimlik|kimlik\ no|
+  credit|kredi|debit|billing|payment|ödeme|odeme|
+  \b(pin|2fa|mfa)\b
+'''
+
+[deny]
+# R3: shell text that wipes data or runs encoded commands, at a command position.
+windows_shell = '''(?ix)
+  (?:^|[;&|({'\r\n"]|\b(?:cmd|powershell|pwsh)(?:\.exe)?\s+(?:[/-]\w+\s+)*)\s*
+  @?(?:(?:[a-z]:)?[\\/\w.-]*[\\/])?
+  (?:
+      (?:del|erase|rd|rmdir|deltree|diskpart|shutdown|taskkill|bcdedit|cipher\s+/w|
+         remove-item|ri|rm|clear-disk|initialize-disk|format-volume|remove-partition|
+         remove-volume|stop-computer|restart-computer|stop-process|invoke-expression|iex)
+         (?:\.exe)?(?:[\s/;"']|$)
+    | format(?:\.com|\.exe)?\s+(?:[a-z]:|/)
+    | sc(?:\.exe)?\s+delete\b
+    | reg(?:\.exe)?\s+(?:delete|import|restore)\b
+    | vssadmin(?:\.exe)?\s+delete\b
+    | (?:powershell|pwsh)(?:\.exe)?\s+(?:-\w+\s+)*-e(?:nc(?:odedcommand)?)?\s
+  )
+'''

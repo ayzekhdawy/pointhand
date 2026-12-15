@@ -34,7 +34,6 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 base64 = "0.22"
 axum = "0.8"
 tower-http = { version = "0.6", features = ["cors"] }
-eventsource-stream = "0.2"
 tokio-tungstenite = { version = "0.26", features = ["native-tls"] }
 sha2 = "0.10"
 tauri-plugin-notification = "2"

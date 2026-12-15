@@ -1,0 +1,1289 @@
+[
+  {
+    "name": "activate_window",
+    "description": "Bring a window to the foreground. Refuses while the user is actively typing or moving the mouse.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "batch",
+    "description": "Run up to 50 actions in order and stop at the first error. A covered point stops the batch without sending that input; call get_window_state and retry once. Actions: click, double_click, triple_click, right_click, move, drag, draw, scroll, type, key, set_value, secondary, toggle, select, paste, focus_window, window_state, move_window, wait, wait_for. Input waits until the user has been idle, and Escape stops further actions.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "maxItems": 50
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Default background flag for every action that does not set its own."
+        }
+      },
+      "required": [
+        "actions"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "check_for_updates",
+    "description": "Compare this PointHand version with the newest GitHub release and list what the new release adds. Sends only a request to api.github.com; disable with POINTHAND_UPDATE_CHECK=0. PointHand never downloads or installs updates itself.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "click",
+    "description": "Click an accessibility element, a point inside a window, or a screen point. button is left, right, or middle. screenshotId selects a window, monitor slice, owned popup, or monitor screenshot. x and y are physical pixels inside that region. A pointer action brings the target window forward. If a different window still covers the point, no input is sent: the error names that process and includes a fresh screenshot of the target when capture works. Retry the input once with that new screenshotId. Do not click the covering window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "motion": {
+          "type": "string",
+          "enum": [
+            "natural",
+            "instant"
+          ],
+          "description": "Natural eases pointer acceleration and deceleration; instant moves directly. Drawing paths remain exact."
+        },
+        "x": {
+          "type": "integer",
+          "description": "Physical pixels inside the screenshotId region, window pixels when only window_id is set, otherwise screen pixels."
+        },
+        "y": {
+          "type": "integer",
+          "description": "Physical pixels inside the screenshotId region, window pixels when only window_id is set, otherwise screen pixels."
+        },
+        "screenshotId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "element_index": {
+          "type": "integer",
+          "description": "Index from the latest accessibility tree. Preferred over x,y."
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Work without touching the user's mouse, keyboard or focus, so they can keep working in another window. Needs a target window. Pointer and key input is posted to that window even when it is covered; it must not be minimized. Classic Win32 controls accept it; Chromium, Electron and some modern apps may ignore it, so verify with get_window_state. Skips the wait for the user to be idle. The allow-list and physical Escape still apply. Default from POINTHAND_BACKGROUND."
+        },
+        "button": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right",
+            "middle"
+          ]
+        },
+        "mouse_button": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right",
+            "middle",
+            "l",
+            "r",
+            "m"
+          ]
+        },
+        "click_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "count": {
+          "type": "integer",
+          "description": "2 double-clicks, 3 triple-clicks (selects a line or paragraph in most editors)."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "clipboard_read",
+    "description": "Read Unicode text from the clipboard.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "clipboard_write",
+    "description": "Replace the clipboard with Unicode text.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "close_window",
+    "description": "Ask a window to close, like its title-bar X. The app may show a save prompt instead; closed=false then means the window is still open. Windows session processes such as explorer.exe are refused. Not available inside batch.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        }
+      },
+      "required": [
+        "window_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "drag",
+    "description": "Drag with the left button. With screenshotId, from_x and from_y must lie inside that region. to_x and to_y use the same origin and may leave the region, including onto another monitor. Without it, coordinates are window pixels when window_id is set, otherwise screen pixels. The region must be from the latest capture and still in place. If a different window covers the start point, the drag is not sent. Retry once with the fresh target screenshotId in the error.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "from_x": {
+          "type": "integer"
+        },
+        "from_y": {
+          "type": "integer"
+        },
+        "to_x": {
+          "type": "integer"
+        },
+        "to_y": {
+          "type": "integer"
+        },
+        "screenshotId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Post the drag to window_id in window pixels; screenshotId is not used in background mode."
+        }
+      },
+      "required": [
+        "from_x",
+        "from_y",
+        "to_x",
+        "to_y"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "draw",
+    "description": "Hold the left button and trace a polyline. points are [x, y] pairs, window pixels when window_id is set. Use this for freehand drawing. If another window covers the first point, the stroke is not sent. Retry once with the fresh target screenshot in the error.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "minItems": 2
+        },
+        "step": {
+          "type": "integer",
+          "description": "Maximum pixels between samples. Default 6."
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Work without touching the user's mouse, keyboard or focus, so they can keep working in another window. Needs a target window. Pointer and key input is posted to that window even when it is covered; it must not be minimized. Classic Win32 controls accept it; Chromium, Electron and some modern apps may ignore it, so verify with get_window_state. Skips the wait for the user to be idle. The allow-list and physical Escape still apply. Default from POINTHAND_BACKGROUND."
+        }
+      },
+      "required": [
+        "points"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "draw_shape",
+    "description": "Draw a geometric shape with the left button held: line, ellipse (use equal width and height for a circle), rectangle, polygon, star, heart, spiral, or zigzag. cx,cy is the centre; width/height are the bounding size. Coordinates are window pixels when window_id is set. Select a pen or brush in the app first. If another window covers the start point, the shape is not drawn. Retry once with the fresh target screenshot in the error.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "enum": [
+            "line",
+            "ellipse",
+            "rectangle",
+            "polygon",
+            "star",
+            "heart",
+            "spiral",
+            "zigzag"
+          ]
+        },
+        "cx": {
+          "type": "integer"
+        },
+        "cy": {
+          "type": "integer"
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Defaults to width."
+        },
+        "rotation": {
+          "type": "number",
+          "description": "Degrees clockwise."
+        },
+        "sides": {
+          "type": "integer",
+          "description": "Polygon sides or star points (3-24)."
+        },
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "step": {
+          "type": "integer",
+          "description": "Maximum pixels between samples. Default 6."
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Work without touching the user's mouse, keyboard or focus, so they can keep working in another window. Needs a target window. Pointer and key input is posted to that window even when it is covered; it must not be minimized. Classic Win32 controls accept it; Chromium, Electron and some modern apps may ignore it, so verify with get_window_state. Skips the wait for the user to be idle. The allow-list and physical Escape still apply. Default from POINTHAND_BACKGROUND."
+        }
+      },
+      "required": [
+        "shape",
+        "cx",
+        "cy",
+        "width"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "draw_strokes",
+    "description": "Trace up to 2000 independent straight strokes in one target window. Each stroke is [x1,y1,x2,y2] in window pixels. Select the pen and color first. Escape interrupts and releases the button. If another window covers the first point, no stroke is sent. Retry once with the fresh target screenshot in the error.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "strokes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 2000
+        },
+        "hold_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500,
+          "description": "Pause after pressing and before releasing each stroke. Raise it for apps that read the cursor late (Illustrator). Default 0."
+        },
+        "settle_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "description": "Pause between strokes. Default 3."
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200,
+          "description": "Walk the pointer in steps of this many pixels. 0 (default) sends only the end points; use 6-12 for Illustrator."
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Work without touching the user's mouse, keyboard or focus, so they can keep working in another window. Needs a target window. Pointer and key input is posted to that window even when it is covered; it must not be minimized. Classic Win32 controls accept it; Chromium, Electron and some modern apps may ignore it, so verify with get_window_state. Skips the wait for the user to be idle. The allow-list and physical Escape still apply. Default from POINTHAND_BACKGROUND."
+        }
+      },
+      "required": [
+        "strokes"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "emergency_stop",
+    "description": "Stop PointHand immediately, including an active drawing or batch, and release injected inputs. Bypasses the input queue. Restart the MCP server to resume; guard_status remains available.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "find_elements",
+    "description": "Search one window's accessibility tree by name, role or automation_id instead of reading the whole tree. Walks up to 3000 elements (get_window_state stops at 400) and returns only the matches with their element_index. This replaces the latest accessibility snapshot, so the indices work with click, set_value and perform_secondary_action. complete=false means the window had more elements than were walked.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "name": {
+          "type": "string",
+          "description": "Case-insensitive part of the element's accessible name."
+        },
+        "role": {
+          "type": "string",
+          "description": "Control type such as Button, Edit, CheckBox, ListItem, MenuItem. Case and spaces are ignored."
+        },
+        "automation_id": {
+          "type": "string",
+          "description": "Exact UI Automation id."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "description": "Most matches to return. Default 50."
+        }
+      },
+      "required": [
+        "window_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "get_element",
+    "description": "Read one element from the latest accessibility snapshot live: role, name, automation_id, class, rectangle, enabled, offscreen, focused, value, toggle state and runnable actions. A password field reports password=true and never its value. Reads only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "element_index": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "element_index"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "get_system_info",
+    "description": "Physical-pixel virtual desktop bounds, monitor/work-area rectangles, per-monitor effective DPI and host architecture.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "get_window",
+    "description": "Title, process path, and screen rectangle of one window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "id": {
+          "$ref": "#/properties/window_id",
+          "description": "Window id from list_windows."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "get_window_state",
+    "description": "Return the window rectangle, the monitors it touches, optional accessibility fields, and optional PNGs. A window screenshot uses that window's own pixels when Windows can capture it, including when another window covers it, and does not pull the window forward. capture is \"window\" or \"visible\". visible means graphics capture was unavailable, so the image is the desktop and the window may be raised. A window that crosses monitors also returns one screenshot per monitor intersection. Owned popups are separate regions. Pass a region's screenshotId to click, drag, scroll, or move. x and y are physical pixels inside that region, not image pixels: divide image pixels by scale. The id must belong to the latest capture, and the window or popup must still be where it was captured. After a recent action the host waits about 1 second, and up to 5 seconds more while a progress indicator is visible or the layout is still changing. Do not insert your own delay. The result includes waited_ms. With include_text, a line lists actions=\"Invoke, Expand\" for the secondary actions that element can run. Check boxes and toggle buttons show checked, unchecked or mixed. A password field shows password and never its value.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "include_screenshot": {
+          "type": "boolean"
+        },
+        "include_text": {
+          "type": "boolean"
+        },
+        "scale": {
+          "type": "number",
+          "description": "Longest-edge scale, capped so the image stays under 1568px. Default 0.5."
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Do not wait for the user to stop typing before a window capture."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "guard_status",
+    "description": "Physical-input monitor readiness and active desktop availability; no keystroke content is recorded.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "launch_app",
+    "description": "Open an executable path, a Start Menu shortcut, or a display name such as Notepad.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "app"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "list_apps",
+    "description": "Running apps grouped by executable. Set include_start_menu to also search Start Menu shortcuts.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "include_start_menu": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "list_windows",
+    "description": "Visible top-level windows. Each id is the window handle to pass to other tools. monitors lists each display the window rectangle overlaps.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "move",
+    "description": "Move the pointer without clicking. screenshotId selects a window, monitor slice, owned popup, or monitor screenshot. x and y are physical pixels inside that region. Without it, they are window pixels when window_id is set, otherwise screen pixels. If a different window still covers the point, the pointer does not move there. Retry once with the fresh target screenshotId in the error.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "motion": {
+          "type": "string",
+          "enum": [
+            "natural",
+            "instant"
+          ],
+          "description": "Natural eases pointer acceleration and deceleration; instant moves directly. Drawing paths remain exact."
+        },
+        "x": {
+          "type": "integer",
+          "description": "Physical pixels inside the screenshotId region, window pixels when only window_id is set, otherwise screen pixels."
+        },
+        "y": {
+          "type": "integer",
+          "description": "Physical pixels inside the screenshotId region, window pixels when only window_id is set, otherwise screen pixels."
+        },
+        "screenshotId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Window, monitor slice, owned popup, or monitor screenshot. x and y are physical pixels inside that region."
+        },
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "element_index": {
+          "type": "integer",
+          "description": "Index from the latest accessibility tree. Preferred over x,y."
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Work without touching the user's mouse, keyboard or focus, so they can keep working in another window. Needs a target window. Pointer and key input is posted to that window even when it is covered; it must not be minimized. Classic Win32 controls accept it; Chromium, Electron and some modern apps may ignore it, so verify with get_window_state. Skips the wait for the user to be idle. The allow-list and physical Escape still apply. Default from POINTHAND_BACKGROUND."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "move_window",
+    "description": "Move or resize a window in physical screen pixels. Omitted values keep the current ones. A maximized or minimized window is restored first. The window must stay at least 100 px on each side and overlap the desktop. Does not bring the window forward.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "x": {
+          "type": "integer"
+        },
+        "y": {
+          "type": "integer"
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Skip the idle wait and restore a minimized window without taking focus."
+        }
+      },
+      "required": [
+        "window_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "overlay_status",
+    "description": "PointHand native Rust overlay readiness, frame timing and renderer errors.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "paste",
+    "description": "Write the clipboard and press Ctrl+V. format is text (default), md, or html. md and html also place Windows HTML Format so an editor can paste headings, lists, and links. text and md keep the source as plain text. html's plain fallback has the tags removed. The previous clipboard stays replaced.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "text",
+            "md",
+            "html"
+          ]
+        },
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "perform_secondary_action",
+    "description": "Run one actions= label from the latest accessibility tree or find_elements result: Invoke, Toggle, Select, Expand, Collapse, Raise, or Scroll Up, Scroll Down, Scroll Left, Scroll Right. Focus moves keyboard focus to the element. Matching ignores case. Do not guess a label the tree did not list. Toggle returns the new state. A disabled element is refused without sending anything.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "element_index": {
+          "type": "integer"
+        },
+        "action": {
+          "type": "string"
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Run the action without moving focus or waiting for the user to be idle."
+        }
+      },
+      "required": [
+        "element_index",
+        "action"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "press_key",
+    "description": "Press a key or chord. Examples: Return, Control_L+a, alt+F4, KP_0, f5.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Post one key without modifiers to the focused control inside window_id. Chords such as ctrl+s need background:false."
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "screenshot",
+    "description": "Screenshot of the whole desktop or a region. screenshots[0] is the combined virtual desktop, or the requested region. Each other monitor is a later entry with its own origin. Pass that screenshotId to click, drag, scroll, or move. x and y are physical pixels inside that region. screen = originX + x. Divide image pixels by scale first. After a recent action the host waits about 1 second, and up to 5 seconds more while a progress indicator is visible or the layout is still changing. Do not insert your own delay. The result includes waited_ms.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "number",
+          "description": "Longest-edge scale, capped so the image stays under 1568px. Default 0.5."
+        },
+        "region": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "scroll",
+    "description": "Move to a point and scroll. Positive scrollY moves the page down. Positive scrollX moves right. With screenshotId, x and y are physical pixels inside that window, monitor slice, owned popup, or monitor. The region must be from the latest capture and still in place. If a different window covers the point, the wheel is not sent. Retry once with the fresh target screenshotId in the error.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "motion": {
+          "type": "string",
+          "enum": [
+            "natural",
+            "instant"
+          ],
+          "description": "Natural eases pointer acceleration and deceleration; instant moves directly. Drawing paths remain exact."
+        },
+        "x": {
+          "type": "integer",
+          "description": "Physical pixels inside the screenshotId region, window pixels when only window_id is set, otherwise screen pixels."
+        },
+        "y": {
+          "type": "integer",
+          "description": "Physical pixels inside the screenshotId region, window pixels when only window_id is set, otherwise screen pixels."
+        },
+        "screenshotId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "element_index": {
+          "type": "integer",
+          "description": "Index from the latest accessibility tree. Preferred over x,y."
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Work without touching the user's mouse, keyboard or focus, so they can keep working in another window. Needs a target window. Pointer and key input is posted to that window even when it is covered; it must not be minimized. Classic Win32 controls accept it; Chromium, Electron and some modern apps may ignore it, so verify with get_window_state. Skips the wait for the user to be idle. The allow-list and physical Escape still apply. Default from POINTHAND_BACKGROUND."
+        },
+        "scrollX": {
+          "type": "integer"
+        },
+        "scrollY": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "set_value",
+    "description": "Set the Value pattern of an element from the latest accessibility snapshot.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "element_index": {
+          "type": "integer"
+        },
+        "value": {
+          "type": "string"
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Set the value without moving focus or waiting for the user to be idle."
+        }
+      },
+      "required": [
+        "element_index",
+        "value"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "set_window_state",
+    "description": "Minimize, maximize or restore a window. Follows the same allow-list, idle and Escape rules as other input.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "minimize",
+            "maximize",
+            "restore"
+          ]
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Minimize or restore without taking focus from the user. Maximize always activates."
+        }
+      },
+      "required": [
+        "window_id",
+        "state"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "start_audio_recording",
+    "description": "Start recording what Windows is playing (speaker loopback, not the microphone) while other actions continue. max_duration_ms defaults to 60000 and cannot exceed 300000. One recording at a time. This does not wait for the pointer to be idle.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "max_duration_ms": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 300000
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "stop_audio_recording",
+    "description": "Stop the loopback recording and return a 24 kHz stereo WAV. The filepath is on this computer. Physical Escape ends capture early; call this to collect the partial recording.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "type_text",
+    "description": "Type Unicode text into the focused control. Newlines become Enter. Does not interpret brace codes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "app": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "background": {
+          "type": "boolean",
+          "description": "Post characters to the focused control inside window_id. Click the field with background:true first, or use set_value."
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "wait_for",
+    "description": "Wait until a window whose title contains window_title appears, or an element matching name/role/automation_id appears in window_id. With gone=true, wait until it disappears instead. Reads only and sends no input. Polls every 250 ms; timeout_ms defaults to 5000 and stops at 30000. Use this after a click that opens a dialog or starts a load instead of a fixed wait. Element matches replace the latest accessibility snapshot. Escape stops the wait.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "window_title": {
+          "type": "string"
+        },
+        "window_id": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Window id from list_windows."
+        },
+        "name": {
+          "type": "string",
+          "description": "Case-insensitive part of the element's accessible name."
+        },
+        "role": {
+          "type": "string",
+          "description": "Control type such as Button, Edit, CheckBox, ListItem, MenuItem. Case and spaces are ignored."
+        },
+        "automation_id": {
+          "type": "string",
+          "description": "Exact UI Automation id."
+        },
+        "gone": {
+          "type": "boolean"
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  }
+]
