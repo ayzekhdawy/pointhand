@@ -21,13 +21,13 @@ const KeyChip = ({ label }: { label: string }) => (
       alignItems: 'center',
       justifyContent: 'center',
       padding: '1px 5px',
-      background: 'rgba(255,255,255,0.08)',
-      border: '1px solid rgba(255,255,255,0.18)',
-      borderBottom: '2px solid rgba(255,255,255,0.12)',
+      background: 'rgb(var(--ph-rgb-fg) / 0.08)',
+      border: '1px solid rgb(var(--ph-rgb-fg) / 0.18)',
+      borderBottom: '2px solid rgb(var(--ph-rgb-fg) / 0.12)',
       borderRadius: 4,
       fontSize: 11,
       lineHeight: 1.4,
-      color: 'rgba(255,255,255,0.75)',
+      color: 'rgb(var(--ph-rgb-fg) / 0.75)',
       verticalAlign: 'middle',
       margin: '0 1px',
       fontFamily: "system-ui, 'Segoe UI Variable', 'Segoe UI', sans-serif",
@@ -48,7 +48,7 @@ const CheckIcon = () => (
   >
     <path
       d="M4 9l3.5 3.5 7-7"
-      stroke="#22c55e"
+      stroke="var(--ph-color-success)"
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -71,12 +71,12 @@ const KeyboardIcon = () => (
       width="14"
       height="10"
       rx="2"
-      stroke="#ff8d5c"
+      stroke="var(--ph-color-accent)"
       strokeWidth="1.5"
     />
     <path
       d="M5 8h1M8 8h1M11 8h1M5 11h8"
-      stroke="#ff8d5c"
+      stroke="var(--ph-color-accent)"
       strokeWidth="1.5"
       strokeLinecap="round"
     />
@@ -98,15 +98,15 @@ const ScreenIcon = ({ active }: { active: boolean }) => (
       width="14"
       height="9"
       rx="2"
-      stroke={active ? '#ff8d5c' : '#6b6660'}
+      stroke={active ? 'var(--ph-color-accent)' : 'var(--ph-color-text-secondary)'}
       strokeWidth="1.5"
     />
-    <circle cx="9" cy="9.5" r="2" fill={active ? '#ff8d5c' : '#6b6660'} />
+    <circle cx="9" cy="9.5" r="2" fill={active ? 'var(--ph-color-accent)' : 'var(--ph-color-text-secondary)'} />
     <circle
       cx="9"
       cy="9.5"
       r="3.5"
-      stroke={active ? '#ff8d5c' : '#6b6660'}
+      stroke={active ? 'var(--ph-color-accent)' : 'var(--ph-color-text-secondary)'}
       strokeWidth="0.8"
       opacity="0.4"
     />
@@ -128,7 +128,7 @@ const Spinner = () => (
       cx="8"
       cy="8"
       r="6"
-      stroke="rgba(255,255,255,0.2)"
+      stroke="rgb(var(--ph-rgb-fg) / 0.2)"
       strokeWidth="2"
     />
     <path
@@ -286,13 +286,13 @@ export function PermissionsStep() {
         style={{
           width: 420,
           background:
-            'radial-gradient(ellipse 80% 55% at 50% 0%, rgba(255,141,92,0.14) 0%, rgba(28,24,20,0.97) 60%), rgba(28,24,20,0.97)',
-          border: '1px solid rgba(255, 141, 92, 0.2)',
+            'radial-gradient(ellipse 80% 55% at 50% 0%, rgb(var(--ph-rgb-accent) / 0.14) 0%, rgb(var(--ph-rgb-surface-raised) / 0.97) 60%), rgb(var(--ph-rgb-surface-raised) / 0.97)',
+          border: '1px solid rgb(var(--ph-rgb-accent) / 0.2)',
           borderRadius: 24,
           padding: '32px 26px 26px',
           // Drop shadow handled by the OS window manager. CSS provides the
           // warm inner glow only.
-          boxShadow: '0 0 40px rgba(255,100,40,0.07)',
+          boxShadow: '0 0 40px rgb(var(--ph-rgb-accent-strong) / 0.07)',
           position: 'relative',
           overflow: 'hidden',
         }}
@@ -306,7 +306,7 @@ export function PermissionsStep() {
             right: 0,
             height: 1,
             background:
-              'linear-gradient(90deg, transparent, rgba(255,141,92,0.4), transparent)',
+              'linear-gradient(90deg, transparent, rgb(var(--ph-rgb-accent) / 0.4), transparent)',
           }}
         />
 
@@ -336,7 +336,7 @@ export function PermissionsStep() {
             textAlign: 'center',
             fontSize: 22,
             fontWeight: 700,
-            color: '#f0f0f2',
+            color: 'var(--ph-color-text)',
             letterSpacing: '-0.4px',
             lineHeight: 1.2,
             margin: '0 0 20px',
@@ -366,9 +366,9 @@ export function PermissionsStep() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: accessibilityGranted
-                  ? 'rgba(34,197,94,0.12)'
-                  : 'rgba(255,141,92,0.12)',
-                border: `1px solid ${accessibilityGranted ? 'rgba(34,197,94,0.2)' : 'rgba(255,141,92,0.25)'}`,
+                  ? 'rgb(var(--ph-rgb-success) / 0.12)'
+                  : 'rgb(var(--ph-rgb-accent) / 0.12)',
+                border: `1px solid ${accessibilityGranted ? 'rgb(var(--ph-rgb-success) / 0.2)' : 'rgb(var(--ph-rgb-accent) / 0.25)'}`,
               }}
             >
               {accessibilityGranted ? <CheckIcon /> : <KeyboardIcon />}
@@ -378,13 +378,13 @@ export function PermissionsStep() {
                 style={{
                   fontSize: 14,
                   fontWeight: 600,
-                  color: '#f0f0f2',
+                  color: 'var(--ph-color-text)',
                   marginBottom: 2,
                 }}
               >
                 Accessibility
               </div>
-              <div style={{ fontSize: 12, color: '#6b6660', lineHeight: 1.5 }}>
+              <div style={{ fontSize: 12, color: 'var(--ph-color-text-secondary)', lineHeight: 1.5 }}>
                 Lets PointHand respond to activator key (
                 <KeyChip label={isWindows() ? 'Ctrl' : '⌃'} />
                 <KeyChip label={isWindows() ? 'Ctrl' : '⌃'} />)
@@ -409,9 +409,9 @@ export function PermissionsStep() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: accessibilityGranted
-                  ? 'rgba(255,141,92,0.12)'
-                  : 'rgba(255,255,255,0.04)',
-                border: `1px solid ${accessibilityGranted ? 'rgba(255,141,92,0.25)' : 'rgba(255,255,255,0.06)'}`,
+                  ? 'rgb(var(--ph-rgb-accent) / 0.12)'
+                  : 'rgb(var(--ph-rgb-fg) / 0.04)',
+                border: `1px solid ${accessibilityGranted ? 'rgb(var(--ph-rgb-accent) / 0.25)' : 'rgb(var(--ph-rgb-fg) / 0.06)'}`,
               }}
             >
               <ScreenIcon active={accessibilityGranted} />
@@ -421,13 +421,13 @@ export function PermissionsStep() {
                 style={{
                   fontSize: 14,
                   fontWeight: 600,
-                  color: accessibilityGranted ? '#f0f0f2' : '#4a4a4e',
+                  color: accessibilityGranted ? 'var(--ph-color-text)' : 'var(--ph-color-text-secondary)',
                   marginBottom: 2,
                 }}
               >
                 Screen Recording
               </div>
-              <div style={{ fontSize: 12, color: '#6b6660', lineHeight: 1.35 }}>
+              <div style={{ fontSize: 12, color: 'var(--ph-color-text-secondary)', lineHeight: 1.35 }}>
                 Needed for /screen to capture your entire screen
               </div>
             </div>
@@ -481,7 +481,7 @@ export function PermissionsStep() {
                   style={{
                     textAlign: 'center',
                     fontSize: 11,
-                    color: 'rgba(107,102,96,0.8)',
+                    color: 'rgb(var(--ph-rgb-text-secondary) / 0.8)',
                     lineHeight: 1.4,
                     margin: 0,
                   }}
@@ -536,8 +536,8 @@ function CTAButton({
         width: '100%',
         padding: '13px',
         background: isDisabled
-          ? 'rgba(255,141,92,0.4)'
-          : 'linear-gradient(135deg, #ff8d5c 0%, #d45a1e 100%)',
+          ? 'rgb(var(--ph-rgb-accent) / 0.4)'
+          : 'linear-gradient(135deg, var(--ph-color-accent) 0%, var(--ph-color-accent-strong) 100%)',
         color: 'white',
         fontSize: 14,
         fontWeight: 600,
@@ -549,7 +549,7 @@ function CTAButton({
         opacity: isDisabled ? 0.7 : 1,
         boxShadow: isDisabled
           ? 'none'
-          : '0 4px 24px rgba(255,100,40,0.35), 0 1px 0 rgba(255,255,255,0.12) inset',
+          : '0 4px 24px rgb(var(--ph-rgb-accent-strong) / 0.35), 0 1px 0 rgb(var(--ph-rgb-fg) / 0.12) inset',
         filter: hovered && !isDisabled ? 'brightness(1.1)' : 'none',
         transition: 'filter 0.15s ease',
       }}
@@ -568,16 +568,16 @@ interface StepCardProps {
 
 function StepCard({ active, done, children }: StepCardProps) {
   const borderColor = done
-    ? 'rgba(34,197,94,0.2)'
+    ? 'rgb(var(--ph-rgb-success) / 0.2)'
     : active
-      ? 'rgba(255,141,92,0.4)'
-      : 'rgba(255,255,255,0.06)';
+      ? 'rgb(var(--ph-rgb-accent) / 0.4)'
+      : 'rgb(var(--ph-rgb-fg) / 0.06)';
 
   const background = done
-    ? 'rgba(34,197,94,0.05)'
+    ? 'rgb(var(--ph-rgb-success) / 0.05)'
     : active
-      ? 'rgba(255,141,92,0.07)'
-      : 'rgba(255,255,255,0.03)';
+      ? 'rgb(var(--ph-rgb-accent) / 0.07)'
+      : 'rgb(var(--ph-rgb-fg) / 0.03)';
 
   return (
     <div
@@ -591,7 +591,7 @@ function StepCard({ active, done, children }: StepCardProps) {
         background,
         boxShadow:
           active && !done
-            ? '0 0 20px rgba(255,141,92,0.08), inset 0 1px 0 rgba(255,141,92,0.1)'
+            ? '0 0 20px rgb(var(--ph-rgb-accent) / 0.08), inset 0 1px 0 rgb(var(--ph-rgb-accent) / 0.1)'
             : 'none',
       }}
     >
@@ -608,9 +608,9 @@ interface BadgeProps {
 function Badge({ color, children }: BadgeProps) {
   const styles: Record<string, React.CSSProperties> = {
     green: {
-      color: '#22c55e',
-      background: 'rgba(34,197,94,0.1)',
-      border: '1px solid rgba(34,197,94,0.2)',
+      color: 'var(--ph-color-success)',
+      background: 'rgb(var(--ph-rgb-success) / 0.1)',
+      border: '1px solid rgb(var(--ph-rgb-success) / 0.2)',
     },
   };
 

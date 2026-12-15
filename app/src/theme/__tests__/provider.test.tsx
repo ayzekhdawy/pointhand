@@ -202,7 +202,11 @@ describe('PointHandThemeProvider', () => {
       </PointHandThemeProvider>,
     );
     fireEvent.focus(screen.getByRole('button', { name: 'About Theme' }));
-    expect(screen.getByRole('tooltip').textContent).toContain('contrast theme');
+    expect(
+      screen
+        .getAllByRole('tooltip')
+        .some((el) => el.textContent?.includes('contrast theme')),
+    ).toBe(true);
   });
 
   it('pins a mode for the component catalogue without touching <html>', () => {

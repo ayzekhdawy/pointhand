@@ -13,7 +13,7 @@ import { PointHandThemeProvider } from './theme';
  */
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
-    <PointHandThemeProvider>
+    <PointHandThemeProvider material="acrylic">
       <ConfigProvider>
         <App />
       </ConfigProvider>

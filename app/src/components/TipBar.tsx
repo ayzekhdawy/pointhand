@@ -72,7 +72,7 @@ export function TipBar({ tip, tipKey }: TipBarProps) {
           addTimer(
             () => {
               /* v8 ignore next -- flicker color is visual-only */
-              el.style.color = '#ff8d5c';
+              el.style.color = 'var(--ph-color-accent)';
               el.textContent =
                 NOISE_CHARS[Math.floor(Math.random() * NOISE_CHARS.length)];
             },
@@ -83,7 +83,7 @@ export function TipBar({ tip, tipKey }: TipBarProps) {
         addTimer(
           () => {
             /* v8 ignore next -- color reset is visual-only */
-            el.style.color = '#8a8a8e';
+            el.style.color = 'var(--ph-color-text-secondary)';
             el.textContent = ch;
           },
           i * CHAR_DELAY + FLICKER_COUNT * FLICKER_MS,
@@ -127,13 +127,13 @@ export function TipBar({ tip, tipKey }: TipBarProps) {
         data-testid="tip-bar"
         aria-label={`Open tip link: ${url}`}
       >
-        <span className="text-[9px] font-bold tracking-widest uppercase text-[#ff8d5c] bg-[#ff8d5c]/10 rounded px-1.5 py-0.5 flex-shrink-0">
+        <span className="text-[9px] font-bold tracking-widest uppercase text-[var(--ph-color-accent)] bg-[var(--ph-color-accent)]/10 rounded px-1.5 py-0.5 flex-shrink-0">
           TIP
         </span>
         <span
           ref={spanRef}
-          className="text-[10px] underline decoration-dotted underline-offset-2 decoration-[#ff8d5c]/40"
-          style={{ color: '#8a8a8e' }}
+          className="text-[10px] underline decoration-dotted underline-offset-2 decoration-[var(--ph-color-accent)]/40"
+          style={{ color: 'var(--ph-color-text-secondary)' }}
           data-testid="tip-text"
         />
       </button>
@@ -145,13 +145,13 @@ export function TipBar({ tip, tipKey }: TipBarProps) {
       className="flex items-center justify-center gap-1.5 border-t border-white/5 px-4 py-[5px]"
       data-testid="tip-bar"
     >
-      <span className="text-[9px] font-bold tracking-widest uppercase text-[#ff8d5c] bg-[#ff8d5c]/10 rounded px-1.5 py-0.5 flex-shrink-0">
+      <span className="text-[9px] font-bold tracking-widest uppercase text-[var(--ph-color-accent)] bg-[var(--ph-color-accent)]/10 rounded px-1.5 py-0.5 flex-shrink-0">
         TIP
       </span>
       <span
         ref={spanRef}
         className="text-[10px]"
-        style={{ color: '#8a8a8e' }}
+        style={{ color: 'var(--ph-color-text-secondary)' }}
         data-testid="tip-text"
       />
     </div>

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows 11 surfaces: Mica behind Settings, Acrylic behind the ask bar and minibar (Windows 11, transparency effects on; solid fallback everywhere else, and a Settings switch to turn them off), rounded corners, Settings with a left navigation view and native title bar (snap layouts), Settings remembers its position per monitor. Remaining hard-coded colours in components now use the theme tokens.
 - The app has a design system: Fluent UI React v9 controls and icons, PointHand brand colours, Segoe UI Variable type ramp, 4 px spacing, Windows radii, elevation and motion tokens in `app/src/theme`. Light, dark and high-contrast themes follow Windows and switch live; Settings → Display → Appearance can pin Light or Dark. Animations stop when Windows "Animation effects" is off. A Ladle catalogue (`bun run catalog`) shows every token and control in all three themes.
 - New desktop app in `app/`: double-tap Ctrl, ask bar, selected-text quote, minibar, chat history, slash commands, Ollama/OpenAI/Anthropic providers, TTS. Agent mode (`/do`) and screen capture now run through `pointhand-core`, so the allow-list, idle wait, elevated-window refusal, overlay and Escape stop apply to the app too. Escape ends the current run; the next `/do` starts fresh.
 - `pointhand-core` adds `capture_screen`, `virtual_screen`, `clear_stop` and `send_user_chord` for in-process callers. The MCP host does not use them; its behaviour is unchanged.

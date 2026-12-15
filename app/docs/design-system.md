@@ -41,9 +41,14 @@ PointHand looks and behaves like a Windows 11 app: Fluent 2 controls, Segoe UI V
 
 **Motion:** 83 / 167 / 250 / 333 ms; decelerate `cubic-bezier(0,0,0,1)` for entering, accelerate `cubic-bezier(1,0,1,1)` for leaving, standard `cubic-bezier(0.55,0.55,0,1)` for moves.
 
-## Window materials (P2b-2)
+## Window surfaces
 
-Mica for Settings/Tasks/History, Acrylic for the ask bar and minibar, through Tauri's window effects (`WebviewWindow.setEffects` / the `window-vibrancy` crate). An earlier version of the app removed blur because it flickered on some GPUs, so materials are progressive enhancement: solid `--ph-color-surface-*` is always the fallback (Windows 10, transparency effects off, or flicker).
+- **Backdrops:** Settings asks for **Mica**, the ask bar and minibar ask for **Acrylic** (`PointHandThemeProvider material=…`). The Rust command `apply_window_material` (`src-tauri/src/window_materials.rs`) draws it only on Windows 11 (Acrylic from 22H2, build 22621), when Windows "Transparency effects" is on, when Settings → Display → Transparency effects is on, and never in a contrast theme. It returns what it actually drew and the page sets `data-material` on `<html>`; surfaces use `--ph-surface-window` (solid, 72 % for Acrylic, transparent for Mica). An earlier version of the app removed blur because it flickered on some GPUs, so the solid surface is always the fallback and the switch is the escape hatch.
+- **Corners:** `DWMWA_WINDOW_CORNER_PREFERENCE = ROUND` on every PointHand window (Windows 11; ignored on Windows 10).
+- **Title bar:** Settings keeps the native Windows title bar, so caption buttons, snap layouts (hover on Maximise) and dark/light caption colours are the system's own; the page sets the window theme to the user's choice. A drawn title bar would have to re-implement snap layouts by hand.
+- **Navigation:** Settings uses a left navigation view (vertical tab list, arrow keys move, selection pill), content max width 640 px.
+- **Tray:** native Windows menu (Tauri `Menu`), follows the system theme.
+- **Placement:** Settings reopens where it was closed, per monitor, clamped back on screen if that monitor is gone (`tauri-plugin-window-state`, main window excluded). The ask bar is placed next to the active window/caret each time and is per-monitor DPI aware.
 
 ## References
 

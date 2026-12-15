@@ -58,7 +58,7 @@ function renderUserContent(content: string): React.ReactNode {
     }
     // The command itself, styled (first occurrence only)
     parts.push(
-      <span key={parts.length} className="font-semibold text-[#7C2D12]">
+      <span key={parts.length} className="font-semibold slash-command">
         {matchedTrigger}
       </span>,
     );

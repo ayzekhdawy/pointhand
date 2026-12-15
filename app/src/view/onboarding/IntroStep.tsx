@@ -33,11 +33,11 @@ export function IntroStep({ onComplete }: Props) {
         style={{
           width: 420,
           background:
-            'radial-gradient(ellipse 80% 55% at 50% 0%, rgba(255,141,92,0.10) 0%, rgba(32,32,32,0.97) 60%), rgba(32,32,32,0.97)',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+            'radial-gradient(ellipse 80% 55% at 50% 0%, rgb(var(--ph-rgb-accent) / 0.10) 0%, rgb(var(--ph-rgb-surface-raised) / 0.97) 60%), rgb(var(--ph-rgb-surface-raised) / 0.97)',
+          border: '1px solid rgb(var(--ph-rgb-fg) / 0.08)',
           borderRadius: 8,
           padding: '32px 26px 26px',
-          boxShadow: '0 0 40px rgba(255,100,40,0.07)',
+          boxShadow: '0 0 40px rgb(var(--ph-rgb-accent-strong) / 0.07)',
           position: 'relative',
         }}
       >
@@ -61,7 +61,7 @@ export function IntroStep({ onComplete }: Props) {
             style={{
               fontSize: 21,
               fontWeight: 700,
-              color: '#f0f0f2',
+              color: 'var(--ph-color-text)',
               letterSpacing: '-0.5px',
               lineHeight: 1.25,
               margin: '0 0 6px',
@@ -72,7 +72,7 @@ export function IntroStep({ onComplete }: Props) {
           <p
             style={{
               fontSize: 13,
-              color: 'rgba(255,255,255,0.3)',
+              color: 'rgb(var(--ph-rgb-fg) / 0.3)',
               lineHeight: 1.6,
               margin: 0,
             }}
@@ -135,7 +135,7 @@ export function IntroStep({ onComplete }: Props) {
         <div
           style={{
             height: 1,
-            background: 'rgba(255,255,255,0.05)',
+            background: 'rgb(var(--ph-rgb-fg) / 0.05)',
             margin: '16px 0',
           }}
         />
@@ -148,7 +148,7 @@ export function IntroStep({ onComplete }: Props) {
             display: 'block',
             width: '100%',
             padding: '12px',
-            background: 'linear-gradient(135deg, #ff8d5c 0%, #d45a1e 100%)',
+            background: 'linear-gradient(135deg, var(--ph-color-accent) 0%, var(--ph-color-accent-strong) 100%)',
             color: 'white',
             fontSize: 14,
             fontWeight: 600,
@@ -156,7 +156,7 @@ export function IntroStep({ onComplete }: Props) {
             borderRadius: 8,
             cursor: 'pointer',
             letterSpacing: '-0.1px',
-            boxShadow: '0 4px 20px rgba(255,100,40,0.28)',
+            boxShadow: '0 4px 20px rgb(var(--ph-rgb-accent-strong) / 0.28)',
             textAlign: 'center',
           }}
         >
@@ -168,7 +168,7 @@ export function IntroStep({ onComplete }: Props) {
           style={{
             textAlign: 'center',
             fontSize: 11,
-            color: 'rgba(255,255,255,0.18)',
+            color: 'rgb(var(--ph-rgb-fg) / 0.18)',
             marginTop: 14,
             lineHeight: 1.5,
           }}
@@ -197,7 +197,7 @@ function Fact({ icon, title, desc, last = false }: FactProps) {
         alignItems: 'flex-start',
         gap: 14,
         padding: '11px 0',
-        borderBottom: last ? 'none' : '1px solid rgba(255,255,255,0.05)',
+        borderBottom: last ? 'none' : '1px solid rgb(var(--ph-rgb-fg) / 0.05)',
       }}
     >
       <div
@@ -208,7 +208,7 @@ function Fact({ icon, title, desc, last = false }: FactProps) {
           justifyContent: 'center',
           flexShrink: 0,
           paddingTop: 1,
-          color: 'rgba(255,141,92,0.65)',
+          color: 'rgb(var(--ph-rgb-accent) / 0.65)',
         }}
       >
         {icon}
@@ -218,7 +218,7 @@ function Fact({ icon, title, desc, last = false }: FactProps) {
           style={{
             fontSize: 13,
             fontWeight: 600,
-            color: 'rgba(240,240,242,0.9)',
+            color: 'rgb(var(--ph-rgb-text) / 0.9)',
             marginBottom: 2,
             display: 'flex',
             alignItems: 'center',
@@ -232,7 +232,7 @@ function Fact({ icon, title, desc, last = false }: FactProps) {
         <div
           style={{
             fontSize: 11,
-            color: 'rgba(255,255,255,0.28)',
+            color: 'rgb(var(--ph-rgb-fg) / 0.28)',
             lineHeight: 1.5,
           }}
         >
@@ -249,12 +249,12 @@ function KeyChip({ children }: { children: React.ReactNode }) {
       style={{
         display: 'inline-block',
         padding: '1px 6px',
-        background: 'rgba(255,255,255,0.06)',
-        border: '1px solid rgba(255,255,255,0.12)',
-        borderBottom: '2px solid rgba(255,255,255,0.08)',
+        background: 'rgb(var(--ph-rgb-fg) / 0.06)',
+        border: '1px solid rgb(var(--ph-rgb-fg) / 0.12)',
+        borderBottom: '2px solid rgb(var(--ph-rgb-fg) / 0.08)',
         borderRadius: 4,
         fontSize: 11,
-        color: 'rgba(255,255,255,0.55)',
+        color: 'rgb(var(--ph-rgb-fg) / 0.55)',
         lineHeight: 1.5,
         verticalAlign: 'middle',
       }}
@@ -270,11 +270,11 @@ function MonoChip({ children }: { children: React.ReactNode }) {
       style={{
         display: 'inline-block',
         padding: '1px 6px',
-        background: 'rgba(255,141,92,0.08)',
-        border: '1px solid rgba(255,141,92,0.15)',
+        background: 'rgb(var(--ph-rgb-accent) / 0.08)',
+        border: '1px solid rgb(var(--ph-rgb-accent) / 0.15)',
         borderRadius: 4,
         fontSize: 11,
-        color: 'rgba(255,141,92,0.75)',
+        color: 'rgb(var(--ph-rgb-accent) / 0.75)',
         fontFamily: "'Cascadia Code', 'Consolas', 'Fira Mono', monospace",
         lineHeight: 1.5,
         verticalAlign: 'middle',
@@ -405,7 +405,7 @@ function FloatIcon() {
         width="12"
         height="8"
         rx="2"
-        fill="rgba(22,18,15,0.98)"
+        fill="rgb(var(--ph-rgb-surface-raised) / 0.98)"
         stroke="currentColor"
         strokeWidth="1.5"
       />

@@ -8,9 +8,9 @@ interface ErrorCardProps {
 }
 
 const barColors: Record<OllamaErrorKind, string> = {
-  NotRunning: '#ef4444',
-  ModelNotFound: '#f59e0b',
-  Other: 'rgba(255,255,255,0.2)',
+  NotRunning: 'var(--ph-color-danger)',
+  ModelNotFound: 'var(--ph-color-warning)',
+  Other: 'rgb(var(--ph-rgb-fg) / 0.2)',
 };
 
 /**

@@ -41,7 +41,15 @@ const TABS: ReadonlyArray<{
     id: 'general',
     label: 'AI',
     icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
         <path d="M9.5 2a3 3 0 0 0-3 3v.5a2.5 2.5 0 0 0-2 4 3 3 0 0 0 .5 5 2.5 2.5 0 0 0 1.5 4.5 3 3 0 0 0 5.5-1.5V5a3 3 0 0 0-2.5-3z" />
         <path d="M14.5 2a3 3 0 0 1 3 3v.5a2.5 2.5 0 0 1 2 4 3 3 0 0 1-.5 5 2.5 2.5 0 0 1-1.5 4.5 3 3 0 0 1-5.5-1.5V5a3 3 0 0 1 2.5-3z" />
       </svg>
@@ -51,7 +59,15 @@ const TABS: ReadonlyArray<{
     id: 'search',
     label: 'Web',
     icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
         <circle cx="12" cy="12" r="10" />
         <line x1="2" y1="12" x2="22" y2="12" />
         <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
@@ -62,7 +78,15 @@ const TABS: ReadonlyArray<{
     id: 'display',
     label: 'Display',
     icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
         <rect x="2" y="3" width="20" height="14" rx="2" />
         <line x1="8" y1="21" x2="16" y2="21" />
         <line x1="12" y1="17" x2="12" y2="21" />
@@ -73,7 +97,15 @@ const TABS: ReadonlyArray<{
     id: 'agent',
     label: 'Agent',
     icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
         <path d="M12 2a5 5 0 0 1 5 5v1a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5z" />
         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
       </svg>
@@ -83,7 +115,15 @@ const TABS: ReadonlyArray<{
     id: 'gateway',
     label: 'Gateway',
     icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
         <rect x="2" y="2" width="20" height="8" rx="2" />
         <rect x="2" y="14" width="20" height="8" rx="2" />
         <line x1="6" y1="6" x2="6.01" y2="6" />
@@ -95,7 +135,15 @@ const TABS: ReadonlyArray<{
     id: 'sound',
     label: 'Sound',
     icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
         <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
         <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
@@ -106,7 +154,15 @@ const TABS: ReadonlyArray<{
     id: 'about',
     label: 'About',
     icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
         <circle cx="12" cy="12" r="10" />
         <line x1="12" y1="16" x2="12" y2="12" />
         <line x1="12" y1="8" x2="12.01" y2="8" />
@@ -290,71 +346,102 @@ export function SettingsWindow() {
         </div>
       ) : null}
 
-      <div
-        role="tablist"
-        aria-label="Settings sections"
-        className={styles.tabBar}
-      >
-        {TABS.map((tab) => {
-          const active = tab.id === activeTab;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              aria-controls={`panel-${tab.id}`}
-              tabIndex={active ? 0 : -1}
-              className={`${styles.tab} ${active ? styles.tabActive : ''}`}
-              onClick={() => setActiveTab(tab.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                  e.preventDefault();
-                  const idx = TABS.findIndex((t) => t.id === activeTab);
-                  const next =
-                    e.key === 'ArrowRight'
-                      ? TABS[(idx + 1) % TABS.length]
-                      : TABS[(idx - 1 + TABS.length) % TABS.length];
-                  setActiveTab(next.id);
-                }
-              }}
-            >
-              <span className={styles.tabIcon} aria-hidden>
-                {tab.icon}
-              </span>
-              <span className={styles.tabLabel}>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      <div className={styles.layout}>
+        <nav aria-label="Settings navigation" className={styles.nav}>
+          <div
+            role="tablist"
+            aria-label="Settings sections"
+            aria-orientation="vertical"
+            className={styles.tabBar}
+          >
+            {TABS.map((tab) => {
+              const active = tab.id === activeTab;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls={`panel-${tab.id}`}
+                  tabIndex={active ? 0 : -1}
+                  className={`${styles.tab} ${active ? styles.tabActive : ''}`}
+                  onClick={() => setActiveTab(tab.id)}
+                  onKeyDown={(e) => {
+                    const forward =
+                      e.key === 'ArrowRight' || e.key === 'ArrowDown';
+                    const back = e.key === 'ArrowLeft' || e.key === 'ArrowUp';
+                    if (forward || back) {
+                      e.preventDefault();
+                      const idx = TABS.findIndex((t) => t.id === activeTab);
+                      const next = forward
+                        ? TABS[(idx + 1) % TABS.length]
+                        : TABS[(idx - 1 + TABS.length) % TABS.length];
+                      setActiveTab(next.id);
+                    }
+                  }}
+                >
+                  <span className={styles.tabIcon} aria-hidden>
+                    {tab.icon}
+                  </span>
+                  <span className={styles.tabLabel}>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
 
-      <div
-        className={`${styles.body} ${bodyShouldScroll ? styles.bodyScrollable : ''}`}
-        id={`panel-${activeTab}`}
-        role="tabpanel"
-      >
-        <div ref={setContentEl}>
-          {activeTab === 'general' ? (
-            <ModelTab config={config} resyncToken={resyncToken} onSaved={handleSaved} />
-          ) : null}
-          {activeTab === 'search' ? (
-            <SearchTab config={config} resyncToken={resyncToken} onSaved={handleSaved} />
-          ) : null}
-          {activeTab === 'display' ? (
-            <DisplayTab config={config} resyncToken={resyncToken} onSaved={handleSaved} />
-          ) : null}
-          {activeTab === 'agent' ? (
-            <AgentTab config={config} resyncToken={resyncToken} onSaved={handleSaved} />
-          ) : null}
-          {activeTab === 'gateway' ? (
-            <GatewayTab config={config} resyncToken={resyncToken} onSaved={handleSaved} />
-          ) : null}
-          {activeTab === 'sound' ? (
-            <SoundTab config={config} resyncToken={resyncToken} onSaved={handleSaved} />
-          ) : null}
-          {activeTab === 'about' ? (
-            <AboutTab onSaved={handleSaved} onReload={reload} />
-          ) : null}
+        <div
+          className={`${styles.body} ${bodyShouldScroll ? styles.bodyScrollable : ''}`}
+          id={`panel-${activeTab}`}
+          role="tabpanel"
+        >
+          <div ref={setContentEl} className={styles.content}>
+            {activeTab === 'general' ? (
+              <ModelTab
+                config={config}
+                resyncToken={resyncToken}
+                onSaved={handleSaved}
+              />
+            ) : null}
+            {activeTab === 'search' ? (
+              <SearchTab
+                config={config}
+                resyncToken={resyncToken}
+                onSaved={handleSaved}
+              />
+            ) : null}
+            {activeTab === 'display' ? (
+              <DisplayTab
+                config={config}
+                resyncToken={resyncToken}
+                onSaved={handleSaved}
+              />
+            ) : null}
+            {activeTab === 'agent' ? (
+              <AgentTab
+                config={config}
+                resyncToken={resyncToken}
+                onSaved={handleSaved}
+              />
+            ) : null}
+            {activeTab === 'gateway' ? (
+              <GatewayTab
+                config={config}
+                resyncToken={resyncToken}
+                onSaved={handleSaved}
+              />
+            ) : null}
+            {activeTab === 'sound' ? (
+              <SoundTab
+                config={config}
+                resyncToken={resyncToken}
+                onSaved={handleSaved}
+              />
+            ) : null}
+            {activeTab === 'about' ? (
+              <AboutTab onSaved={handleSaved} onReload={reload} />
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -364,6 +451,8 @@ export function SettingsWindow() {
 }
 
 function baseName(path: string): string {
-  const idx = path.lastIndexOf(/[/\\]/.test(path) ? (path.includes('\\') ? '\\' : '/') : '/');
+  const idx = path.lastIndexOf(
+    /[/\\]/.test(path) ? (path.includes('\\') ? '\\' : '/') : '/',
+  );
   return idx >= 0 ? path.slice(idx + 1) : path;
 }

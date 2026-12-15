@@ -24,7 +24,7 @@ export function SandboxSetupCard() {
       <div
         data-warning-bar
         className="w-[2.5px] rounded-sm flex-shrink-0 self-stretch min-h-[36px]"
-        style={{ background: '#f59e0b' }}
+        style={{ background: 'var(--ph-color-warning)' }}
       />
       <div>
         <p className="text-[12.5px] font-[590] text-white/[0.82] leading-snug tracking-[-0.01em]">

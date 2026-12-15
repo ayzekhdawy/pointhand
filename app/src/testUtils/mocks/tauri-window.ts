@@ -10,6 +10,7 @@ const mockWindow = {
   setFocus: vi.fn(async () => {}),
   startDragging: vi.fn(async () => {}),
   minimize: vi.fn(async () => {}),
+  setTheme: vi.fn(async () => {}),
 };
 
 export function getCurrentWindow() {

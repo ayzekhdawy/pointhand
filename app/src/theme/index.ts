@@ -5,6 +5,7 @@ export * from './color';
 export { cssVariables, paletteFor, type ThemeMode } from './cssVariables';
 export { pointhandThemes } from './themes';
 export * from './preference';
+export * from './materials';
 export {
   readSystemAppearance,
   useSystemAppearance,

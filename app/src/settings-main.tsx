@@ -11,7 +11,7 @@ ReactDOM.createRoot(
   document.getElementById('settings-root') as HTMLElement,
 ).render(
   <React.StrictMode>
-    <PointHandThemeProvider>
+    <PointHandThemeProvider material="mica">
       <ConfigProvider>
         <SettingsWindow />
       </ConfigProvider>

@@ -30,6 +30,7 @@ mod windows_activator;
 mod computer_control;
 #[cfg(target_os = "windows")]
 mod pointhand_bridge;
+mod window_materials;
 #[cfg(target_os = "windows")]
 mod agent;
 #[cfg(target_os = "windows")]
@@ -312,8 +313,11 @@ async fn open_settings_window(app_handle: tauri::AppHandle) -> Result<(), String
 
     let window = WebviewWindowBuilder::new(&app_handle, "settings", url)
         .title("Settings — PointHand")
-        .inner_size(480.0, 700.0)
-        .min_inner_size(400.0, 500.0)
+        .inner_size(760.0, 620.0)
+        .min_inner_size(600.0, 480.0)
+        // Transparent so Mica can show through; the page paints a solid
+        // surface whenever Mica is off or unavailable.
+        .transparent(true)
         .center()
         .resizable(true)
         .decorations(true)
@@ -642,7 +646,14 @@ fn spawn_periodic_image_cleanup(app_handle: tauri::AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_notification::init());
+        .plugin(tauri_plugin_notification::init())
+        // Settings reopens where the user left it (per monitor, clamped when
+        // that monitor is gone). The ask bar is placed by context instead.
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_denylist(&["main"])
+                .build(),
+        );
 
     builder
         .setup(|app| {
@@ -762,6 +773,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            window_materials::apply_window_material,
             #[cfg(not(coverage))]
             commands::ask_ollama,
             #[cfg(not(coverage))]

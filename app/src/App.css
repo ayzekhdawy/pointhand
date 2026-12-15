@@ -41,6 +41,17 @@
     0 8px 24px -8px rgb(var(--ph-rgb-shadow) / 0.22);
 }
 
+/* Window surface: solid unless the window draws Mica or Acrylic behind the page. */
+:root {
+  --ph-surface-window: var(--ph-color-surface-base);
+}
+html[data-material='acrylic'] {
+  --ph-surface-window: rgb(var(--ph-rgb-surface-raised) / 0.72);
+}
+html[data-material='mica'] {
+  --ph-surface-window: transparent;
+}
+
 html,
 body {
   background-color: var(--ph-color-surface-base);
@@ -262,4 +273,17 @@ body {
 .win-title-btn-close:active {
   background: var(--ph-color-close-pressed);
   color: white;
+}
+
+/* Slash command inside the user's bubble (on the accent fill). */
+.slash-command {
+  color: var(--ph-color-on-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+
+html[data-material],
+html[data-material] body {
+  background-color: transparent;
 }

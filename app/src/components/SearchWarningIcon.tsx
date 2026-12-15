@@ -43,7 +43,7 @@ export function SearchWarningIcon({ warnings }: SearchWarningIconProps) {
           width: 14,
           height: 14,
           cursor: 'pointer',
-          color: severity === 'error' ? '#b00020' : '#c68a00',
+          color: severity === 'error' ? 'var(--ph-color-danger)' : 'var(--ph-color-warning)',
         }}
       >
         {glyph}

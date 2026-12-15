@@ -323,7 +323,7 @@ describe('ChatBubble', () => {
         />,
       );
       const styled = container.querySelector(
-        '.font-semibold.text-\\[\\#7C2D12\\]',
+        '.font-semibold.slash-command',
       );
       expect(styled).not.toBeNull();
       expect(styled!.textContent).toBe('/screen');
@@ -339,7 +339,7 @@ describe('ChatBubble', () => {
         />,
       );
       const styled = container.querySelector(
-        '.font-semibold.text-\\[\\#7C2D12\\]',
+        '.font-semibold.slash-command',
       );
       expect(styled).not.toBeNull();
       expect(styled!.textContent).toBe('/think');
@@ -355,7 +355,7 @@ describe('ChatBubble', () => {
         />,
       );
       const styled = container.querySelectorAll(
-        '.font-semibold.text-\\[\\#7C2D12\\]',
+        '.font-semibold.slash-command',
       );
       expect(styled).toHaveLength(2);
       expect(styled[0].textContent).toBe('/screen');
@@ -372,7 +372,7 @@ describe('ChatBubble', () => {
         />,
       );
       const styled = container.querySelector(
-        '.font-semibold.text-\\[\\#7C2D12\\]',
+        '.font-semibold.slash-command',
       );
       expect(styled).not.toBeNull();
       expect(styled!.textContent).toBe('/think');
@@ -388,7 +388,7 @@ describe('ChatBubble', () => {
         />,
       );
       const styled = container.querySelector(
-        '.font-semibold.text-\\[\\#7C2D12\\]',
+        '.font-semibold.slash-command',
       );
       expect(styled).toBeNull();
     });
@@ -415,7 +415,7 @@ describe('ChatBubble', () => {
         />,
       );
       const styled = container.querySelector(
-        '.font-semibold.text-\\[\\#7C2D12\\]',
+        '.font-semibold.slash-command',
       );
       expect(styled).not.toBeNull();
       expect(styled!.textContent).toBe('/think');

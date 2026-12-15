@@ -14,7 +14,7 @@
       rgb(var(--ph-rgb-accent) / 0.08) 0%,
       transparent 65%
     ),
-    var(--ph-color-surface-base);
+    var(--ph-surface-window);
   color: var(--ph-color-text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -65,29 +65,43 @@
 .bannerText { flex: 1; line-height: 1.45; }
 .bannerActions { display: flex; gap: 6px; }
 
+/* Left navigation (Fluent NavigationView pattern). */
+.layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.nav {
+  flex-shrink: 0;
+  width: 200px;
+  padding: 4px 8px 12px;
+  border-right: 1px solid rgb(var(--ph-rgb-fg) / 0.06);
+  overflow-y: auto;
+}
 .tabBar {
   display: flex;
-  justify-content: center;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: stretch;
   gap: 2px;
-  padding: 12px 12px 10px;
-  flex-shrink: 0;
-  flex-wrap: wrap;
 }
 
 .tab {
+  position: relative;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 5px;
-  padding: 6px 10px 6px;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 8px 12px;
+  text-align: start;
   border: none;
   background: transparent;
-  color: rgb(var(--ph-rgb-text) / 0.5);
+  color: var(--ph-color-text-secondary);
   cursor: pointer;
   font-family: inherit;
-  border-radius: 10px;
-  min-width: 62px;
+  border-radius: var(--ph-radius-small);
+  min-width: 0;
+  min-height: 36px;
   transition: color 180ms ease, background 180ms ease;
 }
 .tab:hover:not(.tabActive) {
@@ -105,15 +119,26 @@
   stroke-width: 1.6;
 }
 .tabLabel {
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
   color: inherit;
 }
 .tabActive {
-  color: var(--ph-color-accent-text);
-  background: rgb(var(--ph-rgb-shadow) / 0.28);
-  box-shadow: inset 0 0 0 1px rgb(var(--ph-rgb-accent) / 0.1);
+  color: var(--ph-color-text);
+  background: rgb(var(--ph-rgb-fg) / 0.06);
+}
+/* Selection pill on the leading edge. */
+.tabActive::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 2px;
+  background: var(--ph-color-accent-text);
 }
 .tabActive svg { color: var(--ph-color-accent-text); }
 .tabIcon { display: inline-flex; align-items: center; justify-content: center; }
@@ -127,6 +152,8 @@
   user-select: text;
 }
 .bodyScrollable { overflow-y: auto; }
+/* Readable line length on wide windows. */
+.content { max-width: 640px; }
 
 .section { margin-bottom: 28px; }
 .section:last-of-type { margin-bottom: 8px; }

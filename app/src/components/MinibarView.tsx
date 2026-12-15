@@ -66,7 +66,7 @@ export function MinibarView({ status, onClick }: MinibarViewProps) {
       exit={{ opacity: 0, scale: 0.8 }}
       transition={{ duration: 0.15 }}
       onPointerDown={handlePointerDown}
-      className="relative w-12 h-12 rounded-full bg-surface-base cursor-pointer select-none flex items-center justify-center"
+      className="relative w-12 h-12 rounded-full bg-[var(--ph-surface-window)] cursor-pointer select-none flex items-center justify-center"
       title="PointHand — click to restore, drag to move"
     >
       <img
