@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Reference pixels must survive conversion to independent pen strokes."""
 import importlib.util
 from pathlib import Path

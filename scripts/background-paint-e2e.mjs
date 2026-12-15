@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Background drawing in a real app: Microsoft Paint.
 // Usage: node scripts/background-paint-e2e.mjs <extracted-package-root>
 // Opens its own Paint window, draws a rectangle with background:true, and

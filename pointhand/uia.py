@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """UI Automation tree for one window.
 
 Element indexes come from a depth-first control-view walk. They stay valid

@@ -27,6 +27,7 @@ jobs:
       - run: npm test
         working-directory: client
       - run: node --test tests/js/*.test.mjs
+      - run: node scripts/check-spdx.mjs
       - run: cargo fmt --manifest-path host/Cargo.toml --check
       - run: cargo test --manifest-path host/Cargo.toml
       - run: cargo clippy --manifest-path host/Cargo.toml -- -D warnings

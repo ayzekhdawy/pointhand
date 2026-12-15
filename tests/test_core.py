@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 import pytest
 
 from pointhand.keys import clamp_region, normalise_abs, parse_combo

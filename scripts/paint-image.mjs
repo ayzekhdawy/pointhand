@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Execute a stroke plan exclusively through PointHand MCP. No bitmap paste/open.
 import {Client} from '../client/node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js';
 import {StdioClientTransport} from '../client/node_modules/@modelcontextprotocol/sdk/dist/esm/client/stdio.js';

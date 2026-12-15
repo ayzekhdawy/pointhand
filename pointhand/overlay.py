@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """On-screen activity layer: a glowing glass frame plus the agent's own cursor.
 
 Run as its own process (`python -m pointhand.overlay`). Servers only touch a

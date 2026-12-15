@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Live test: select an observed blank Paint window before running.
 // Usage: node scripts/paint-fish.mjs <observed-window-id> <pixel-scale> <border-offset>
 import { Client } from '../client/node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js';

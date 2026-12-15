@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Opt-in interactive check. Drives only our disposable fixture through PointHand MCP.
 import {spawn} from 'node:child_process';
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';

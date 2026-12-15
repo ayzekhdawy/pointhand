@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Pure formatting for the accessibility tree shown to agents."""
 
 from __future__ import annotations

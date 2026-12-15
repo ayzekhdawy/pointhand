@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Thin ctypes layer over user32: input injection, screen metrics, windows."""
 
 from __future__ import annotations

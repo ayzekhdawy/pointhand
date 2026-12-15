@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // End-to-end smoke test: talk to the PointHand MCP server over stdio like a real client.
 // Usage: node scripts/mcp-smoke.mjs <step> [json-args]
 //   steps: tools | windows <query> | state <window_id> | call <tool> <json>

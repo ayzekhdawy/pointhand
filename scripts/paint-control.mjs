@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Small operator for PointHand MCP; all app interactions go through this client.
 import {Client} from '../client/node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js';
 import {StdioClientTransport} from '../client/node_modules/@modelcontextprotocol/sdk/dist/esm/client/stdio.js';

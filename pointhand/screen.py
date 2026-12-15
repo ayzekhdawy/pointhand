@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Screen capture: one grab of the virtual desktop, cropped and downscaled."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Glass-style rendering for the activity overlay (pure Pillow, no Windows calls).
 
 Everything returns straight-alpha RGBA images; the overlay converts to

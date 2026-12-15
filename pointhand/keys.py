@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Pure helpers: key-combo parsing and coordinate normalisation (no Windows calls)."""
 
 from __future__ import annotations

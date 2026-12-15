@@ -2,7 +2,7 @@
   "name": "pointhand",
   "version": "0.2.0",
   "description": "PointHand Windows computer-use MCP server. Spawns the Rust host.",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "type": "module",
   "bin": {
     "pointhand": "dist/index.js"

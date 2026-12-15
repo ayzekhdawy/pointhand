@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Pure helpers: key aliases, accessibility text, and the app allow-list."""
 
 import pytest

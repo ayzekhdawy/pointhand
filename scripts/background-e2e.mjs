@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Background-mode check while the user keeps working in another window.
 // Usage: node scripts/background-e2e.mjs <extracted-package-root>
 // Opens its own small WinForms test window (text box, check box, counter

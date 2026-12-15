@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Interactive: move only the disposable fixture through PointHand MCP.
 // Requires an extended second display; never changes display configuration.
 import {spawn} from 'node:child_process';

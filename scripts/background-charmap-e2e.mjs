@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Background input in a classic Win32 app that ships with Windows: Character Map.
 // Usage: node scripts/background-charmap-e2e.mjs <extracted-package-root>
 // Opens its own Character Map, pushes it behind the user's window without

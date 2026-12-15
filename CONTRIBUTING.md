@@ -45,7 +45,11 @@ Keep one purpose per PR. Describe the problem, resulting behavior and validation
 
 Do not commit `.scratch/`, build artifacts, credentials, local executable paths, private desktop captures or original personal media. Use synthetic fixtures and public assets. Do not publish key content or sensitive logs. Report security vulnerabilities through [SECURITY.md](SECURITY.md), not public issues.
 
-By contributing, you agree to license your contribution under the project's [MIT license](LICENSE). Review and merge remain the maintainer's responsibility.
+By contributing, you agree to license your contribution under the project's [Apache License 2.0](LICENSE). Review and merge remain the maintainer's responsibility.
+
+### AI coding agents
+
+Coding agents (and people using them) should read [AGENTS.md](AGENTS.md) first. It lists the build and test commands, what each directory is responsible for, and the safety, secrets and licensing rules every change must keep.
 
 ### Help without writing code
 
@@ -63,4 +67,4 @@ Kod yazmadan da katkı sağlayabilirsin: kurulum denemesi, hata raporu, farklı 
 4. Masaüstü testlerini boş belgelerde, izin listesiyle ve gözetim altında yap. Bu testler gerçek fareyi hareket ettirir.
 5. Kişisel ekran görüntülerini, kullanıcı yollarını, erişim anahtarlarını veya özel logları paylaşma. Güvenlik açıkları için [güvenlik politikasını](SECURITY.md) izle.
 
-Hata veya uyumluluk raporunu Türkçe ya da İngilizce açabilirsin. İşletim sistemi, uygulama sürümü, ekran ölçeği ve tekrar üretme adımlarını ekle. Katkılar MIT lisansıyla paylaşılır; herkesin katkısını saygılı biçimde değerlendiririz.
+Hata veya uyumluluk raporunu Türkçe ya da İngilizce açabilirsin. İşletim sistemi, uygulama sürümü, ekran ölçeği ve tekrar üretme adımlarını ekle. Katkılar Apache-2.0 lisansıyla paylaşılır; herkesin katkısını saygılı biçimde değerlendiririz.

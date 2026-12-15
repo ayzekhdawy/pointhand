@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Manual drawing check. Mouse movement must not cancel the stroke. Escape would.
 // Uses PointHand MCP exclusively; requires Python with Tkinter.
 import {Client} from '../client/node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js';

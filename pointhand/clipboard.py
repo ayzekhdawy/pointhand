@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Unicode clipboard read/write through user32. No extra packages."""
 
 from __future__ import annotations

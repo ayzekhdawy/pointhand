@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Optional per-app allow-list. Empty means every app is allowed."""
 
 from __future__ import annotations

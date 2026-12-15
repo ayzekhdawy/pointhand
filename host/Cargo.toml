@@ -3,7 +3,7 @@ name = "pointhand-computer-use"
 version = "0.2.0"
 edition = "2021"
 description = "PointHand Windows computer-use host. JSON-lines on stdin/stdout."
-license = "MIT"
+license = "Apache-2.0"
 
 [[bin]]
 name = "pointhand-computer-use"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Window management (minimize, maximize, restore, move, resize, close) and
 //! the integrity check that refuses input Windows would drop.
 //!

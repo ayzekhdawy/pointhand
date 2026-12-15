@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """pointhand MCP server (stdio).
 
 Design goals: few round trips (batched actions, no screenshot unless asked),

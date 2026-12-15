@@ -7,9 +7,10 @@ erişilebilirlik ağacı (Windows'ta UI Automation) üzerinden okur ve "ref" den
 
 ## Lisans
 
-- agent-desktop: **Apache-2.0**. PointHand: **MIT**.
-- Apache-2.0 kodu MIT projeye kopyalanabilir, ama kopyalanan dosyalarda lisans
-  metni, NOTICE ve değişiklik bildirimi tutulmalı.
+- agent-desktop: **Apache-2.0**. PointHand: **Apache-2.0** (15.12.2026'dan beri;
+  v0.2.0-alpha.5 ve öncesi MIT ile yayımlandı). İki proje artık aynı lisansta.
+- Apache-2.0 kodu kopyalansaydı, kopyalanan dosyalarda lisans başlığı, NOTICE
+  kaydı ve değişiklik bildirimi tutulmalıydı.
 - Karar: **kod kopyalanmadı.** agent-desktop çok sandıklı, kendi soyutlamaları olan
   büyük bir yapı (core/adapter/ref çözümleyici). PointHand'in tek dosyalı
   `desktop.rs` düzenine uymaz. Özellikler yalnız **fikir düzeyinde**, PointHand'in

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Key chords. Names follow the usual computer-use aliases (`Return`, `Control_L`, `KP_0`).
 
 #[derive(Clone, Debug, PartialEq, Eq)]

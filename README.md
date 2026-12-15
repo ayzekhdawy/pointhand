@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/ayzekhdawy/pointhand/actions/workflows/windows.yml"><img src="https://github.com/ayzekhdawy/pointhand/actions/workflows/windows.yml/badge.svg" alt="Windows validation"></a>
   <a href="https://github.com/ayzekhdawy/pointhand/releases"><img src="assets/release.svg" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22b8cf" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-22b8cf" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/platform-Windows_10_%2F_11-0078d4" alt="Windows 10 and 11">
 </p>
 
@@ -211,9 +211,13 @@ The multi-monitor test requires an extended second display. The manual test requ
 | [Multi-monitor validation](docs/multimonitor-validation.md) | Mixed-DPI measurements and hardware limits |
 | [Changelog](CHANGELOG.md) | Published release and source-branch changes |
 
+## License
+
+PointHand is licensed under the [Apache License 2.0](LICENSE). Releases up to and including v0.2.0-alpha.5 were published under the MIT License and remain available under it. See [NOTICE](NOTICE) for third-party attributions.
+
 ---
 
 <p align="center">
-  Built by <a href="https://github.com/ayzekhdawy"><b>@ayzekhdawy</b></a> · <a href="LICENSE">MIT licensed</a><br>
+  Built by <a href="https://github.com/ayzekhdawy"><b>@ayzekhdawy</b></a> · <a href="LICENSE">Apache-2.0 licensed</a><br>
   <sub>Independent implementation using documented Windows APIs.</sub>
 </p>

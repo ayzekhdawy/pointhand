@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Convert reference pixels to colored horizontal strokes; never imports an image into Paint."""
 import argparse
 import json

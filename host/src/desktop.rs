@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Desktop operations: windows, input, screenshots, and the accessibility tree.
 //!
 //! A window screenshot uses that window's own pixels when Windows graphics

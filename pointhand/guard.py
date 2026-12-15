@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Cross-process action lock and user-activity guard.
 
 Several MCP servers (one per agent session) can share one desktop. The named

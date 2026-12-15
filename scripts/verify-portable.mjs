@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Load even the test client's SDK from the extracted package, not this checkout.
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';

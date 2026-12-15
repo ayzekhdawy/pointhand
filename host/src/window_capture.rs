@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Capture a window's own pixels, including when another window covers it.
 //!
 //! The visible desktop is the fallback when window capture is unavailable.

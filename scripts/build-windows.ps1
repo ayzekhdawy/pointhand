@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 # Build the PointHand computer-use host (Rust).
 # Copies release binaries to bin\windows\x64 and writes manifest.json with sha256 and size.
 $ErrorActionPreference = "Stop"

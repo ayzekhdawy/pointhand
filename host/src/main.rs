@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! PointHand computer-use host.
 //!
 //! The TypeScript MCP server spawns this executable and speaks one JSON object

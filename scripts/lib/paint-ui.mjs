@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Fail-closed selectors for the Paint example. Always use a fresh UIA snapshot.
 const aliases = {
   editColors: ['Renkleri düzenle', 'Edit colors', 'Edit colours'],

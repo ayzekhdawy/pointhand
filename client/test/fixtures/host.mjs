@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { createInterface } from 'node:readline';
 const mode = process.argv[2];
 const lines = createInterface({input:process.stdin});

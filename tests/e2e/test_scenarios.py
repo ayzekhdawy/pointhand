@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """End-to-end scenarios against a real window. Run with: POINTHAND_E2E=1 pytest tests/e2e
 
 These move the real mouse and type on the real desktop for a few seconds, so

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /** Pure shape generators. Each returns integer [x, y] pairs for the `draw` tool. */
 
 export type Point = [number, number];

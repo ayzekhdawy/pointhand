@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Running apps, Start Menu launch targets, and window records.
 
 An app id is the executable path for a running process, or the .lnk path for

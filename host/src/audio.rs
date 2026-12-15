@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Loopback capture of what Windows is playing.
 //!
 //! The mix is converted to a 24 kHz stereo 16-bit WAV. Capture runs on its own

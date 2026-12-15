@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Pure geometry for painting a stroke plan onto an artboard of ANY size.
 // The artboard is never resized: the plan is scaled and centred inside it.
 

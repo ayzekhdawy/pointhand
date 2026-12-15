@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Search the accessibility tree and wait for windows or elements.
 //!
 //! `find_elements` walks further than `get_window_state` (3000 elements instead

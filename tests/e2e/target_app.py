@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """A tiny Tk window that records every input event as JSON lines.
 
 Used only by the end-to-end tests: pointhand drives this window and the test

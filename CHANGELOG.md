@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- PointHand is now licensed under Apache-2.0 (previously MIT). See NOTICE. Releases up to and including v0.2.0-alpha.5 remain available under MIT.
+- Every source file carries an `SPDX-License-Identifier: Apache-2.0` line; `scripts/check-spdx.mjs` enforces it in CI.
+- `AGENTS.md` describes commands, layout and rules for coding agents; `docs/roadmap-skydive.md` is the internal plan for the desktop-agent roadmap.
 - Ship `skills/pointhand/SKILL.md` and a Grok App / Grok CLI setup section in the README.
 - `find_elements` searches a window's accessibility tree by name, role or automation id (up to 3000 elements) and returns only the matches with usable `element_index` values.
 - `wait_for` waits for a window title or an element to appear or disappear (up to 30 seconds, Escape stops it).

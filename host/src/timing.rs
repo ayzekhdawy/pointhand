@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Short input pacing without the coarse rounding of ordinary Windows Sleep.
 use std::time::Duration;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};

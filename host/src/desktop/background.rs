@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Background mode: work in one window while the user keeps working in another.
 //!
 //! The shared pointer and keyboard are never touched. Accessibility actions

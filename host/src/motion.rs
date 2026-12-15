@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Predictable, endpoint-exact pointer motion with gentle acceleration.
 use std::time::{Duration, Instant};
 use windows::Win32::{Foundation::POINT, UI::WindowsAndMessaging::GetCursorPos};

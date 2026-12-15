@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Physical-input activity only: no key text, button history, or coordinates are logged.
 use serde_json::{json, Value};
 use std::cell::Cell;

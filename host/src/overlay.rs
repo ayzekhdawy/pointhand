@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Native glass frame and cursor. HWND and GDI resources belong to one thread.
 use serde_json::{json, Value};
 use std::collections::VecDeque;

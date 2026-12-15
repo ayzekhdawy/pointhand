@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Paint a stroke plan into Adobe Illustrator through the PointHand MCP.
 //
 // The artboard is never resized or reconfigured: the plan is scaled and centred

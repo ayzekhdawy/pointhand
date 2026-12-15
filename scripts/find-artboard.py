@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Find the white artboard rectangle in a window screenshot.
 
 Usage: python find-artboard.py <png> [window_width window_height]

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Real Rust binary regression tests. No mouse, clipboard or keyboard mutations.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

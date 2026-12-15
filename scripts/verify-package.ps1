@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 param([string]$Archive = "")
 $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $PSScriptRoot
