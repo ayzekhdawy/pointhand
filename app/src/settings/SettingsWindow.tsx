@@ -30,6 +30,7 @@ import { SoundTab } from './tabs/SoundTab';
 import { AboutTab } from './tabs/AboutTab';
 import { SavedPill } from './components';
 import styles from '../styles/settings.module.css';
+import { useI18n } from '../i18n';
 import type { CorruptMarker, RawAppConfig, SettingsTabId } from './types';
 
 const TABS: ReadonlyArray<{
@@ -176,6 +177,7 @@ const CHROME_HEIGHT = 148;
 const BANNER_HEIGHT = 56;
 
 export function SettingsWindow() {
+  const { t } = useI18n();
   const { config, reload, setConfig } = useConfigSync();
   const [activeTab, setActiveTab] = useState<SettingsTabId>('general');
   const [savedVisible, setSavedVisible] = useState(false);
@@ -347,10 +349,10 @@ export function SettingsWindow() {
       ) : null}
 
       <div className={styles.layout}>
-        <nav aria-label="Settings navigation" className={styles.nav}>
+        <nav aria-label={t('settings.nav')} className={styles.nav}>
           <div
             role="tablist"
-            aria-label="Settings sections"
+            aria-label={t('settings.sections')}
             aria-orientation="vertical"
             className={styles.tabBar}
           >

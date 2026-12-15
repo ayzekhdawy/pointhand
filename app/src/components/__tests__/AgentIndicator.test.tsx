@@ -8,8 +8,15 @@ import { AgentIndicator } from '../AgentIndicator';
 // Mock framer-motion
 vi.mock('framer-motion', () => ({
   motion: {
-    div: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement> & { initial?: unknown; animate?: unknown; exit?: unknown; transition?: unknown }) =>
-      React.createElement('div', props, children),
+    div: ({
+      children,
+      ...props
+    }: React.HTMLAttributes<HTMLDivElement> & {
+      initial?: unknown;
+      animate?: unknown;
+      exit?: unknown;
+      transition?: unknown;
+    }) => React.createElement('div', props, children),
   },
   AnimatePresence: ({ children }: { children: React.ReactNode }) =>
     React.createElement(React.Fragment, null, children),
@@ -132,5 +139,58 @@ describe('AgentIndicator', () => {
       />,
     );
     expect(screen.getByText('Error')).toBeDefined();
+  });
+
+  it('announces status politely and shows the Turkish strings when chosen', () => {
+    localStorage.setItem('pointhand.locale', 'tr');
+    render(
+      <AgentIndicator
+        isActive={true}
+        status="executing"
+        lastAction={null}
+        reasoning={null}
+        pendingConfirmation={null}
+        onStop={noop}
+        onConfirm={noop}
+        onReject={noop}
+      />,
+    );
+    const status = screen.getByRole('status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    expect(screen.getByRole('button', { name: 'Ajanı durdur' })).toBeTruthy();
+    localStorage.clear();
+  });
+
+  it('asks for confirmation in an alert dialog with Deny focused', () => {
+    const onConfirm = vi.fn();
+    const onReject = vi.fn();
+    render(
+      <AgentIndicator
+        isActive={true}
+        status="waiting_confirmation"
+        lastAction={null}
+        reasoning={null}
+        pendingConfirmation={{
+          action_id: 'a1',
+          action: 'type',
+          description: 'Send the email',
+        }}
+        onStop={noop}
+        onConfirm={onConfirm}
+        onReject={onReject}
+      />,
+    );
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog.getAttribute('aria-labelledby')).toBeTruthy();
+    expect(
+      document.getElementById(dialog.getAttribute('aria-describedby')!)
+        ?.textContent,
+    ).toContain('Send the email');
+    const deny = screen.getByRole('button', { name: 'Deny' });
+    expect(document.activeElement).toBe(deny);
+    fireEvent.click(deny);
+    expect(onReject).toHaveBeenCalledWith('a1');
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
+    expect(onConfirm).toHaveBeenCalledWith('a1');
   });
 });

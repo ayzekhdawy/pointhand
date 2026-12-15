@@ -10,6 +10,7 @@ import { CommandSuggestion } from '../components/CommandSuggestion';
 import { Tooltip } from '../components/Tooltip';
 import type { AttachedImage } from '../types/image';
 import { MAX_IMAGE_SIZE_BYTES } from '../types/image';
+import { useI18n } from '../i18n';
 import { COMMANDS } from '../config/commands';
 
 /**
@@ -267,6 +268,7 @@ export function AskBarView({
   onScreenshot,
   isDragOver,
 }: AskBarViewProps) {
+  const { t } = useI18n();
   /** Ref to the mirror div behind the textarea for command highlighting. */
   const mirrorRef = useRef<HTMLDivElement>(null);
 
@@ -642,7 +644,7 @@ export function AskBarView({
               disabled={isBusy}
               autoFocus
               rows={1}
-              placeholder={isChatMode ? 'Reply...' : 'Ask PointHand anything...'}
+              placeholder={isChatMode ? t('ask.placeholderReply') : t('ask.placeholder')}
               className="relative w-full bg-transparent border-none outline-none text-transparent text-sm placeholder:text-text-secondary py-2 px-1 disabled:opacity-50 resize-none leading-relaxed"
               style={{ caretColor: 'var(--ph-color-text)' }}
             />

@@ -287,3 +287,12 @@ html[data-material],
 html[data-material] body {
   background-color: transparent;
 }
+
+/* Visible keyboard focus everywhere (Fluent controls draw their own). */
+:focus-visible {
+  outline: 2px solid var(--ph-color-accent-text);
+  outline-offset: 2px;
+}
+[data-theme='highContrast'] :focus-visible {
+  outline-color: Highlight;
+}

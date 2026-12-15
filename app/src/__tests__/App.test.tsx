@@ -144,6 +144,36 @@ describe('App', () => {
     expect(invoke).toHaveBeenCalledWith('notify_overlay_hidden');
   });
 
+  it('Ctrl+/ opens the shortcuts list; Escape closes it before hiding the overlay', async () => {
+    render(<App />);
+    await act(async () => {});
+    await showOverlay();
+
+    act(() => {
+      fireEvent.keyDown(window, { key: '/', ctrlKey: true });
+    });
+    expect(
+      screen.getByRole('dialog', { name: 'Keyboard shortcuts' }),
+    ).toBeInTheDocument();
+
+    invoke.mockClear();
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Escape' });
+    });
+    expect(invoke).not.toHaveBeenCalledWith('notify_overlay_hidden');
+
+    act(() => {
+      fireEvent.keyDown(window, { key: '/', ctrlKey: true });
+    });
+    expect(
+      screen.queryByRole('dialog', { name: 'Keyboard shortcuts' }),
+    ).toBeNull();
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Escape' });
+    });
+    expect(invoke).toHaveBeenCalledWith('notify_overlay_hidden');
+  });
+
   it('completes a full conversation turn', async () => {
     render(<App />);
     await act(async () => {});
@@ -202,7 +232,9 @@ describe('App', () => {
 
     // The hide-request path transitions overlay to hiding state (overlayState !== 'visible'),
     // so shouldRenderOverlay becomes false and the overlay is removed from the DOM.
-    expect(screen.queryByPlaceholderText('Ask PointHand anything...')).toBeNull();
+    expect(
+      screen.queryByPlaceholderText('Ask PointHand anything...'),
+    ).toBeNull();
   });
 
   it('hides overlay on Cmd+W key', async () => {
@@ -2723,9 +2755,9 @@ describe('App', () => {
       ).toBeInTheDocument();
 
       // User's query should be restored so their text isn't lost
-      expect(screen.getByPlaceholderText('Ask PointHand anything...')).toHaveValue(
-        'describe',
-      );
+      expect(
+        screen.getByPlaceholderText('Ask PointHand anything...'),
+      ).toHaveValue('describe');
     });
   });
 
@@ -2788,7 +2820,9 @@ describe('App', () => {
 
       // Attach 3 images via paste to reach the limit.
       const pasteOneImage = async () => {
-        const textarea = screen.getByPlaceholderText('Ask PointHand anything...');
+        const textarea = screen.getByPlaceholderText(
+          'Ask PointHand anything...',
+        );
         const file = new File(['data'], 'photo.png', { type: 'image/png' });
         await act(async () => {
           fireEvent.paste(textarea, {
@@ -3996,7 +4030,9 @@ describe('App', () => {
         emitTauriEvent('pointhand://onboarding', { stage: 'permissions' });
       });
 
-      expect(screen.getByText("Let's get PointHand set up")).toBeInTheDocument();
+      expect(
+        screen.getByText("Let's get PointHand set up"),
+      ).toBeInTheDocument();
     });
 
     it('does not show onboarding on normal visibility event', async () => {
@@ -4158,7 +4194,10 @@ describe('App', () => {
       });
       await act(async () => {});
 
-      expect(invoke).toHaveBeenCalledWith('save_conversation', expect.any(Object));
+      expect(invoke).toHaveBeenCalledWith(
+        'save_conversation',
+        expect.any(Object),
+      );
     });
 
     it('toggles history on Ctrl+H', async () => {

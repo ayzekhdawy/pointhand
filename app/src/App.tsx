@@ -21,6 +21,7 @@ import { useConversationHistory } from './hooks/useConversationHistory';
 import { useAgentMode } from './hooks/useAgentMode';
 import { useModelSelection } from './hooks/useModelSelection';
 import { AgentIndicator } from './components/AgentIndicator';
+import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { TipBar } from './components/TipBar';
 import { useTips } from './hooks/useTips';
 import { MinibarView } from './components/MinibarView';
@@ -1414,9 +1415,18 @@ function App() {
     }
   }, [messages]);
 
-  /** Global keyboard shortcuts: Escape/Ctrl+W hides overlay; Ctrl+N/S/H/Ctrl+Shift+C for actions. */
+  /** Ctrl+/ shortcuts list. While it is open, Escape closes it, not the overlay. */
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  /** Global keyboard shortcuts: Escape/Ctrl+W hides overlay; Ctrl+N/S/H/Ctrl+Shift+C for actions; Ctrl+/ lists them. */
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === '/') {
+        e.preventDefault();
+        setShortcutsOpen((open) => !open);
+        return;
+      }
+      if (shortcutsOpen) return;
       if (((e.metaKey || e.ctrlKey) && e.key === 'w') || e.key === 'Escape') {
         e.preventDefault();
         handleCloseOverlay();
@@ -1445,7 +1455,7 @@ function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleCloseOverlay, handleNewConversation, handleSave, handleHistoryToggle, handleCopyLastResponse]);
+  }, [handleCloseOverlay, handleNewConversation, handleSave, handleHistoryToggle, handleCopyLastResponse, shortcutsOpen]);
 
   /** Programmatic focus when the overlay becomes visible. */
   useEffect(() => {
@@ -1677,6 +1687,8 @@ function App() {
                   capabilities={modelSelection.capabilities}
                   conflicts={capabilityConflicts}
                 />
+
+                <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
                 {/* Agent mode indicator — shown when agent is active */}
                 <AgentIndicator

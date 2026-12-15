@@ -107,3 +107,5 @@ export const AnimatePresence = ({
 }: {
   children: React.ReactNode;
 }) => <>{children}</>;
+
+export const MotionConfig = ({ children }: { children?: React.ReactNode }) => <>{children}</>;

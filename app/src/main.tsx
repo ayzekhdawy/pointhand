@@ -4,6 +4,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { ConfigProvider } from './contexts/ConfigContext';
+import { MotionConfig } from 'framer-motion';
+import { I18nProvider } from './i18n';
 import { PointHandThemeProvider } from './theme';
 
 /**
@@ -14,9 +16,13 @@ import { PointHandThemeProvider } from './theme';
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <PointHandThemeProvider material="acrylic">
-      <ConfigProvider>
-        <App />
-      </ConfigProvider>
+      <I18nProvider>
+        <MotionConfig reducedMotion="user">
+          <ConfigProvider>
+            <App />
+          </ConfigProvider>
+        </MotionConfig>
+      </I18nProvider>
     </PointHandThemeProvider>
   </React.StrictMode>,
 );

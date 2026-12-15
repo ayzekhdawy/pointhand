@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Logan Nguyen, 2026 ayzekhdawy. Modified for PointHand.
-import { memo } from 'react';
+import { memo, useId } from 'react';
+import { useI18n, type MessageKey } from '../i18n';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { AgentStatus, AgentConfirmationEvent } from '../hooks/useAgentMode';
+import type {
+  AgentStatus,
+  AgentConfirmationEvent,
+} from '../hooks/useAgentMode';
 
 interface AgentIndicatorProps {
   isActive: boolean;
@@ -15,24 +19,16 @@ interface AgentIndicatorProps {
   onReject: (actionId: string) => void;
 }
 
-const statusLabels: Record<AgentStatus, string> = {
-  idle: 'Agent',
-  capturing: 'Capturing screen...',
-  analyzing: 'Analyzing...',
-  executing: 'Executing action...',
-  waiting_confirmation: 'Confirm action...',
-  done: 'Done',
-  error: 'Error',
-};
+const statusKey = (s: AgentStatus) => ('agent.status.' + s) as MessageKey;
 
 const statusColors: Record<AgentStatus, string> = {
-  idle: 'bg-neutral-500',
-  capturing: 'bg-amber-400',
-  analyzing: 'bg-amber-400',
-  executing: 'bg-amber-400',
-  waiting_confirmation: 'bg-yellow-400',
-  done: 'bg-emerald-400',
-  error: 'bg-red-400',
+  idle: 'bg-[var(--ph-color-text-secondary)]',
+  capturing: 'bg-[var(--ph-color-warning)]',
+  analyzing: 'bg-[var(--ph-color-warning)]',
+  executing: 'bg-[var(--ph-color-warning)]',
+  waiting_confirmation: 'bg-[var(--ph-color-warning)]',
+  done: 'bg-[var(--ph-color-success)]',
+  error: 'bg-[var(--ph-color-danger)]',
 };
 
 const AgentConfirmation = memo(function AgentConfirmation({
@@ -44,22 +40,41 @@ const AgentConfirmation = memo(function AgentConfirmation({
   onConfirm: (actionId: string) => void;
   onReject: (actionId: string) => void;
 }) {
+  const { t } = useI18n();
+  const titleId = useId();
+  const descId = useId();
+  // Screen readers announce the title and the action; focus starts on Deny so
+  // a stray Enter never approves anything.
   return (
-    <div className="flex flex-col gap-2 p-3 bg-yellow-500/10 border border-yellow-500/30 rounded-lg">
-      <p className="text-xs text-yellow-200 font-medium">Action requires confirmation:</p>
-      <p className="text-xs text-neutral-300 leading-relaxed">{confirmation.description}</p>
+    <div
+      role="alertdialog"
+      aria-labelledby={titleId}
+      aria-describedby={descId}
+      className="flex flex-col gap-2 p-3 bg-[rgb(var(--ph-rgb-warning)/0.1)] border border-[rgb(var(--ph-rgb-warning)/0.3)] rounded-lg"
+    >
+      <p
+        id={titleId}
+        className="text-xs text-[var(--ph-color-warning)] font-medium"
+      >
+        {t('agent.confirm.title')}
+      </p>
+      <p id={descId} className="text-xs text-text-primary leading-relaxed">
+        {confirmation.description}
+        <span className="sr-only"> {t('agent.confirm.hint')}</span>
+      </p>
       <div className="flex gap-2 mt-1">
         <button
           onClick={() => onConfirm(confirmation.action_id)}
-          className="flex-1 px-3 py-1.5 rounded-md text-xs font-medium bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 transition-colors cursor-pointer"
+          className="flex-1 px-3 py-1.5 rounded-md text-xs font-medium bg-[rgb(var(--ph-rgb-warning)/0.2)] text-text-primary hover:bg-[rgb(var(--ph-rgb-warning)/0.3)] transition-colors cursor-pointer"
         >
-          Allow
+          {t('agent.confirm.allow')}
         </button>
         <button
+          autoFocus
           onClick={() => onReject(confirmation.action_id)}
-          className="flex-1 px-3 py-1.5 rounded-md text-xs font-medium bg-neutral-700/50 text-neutral-400 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+          className="flex-1 px-3 py-1.5 rounded-md text-xs font-medium bg-[rgb(var(--ph-rgb-fg)/0.08)] text-text-secondary hover:text-[var(--ph-color-danger)] hover:bg-[rgb(var(--ph-rgb-danger)/0.1)] transition-colors cursor-pointer"
         >
-          Deny
+          {t('agent.confirm.deny')}
         </button>
       </div>
     </div>
@@ -76,6 +91,7 @@ export function AgentIndicator({
   onConfirm,
   onReject,
 }: AgentIndicatorProps) {
+  const { t } = useI18n();
   return (
     <AnimatePresence>
       {isActive && (
@@ -86,26 +102,35 @@ export function AgentIndicator({
           transition={{ duration: 0.2 }}
           className="flex flex-col gap-1"
         >
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-amber-500/10 border border-amber-500/30 rounded-lg text-sm">
-            <span className={`w-2 h-2 rounded-full ${statusColors[status]} animate-pulse`} />
-            <span className="text-amber-200 font-medium">
-              {statusLabels[status]}
+          <div
+            role="status"
+            aria-live="polite"
+            aria-label={t('agent.region')}
+            className="flex items-center gap-2 px-3 py-1.5 bg-[rgb(var(--ph-rgb-warning)/0.1)] border border-[rgb(var(--ph-rgb-warning)/0.3)] rounded-lg text-sm"
+          >
+            <span
+              aria-hidden
+              className={`w-2 h-2 rounded-full ${statusColors[status]} animate-pulse`}
+            />
+            <span className="text-[var(--ph-color-warning)] font-medium">
+              {t(statusKey(status))}
             </span>
             {lastAction && (
-              <span className="text-neutral-400 text-xs truncate max-w-[200px]">
+              <span className="text-text-secondary text-xs truncate max-w-[200px]">
                 {lastAction}
               </span>
             )}
             {reasoning && status === 'analyzing' && (
-              <span className="text-neutral-500 text-xs truncate max-w-[300px]">
+              <span className="text-text-secondary text-xs truncate max-w-[300px]">
                 {reasoning}
               </span>
             )}
             <button
               onClick={onStop}
-              className="ml-auto text-neutral-400 hover:text-red-400 transition-colors text-xs font-medium"
+              aria-label={t('agent.stopLabel')}
+              className="ml-auto text-text-secondary hover:text-[var(--ph-color-danger)] transition-colors text-xs font-medium"
             >
-              Stop
+              {t('agent.stop')}
             </button>
           </div>
           {pendingConfirmation && (

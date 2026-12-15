@@ -78,7 +78,7 @@ export function PointHandThemeProvider({
   const [preference, setPreference] =
     useState<ThemePreference>(readThemePreference);
   const mode = forceMode ?? resolveThemeMode(preference, system);
-  const [materialsEnabled, setMaterialsEnabledState] =
+  const [materialsEnabled, setMaterialsEnabled] =
     useState<boolean>(readMaterialsEnabled);
   const [material, setMaterial] = useState<WindowMaterial>('none');
 
@@ -87,9 +87,9 @@ export function PointHandThemeProvider({
     setPreference(pref);
   }, []);
 
-  const setMaterialsEnabled = useCallback((enabled: boolean) => {
+  const chooseMaterials = useCallback((enabled: boolean) => {
     writeMaterialsEnabled(enabled);
-    setMaterialsEnabledState(enabled);
+    setMaterialsEnabled(enabled);
   }, []);
 
   // Another PointHand window changed the choice.
@@ -98,7 +98,7 @@ export function PointHandThemeProvider({
       if (e.key === null || e.key === THEME_PREFERENCE_KEY)
         setPreference(readThemePreference());
       if (e.key === null || e.key === MATERIALS_KEY)
-        setMaterialsEnabledState(readMaterialsEnabled());
+        setMaterialsEnabled(readMaterialsEnabled());
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -150,7 +150,7 @@ export function PointHandThemeProvider({
       reducedMotion: system.reducedMotion,
       setPreference: choosePreference,
       materialsEnabled,
-      setMaterialsEnabled,
+      setMaterialsEnabled: chooseMaterials,
       material,
     }),
     [
@@ -159,7 +159,7 @@ export function PointHandThemeProvider({
       system.reducedMotion,
       choosePreference,
       materialsEnabled,
-      setMaterialsEnabled,
+      chooseMaterials,
       material,
     ],
   );

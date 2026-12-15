@@ -6,6 +6,7 @@ import {
   render,
   renderHook,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppearanceSetting } from '../../settings/components/AppearanceSetting';
@@ -190,7 +191,11 @@ describe('PointHandThemeProvider', () => {
       window.dispatchEvent(new StorageEvent('storage', { key: null }));
     });
     expect(
-      (screen.getByLabelText('Same as Windows') as HTMLInputElement).checked,
+      (
+        within(
+          screen.getByRole('radiogroup', { name: 'Theme' }),
+        ).getByLabelText('Same as Windows') as HTMLInputElement
+      ).checked,
     ).toBe(true);
   });
 
