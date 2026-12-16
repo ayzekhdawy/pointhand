@@ -11,6 +11,7 @@ Implementation details and API conventions for the current alpha. See the [chang
 | `crates/pointhand-core/` | Rust library: Windows, input, screenshots, accessibility, clipboard, speaker loopback, idle guard, allow-list, Escape stop, native overlay. Public API: `Session`, `dispatch`/`execute` (one host-protocol method), `InputGuard`, `Overlay`, `InputLock` and the stop functions. |
 | `crates/pointhand-stream/` | Live screen stream for the app: change detection on a 64×36 luminance thumbnail, frame rate control, JPEG encoding, UI summaries, a bounded in-memory ring and metrics. Pure engine over a `Source`; the app supplies the screen capture. |
 | `crates/pointhand-host/` | `pointhand-computer-use.exe`: argument parsing and the JSON-lines loop over `pointhand-core`. |
+| `voice/` | Python 3.12 realtime voice sidecar (`pointhand_voice`, Pipecat 1.18.0, locked in `voice/uv.lock`). Not started by the app yet. See Voice sidecar below. |
 | `pointhand/` | Python MCP server. Optional reference implementation with its own Python overlay. |
 | `scripts/` | `build-windows.ps1` (build + manifest), `mcp-smoke.mjs` (talk to the server like a real client). |
 
@@ -391,3 +392,12 @@ Crate `crates/pointhand-fullaccess` (lib `pointhand_fullaccess`, bin `PointHandF
 Handshake: `hello{version, features, nonce}` → `challenge{version, features, nonce, paired, addon_version}` → either `auth{mac}` → `ready{mac}`, or `pair_start` → `pair_offer{secret}` (+ code window) → `pair_confirm{mac}` → `ready{mac}`. Requests carry `req`: `run{command, shell, cwd, timeout_s, task_id, token?}` streams `started{id, risk, rule}`, `output{data}` and ends with `exit{…}` or `refused{message}`; `kill{id}`, `stop_all`, `status`, `audit_query{limit}`, `audit_clear`, `unpair`, `ping`.
 
 App side: `app/src-tauri/src/full_access.rs` stores consent (`fa.copy_version` = `COPY_VERSION`, `fa.consent_ts`, `fa.enabled`) in `app_config`, exposes `fa_status`, `fa_consent`, `fa_disable`, `fa_connect`, `fa_pair_start`, `fa_pair_confirm`, `fa_pair_cancel`, `fa_unpair`, sets `pointhand_agent::tools::set_shell_available`, and runs the worker's `run_command` (policy class from `Policy::classify`; R2 is approved by the worker before execution and gets a token). The UI is `settings/tabs/FullAccessTab.tsx` with the `fa.*` strings.
+
+## Voice sidecar
+
+Package `voice/` (`pointhand_voice`). PointHand starts it with `POINTHAND_VOICE_PORT` and `POINTHAND_VOICE_TOKEN`; the token is removed from the environment when read. The sidecar connects to `ws://127.0.0.1:<port>` only.
+
+Protocol version 1 (JSON text messages with `type` and `v`): `hello{token, role}` → `config{session}` or `error{message, fatal}` (wrong token). Then `tool_call{call_id, name, args}` ↔ `tool_result{call_id, result}` (30 s, then an error result goes to the model), `event{name, data}` (listening_started/stopped, user_speaking, transcript_partial/final, assistant_speaking, interrupted, session_expiring, error, usage), `frame{width, height, format: jpeg, bytes}` followed by one binary message, and `control{action}` (mute, unmute, stop_speaking, shutdown). Text messages are capped at 1 MiB, frames at 4 MiB.
+
+Pipeline: local audio input → mic gate → frame injector (provider rate: Gemini Live 1 fps) → user aggregator with Silero VAD → realtime service (`gemini_live` or `openai_realtime`) → audio gate → local audio output → assistant aggregator. The audio gate drops assistant audio created before a barge-in or while the user speaks (frame ids are monotonic, so this holds even though system frames overtake queued audio). Modules: `protocol`, `config`, `bridge` (reconnect with backoff, 5 tries, then exit), `processors`, `services` (provider table, tool forwarding), `app` (sessions restart up to 3 times a minute). The session's tools come from PointHand's config; the sidecar has no tools of its own.
+

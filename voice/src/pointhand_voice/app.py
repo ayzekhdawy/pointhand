@@ -1,0 +1,231 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Builds and runs the voice pipeline and restarts it when a session drops."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from loguru import logger
+from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.frames.frames import InterruptionFrame
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineParams, PipelineWorker, ProcessorUnusablePolicy
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
+
+from pipecat.workers.runner import WorkerRunner
+
+from .bridge import Bridge, BridgeRejected, websocket_connector
+from .config import VoiceConfig, parse_config
+from .processors import AudioGate, EventObserver, FrameInjector, MicGate
+from .ratelimit import FrameRateLimiter
+from .services import build_service, frame_rate, provider_info, register_tools, tools_schema
+
+MAX_RESTARTS = 3
+RESTART_WINDOW_SECS = 60.0
+
+ServiceFactory = Callable[[VoiceConfig], Any]
+TransportFactory = Callable[[VoiceConfig], Any]
+
+
+def local_audio_transport(cfg: VoiceConfig) -> Any:
+    """The Windows default (or chosen) microphone and speaker."""
+    from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
+
+    info = provider_info(cfg.provider)
+    return LocalAudioTransport(
+        LocalAudioTransportParams(
+            audio_in_enabled=True,
+            audio_out_enabled=True,
+            audio_in_sample_rate=info.in_sample_rate,
+            audio_out_sample_rate=info.out_sample_rate,
+            input_device_index=cfg.input_device,
+            output_device_index=cfg.output_device,
+        )
+    )
+
+
+@dataclass
+class Session:
+    cfg: VoiceConfig
+    task: PipelineWorker
+    observer: EventObserver
+    injector: FrameInjector
+    mic: MicGate
+    gate: AudioGate
+    llm: Any
+    parts: list[Any] = field(default_factory=list)
+
+
+def build_session(
+    cfg: VoiceConfig,
+    bridge: Bridge,
+    *,
+    transport_factory: TransportFactory = local_audio_transport,
+    service_factory: ServiceFactory = build_service,
+    vad: Any | None = None,
+) -> Session:
+    """mic -> mic gate -> frames -> VAD/user turn -> model -> audio gate -> speaker."""
+    transport = transport_factory(cfg)
+    llm = service_factory(cfg)
+    register_tools(llm, cfg.tools, bridge)
+    context = LLMContext(messages=[], tools=tools_schema(cfg.tools))
+    aggregators = LLMContextAggregatorPair(
+        context,
+        user_params=LLMUserAggregatorParams(vad_analyzer=vad or SileroVADAnalyzer()),
+    )
+    mic = MicGate()
+    injector = FrameInjector(FrameRateLimiter(frame_rate(cfg)))
+    gate = AudioGate()
+    parts = [
+        transport.input(),
+        mic,
+        injector,
+        aggregators.user(),
+        llm,
+        gate,
+        transport.output(),
+        aggregators.assistant(),
+    ]
+    observer = EventObserver(bridge.send_event)
+    task = PipelineWorker(
+        Pipeline(parts),
+        params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
+        observers=[observer],
+        idle_timeout_secs=None,
+        # A service that can no longer work (session lost for good) ends the
+        # session; run_sessions then starts a fresh one.
+        processor_unusable_policy=ProcessorUnusablePolicy.CANCEL,
+    )
+    return Session(cfg, task, observer, injector, mic, gate, llm, parts)
+
+
+class Controller:
+    """Routes frames and controls from PointHand to the running session."""
+
+    def __init__(self) -> None:
+        self.session: Session | None = None
+        self.shutdown = asyncio.Event()
+        self.config_updates: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+
+    async def on_frame(self, header: dict[str, Any], jpeg: bytes) -> None:
+        session = self.session
+        if session is not None and provider_info(session.cfg.provider).accepts_images:
+            await session.injector.inject(jpeg)
+
+    async def on_control(self, msg: dict[str, Any]) -> None:
+        action = msg["action"]
+        session = self.session
+        if action == "shutdown":
+            self.shutdown.set()
+            if session is not None:
+                await session.task.cancel()
+        elif session is None:
+            return
+        elif action == "mute":
+            session.mic.muted = True
+        elif action == "unmute":
+            session.mic.muted = False
+        elif action == "stop_speaking":
+            await session.task.queue_frame(InterruptionFrame())
+
+    async def on_config(self, msg: dict[str, Any]) -> None:
+        await self.config_updates.put(msg)
+
+
+async def run(
+    port: int,
+    token: str,
+    *,
+    transport_factory: TransportFactory = local_audio_transport,
+    service_factory: ServiceFactory = build_service,
+) -> int:
+    controller = Controller()
+    bridge = Bridge(
+        websocket_connector(port),
+        token,
+        on_frame=controller.on_frame,
+        on_control=controller.on_control,
+        on_config=controller.on_config,
+    )
+    try:
+        first = await bridge.start()
+    except BridgeRejected as exc:
+        logger.error("PointHand refused the voice sidecar: {}", exc)
+        return 2
+    except (OSError, TimeoutError) as exc:
+        logger.error("could not reach PointHand: {}", type(exc).__name__)
+        return 3
+    try:
+        return await run_sessions(
+            parse_config(first),
+            bridge,
+            controller,
+            transport_factory=transport_factory,
+            service_factory=service_factory,
+        )
+    finally:
+        await bridge.close()
+
+
+async def run_sessions(
+    cfg: VoiceConfig,
+    bridge: Bridge,
+    controller: Controller,
+    *,
+    transport_factory: TransportFactory,
+    service_factory: ServiceFactory,
+    clock: Callable[[], float] | None = None,
+) -> int:
+    """Runs sessions until shutdown; restarts a dropped session up to 3 times a minute."""
+    loop = asyncio.get_running_loop()
+    now = clock or loop.time
+    restarts: list[float] = []
+    while not controller.shutdown.is_set() and not bridge.closed.is_set():
+        while not controller.config_updates.empty():
+            cfg = parse_config(controller.config_updates.get_nowait())
+        session = build_session(
+            cfg, bridge, transport_factory=transport_factory, service_factory=service_factory
+        )
+        controller.session = session
+        await bridge.send_event("listening_started")
+        runner = WorkerRunner(handle_sigint=False)
+        await runner.add_workers(session.task)
+        run_task = asyncio.create_task(runner.run())
+        stop_task = asyncio.create_task(_first_of(controller.shutdown, bridge.closed))
+        await asyncio.wait({run_task, stop_task}, return_when=asyncio.FIRST_COMPLETED)
+        if not run_task.done():
+            await session.task.cancel()
+        stop_task.cancel()
+        try:
+            await run_task
+        except Exception as exc:
+            logger.warning("voice session failed: {}", type(exc).__name__)
+        controller.session = None
+        await bridge.send_event("listening_stopped")
+        if controller.shutdown.is_set() or bridge.closed.is_set():
+            break
+        t = now()
+        restarts = [r for r in restarts if t - r < RESTART_WINDOW_SECS] + [t]
+        if len(restarts) > MAX_RESTARTS:
+            await bridge.send_event(
+                "error", message="The voice session keeps dropping.", fatal=True
+            )
+            return 4
+        await bridge.send_event("session_expiring", restarting=True)
+    return 0 if controller.shutdown.is_set() else 5
+
+
+async def _first_of(*events: asyncio.Event) -> None:
+    waits = [asyncio.create_task(e.wait()) for e in events]
+    try:
+        await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for w in waits:
+            w.cancel()

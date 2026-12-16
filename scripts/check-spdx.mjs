@@ -17,6 +17,7 @@ export const ROOTS = [
   "tests",
   "app/src",
   "app/src-tauri/src",
+  "voice",
 ];
 // Extension -> comment prefix.
 export const COMMENT = {
