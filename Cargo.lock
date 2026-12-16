@@ -472,6 +472,7 @@ version = "0.2.0"
 dependencies = [
  "pointhand-agent",
  "pointhand-core",
+ "pointhand-phone",
  "pointhand-shell-host",
  "serde",
  "serde_json",

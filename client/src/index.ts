@@ -7,6 +7,7 @@ import { z } from "zod";
 import { ComputerUseHost } from "./host.js";
 import { coveredRefusal, normalizeParams, presentPayload } from "./compat.js";
 import { shapePoints } from "./shapes.js";
+import { phoneToolsEnabled, registerPhoneTools } from "./phone.js";
 import { VERSION, checkForUpdate, updateCheckEnabled, updateNotice, type UpdateInfo } from "./update.js";
 
 const host = new ComputerUseHost(ComputerUseHost.locate());
@@ -111,6 +112,8 @@ if (shellMode !== "off") {
     },
   }, async (args) => run("run_command", args, ((args.timeout_s ?? 120) + confirmSeconds + 30) * 1000));
 }
+
+if (phoneToolsEnabled()) registerPhoneTools(server, run, confirmSeconds * 1000);
 
 server.registerTool("get_system_info", {
   description: "Physical-pixel virtual desktop bounds, monitor/work-area rectangles, per-monitor effective DPI and host architecture.",

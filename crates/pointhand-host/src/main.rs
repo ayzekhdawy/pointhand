@@ -15,6 +15,7 @@ use serde_json::Value;
 
 use pointhand_core::Session;
 
+mod phone;
 mod run_command;
 
 #[derive(Deserialize)]
@@ -122,6 +123,7 @@ fn main() {
         }
         let outcome = match request.method.as_str() {
             "run_command" => run_command::run(&request.params, shell_mode),
+            method if phone::is_phone_method(method) => phone::run(method, &request.params),
             "guard_status" => {
                 pointhand_core::execute(&mut session, "guard_status", &request.params).map(
                     |mut v| {

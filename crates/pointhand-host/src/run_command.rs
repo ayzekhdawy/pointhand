@@ -226,7 +226,7 @@ pub fn ensure_folder(cwd: &str, default_folder: bool) -> Result<PathBuf, String>
 }
 
 #[cfg(windows)]
-pub use win::run;
+pub use win::{ask_phone, run};
 
 #[cfg(windows)]
 mod win {
@@ -303,6 +303,17 @@ mod win {
         }
         let _ = rx.recv_timeout(Duration::from_secs(2));
         answer
+    }
+
+    /// The same Windows dialog, for phone actions.
+    pub fn ask_phone(text: &str) -> pointhand_agent::phone_tools::Answer {
+        use pointhand_agent::phone_tools::Answer as A;
+        match ask(text) {
+            Answer::Yes => A::Yes,
+            Answer::No => A::No,
+            Answer::TimedOut => A::TimedOut,
+            Answer::Stopped => A::Stopped,
+        }
     }
 
     pub fn run(params_json: &Value, mode: Mode) -> Result<Value, String> {

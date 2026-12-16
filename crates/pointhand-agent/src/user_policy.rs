@@ -132,6 +132,33 @@ pub struct UserPolicy {
     /// Fluid (default) or Careful.
     #[serde(default)]
     pub autonomy: Autonomy,
+    /// Settings → Phones.
+    #[serde(default)]
+    pub phone: PhoneSettings,
+}
+
+/// Settings → Phones choices the MCP host applies too.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PhoneSettings {
+    /// Android packages PointHand must not act in (refused, like blocked apps).
+    pub blocked_packages: Vec<String>,
+}
+
+impl PhoneSettings {
+    /// Drops entries that are not package names and duplicates.
+    pub fn normalized(mut self) -> Self {
+        let mut seen = std::collections::HashSet::new();
+        self.blocked_packages = self
+            .blocked_packages
+            .into_iter()
+            .map(|p| p.trim().to_string())
+            .filter(|p| pointhand_phone::input::check_package(p).is_ok())
+            .filter(|p| seen.insert(p.to_ascii_lowercase()))
+            .take(500)
+            .collect();
+        self
+    }
 }
 
 impl Default for UserPolicy {
@@ -141,6 +168,7 @@ impl Default for UserPolicy {
             shell: ShellSettings::default(),
             dev: DevMode::default(),
             autonomy: Autonomy::default(),
+            phone: PhoneSettings::default(),
         }
     }
 }
@@ -182,11 +210,18 @@ impl UserPolicy {
             .cloned()
             .and_then(|v| serde_json::from_value::<Autonomy>(v).ok())
             .unwrap_or_default();
+        let phone = raw
+            .get("phone")
+            .cloned()
+            .and_then(|v| serde_json::from_value::<PhoneSettings>(v).ok())
+            .map(PhoneSettings::normalized)
+            .unwrap_or_default();
         Self {
             version: VERSION,
             shell,
             dev,
             autonomy,
+            phone,
         }
     }
 
@@ -359,6 +394,18 @@ mod tests {
                 || p.ends_with("com.pointhand.app/policy.json")
         );
         assert!(UserPolicy::path_with(&|_| None).is_none());
+    }
+
+    #[test]
+    fn phone_settings_round_trip_and_drop_bad_entries() {
+        let text = r#"{"version":$V,"phone":{"blocked_packages":["com.instagram.android"," com.instagram.android ","rm -rf","com.tiktok"]}}"#
+            .replace("$V", &VERSION.to_string());
+        let p = UserPolicy::parse(&text);
+        assert_eq!(
+            p.phone.blocked_packages,
+            vec!["com.instagram.android", "com.tiktok"]
+        );
+        assert_eq!(UserPolicy::parse(&p.to_json()), p);
     }
 
     #[test]
