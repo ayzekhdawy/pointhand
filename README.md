@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="PointHand" width="440">
+  <img src="assets/logo.png" alt="PointHand" width="160">
 </p>
 
 <h3 align="center">Give your AI a hand on Windows.</h3>

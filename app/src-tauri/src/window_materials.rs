@@ -104,6 +104,16 @@ mod platform {
         .and_then(|s| s.trim().parse().ok())
     }
 
+    /// Settings > Personalisation > Colours > "Choose your default Windows
+    /// mode" is Light (the taskbar is light).
+    pub fn taskbar_is_light() -> bool {
+        reg_dword(
+            HKEY_CURRENT_USER,
+            w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+            w!("SystemUsesLightTheme"),
+        ) == Some(1)
+    }
+
     /// Settings > Personalisation > Colours > Transparency effects.
     pub fn transparency_effects_enabled() -> bool {
         reg_dword(
@@ -175,6 +185,17 @@ pub fn apply_window_material(
             Material::None
         }
     }
+}
+
+/// Whether the Windows taskbar is light, to pick the tray glyph.
+#[cfg(target_os = "windows")]
+pub fn taskbar_is_light() -> bool {
+    platform::taskbar_is_light()
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn taskbar_is_light() -> bool {
+    false
 }
 
 #[cfg(not(target_os = "windows"))]

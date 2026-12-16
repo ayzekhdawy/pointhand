@@ -732,7 +732,7 @@ pub fn run() {
             app.manage(updater::UpdateMenu(update_item.clone()));
             updater::start_background(app.handle());
 
-            let tray_icon = tauri::image::Image::from_bytes(include_bytes!("../icons/128x128.png"))
+            let tray_icon = tauri::image::Image::from_bytes(tray_status::current_tray_png())
                 .expect("Failed to load tray icon");
 
             let _tray = TrayIconBuilder::with_id("pointhand-tray")
