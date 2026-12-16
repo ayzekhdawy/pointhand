@@ -1,14 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 ayzekhdawy. PointHand.
 /**
- * Settings → Sound → Voice: realtime voice provider, its API key (kept in
- * Windows Credential Manager) and how many screen frames per second it gets.
+ * Settings → Sound → Voice: the voice profile (Balanced = Gemini Live, Fast =
+ * OpenAI Realtime, Local = Whisper + Ollama + Piper on this PC), the cloud
+ * provider's API key (kept in Windows Credential Manager), the local models
+ * (downloaded on request, size and licence shown first, SHA-256 checked) and
+ * how many screen frames per second the provider gets.
  */
 
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 
 import { Section } from '../components';
+
+export interface LocalVoiceSettings {
+  stt_model: string;
+  language: string;
+  ollama_model: string;
+  vision_model: string;
+}
 
 export interface VoiceSettings {
   provider: string;
@@ -16,22 +27,50 @@ export interface VoiceSettings {
   input_device: number | null;
   output_device: number | null;
   disclosure_version: number;
+  local: LocalVoiceSettings;
 }
 
-export const VOICE_PROVIDERS: { id: string; key: string; title: string; detail: string }[] = [
+export interface LocalModel {
+  id: string;
+  kind: string;
+  title: string;
+  license: string;
+  size: number;
+  installed: boolean;
+}
+
+export const MODELS_EVENT = 'pointhand://voice-models';
+
+export const VOICE_PROVIDERS: { id: string; key: string; profile: string; title: string; detail: string }[] = [
   {
     id: 'gemini_live',
     key: 'google',
+    profile: 'Balanced',
     title: 'Gemini Live',
     detail: 'Google. Your voice and, while live screen is on, screen frames are sent to Google. Needs a Gemini API key.',
   },
   {
     id: 'openai_realtime',
     key: 'openai',
+    profile: 'Fast',
     title: 'OpenAI Realtime',
     detail: 'OpenAI. Your voice and, while live screen is on, screen frames are sent to OpenAI. Uses your OpenAI API key.',
   },
+  {
+    id: 'local',
+    key: '',
+    profile: 'Local',
+    title: 'Whisper + Ollama + Piper',
+    detail: 'Everything runs on this PC: no API key, no internet once the models are downloaded. Needs Ollama running. Slower than the cloud providers.',
+  },
 ];
+
+const LOCAL_DEFAULTS: LocalVoiceSettings = {
+  stt_model: 'whisper-small',
+  language: 'tr',
+  ollama_model: 'qwen2.5:3b',
+  vision_model: '',
+};
 
 const DEFAULTS: VoiceSettings = {
   provider: 'gemini_live',
@@ -39,7 +78,125 @@ const DEFAULTS: VoiceSettings = {
   input_device: null,
   output_device: null,
   disclosure_version: 0,
+  local: LOCAL_DEFAULTS,
 };
+
+function withDefaults(s: Partial<VoiceSettings> | null | undefined): VoiceSettings {
+  return { ...DEFAULTS, ...(s ?? {}), local: { ...LOCAL_DEFAULTS, ...(s?.local ?? {}) } };
+}
+
+export function formatSize(bytes: number): string {
+  return bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(bytes / 1e6)) + ' MB';
+}
+
+/** The models the chosen local settings need. */
+export function neededModels(local: LocalVoiceSettings): string[] {
+  return [local.stt_model, 'piper-runtime', local.language === 'en' ? 'voice-en' : 'voice-tr'];
+}
+
+function LocalModels({ local }: { local: LocalVoiceSettings }) {
+  const [models, setModels] = useState<LocalModel[] | null>(null);
+  const [progress, setProgress] = useState<Record<string, number>>({});
+  const [failed, setFailed] = useState<string | null>(null);
+
+  async function refresh() {
+    try {
+      const list = await Promise.resolve().then(() => invoke<LocalModel[]>('voice_models'));
+      setModels(Array.isArray(list) ? list : []);
+    } catch (e) {
+      setFailed(String(e));
+    }
+  }
+
+  useEffect(() => {
+    let live = true;
+    let unlisten: (() => void) | undefined;
+    void refresh();
+    Promise.resolve()
+      .then(() =>
+        listen<{ event?: string; id?: string; done?: number; total?: number; message?: string }>(MODELS_EVENT, (e) => {
+          const p = e.payload ?? {};
+          const id = typeof p.id === 'string' ? p.id : '';
+          if (p.event === 'progress' && id && p.total) {
+            setProgress((old) => ({ ...old, [id]: Math.floor(((p.done ?? 0) * 100) / (p.total ?? 1)) }));
+          } else if (p.event === 'done' || p.event === 'error') {
+            setProgress((old) => {
+              const next = { ...old };
+              delete next[id];
+              return next;
+            });
+            setFailed(p.event === 'error' ? String(p.message ?? 'download failed') : null);
+            void refresh();
+          }
+        }),
+      )
+      .then((u) => {
+        if (live) unlisten = u;
+        else u?.();
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+      unlisten?.();
+    };
+  }, []);
+
+  async function download(id: string) {
+    setFailed(null);
+    setProgress((old) => ({ ...old, [id]: 0 }));
+    try {
+      await invoke('voice_download_model', { id });
+    } catch (e) {
+      setFailed(String(e));
+      setProgress((old) => {
+        const next = { ...old };
+        delete next[id];
+        return next;
+      });
+    }
+  }
+
+  const needed = neededModels(local);
+  const shown = (models ?? []).filter((m) => needed.includes(m.id));
+  return (
+    <div className="flex flex-col gap-1" aria-label="Local voice models">
+      {models === null && !failed ? <span>Checking local models…</span> : null}
+      {shown.map((m) => (
+        <div key={m.id} className="flex items-center gap-2">
+          <span className="flex-1 min-w-0">
+            <span className="font-medium">{m.title}</span>{' '}
+            <span style={{ color: 'var(--ph-color-text-secondary)' }}>
+              {formatSize(m.size)} · {m.license}
+            </span>
+          </span>
+          {m.installed ? (
+            <span role="status">Installed</span>
+          ) : m.id in progress ? (
+            <span role="status">{progress[m.id]}%</span>
+          ) : (
+            <button
+              type="button"
+              className="px-2 py-1 rounded-md cursor-pointer bg-primary text-neutral"
+              aria-label={'Download ' + m.title + ' (' + formatSize(m.size) + ')'}
+              onClick={() => void download(m.id)}
+            >
+              Download {formatSize(m.size)}
+            </button>
+          )}
+        </div>
+      ))}
+      <span style={{ color: 'var(--ph-color-text-secondary)' }}>
+        Downloads come from Hugging Face and GitHub at fixed versions; each file is checked against its SHA-256 before
+        it is used. After that the local mode needs no internet.
+      </span>
+      {failed ? (
+        <span role="alert" style={{ color: 'var(--ph-color-danger)' }}>
+          {failed}
+        </span>
+      ) : null}
+    </div>
+  );
+}
 
 export function VoiceSection() {
   const [settings, setSettings] = useState<VoiceSettings>(DEFAULTS);
@@ -48,13 +205,14 @@ export function VoiceSection() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const provider = VOICE_PROVIDERS.find((p) => p.id === settings.provider) ?? VOICE_PROVIDERS[0];
+  const local = provider.id === 'local';
 
   useEffect(() => {
     let live = true;
     Promise.resolve()
       .then(() => invoke<VoiceSettings>('get_voice_settings'))
       .then((s) => {
-        if (live && s) setSettings({ ...DEFAULTS, ...s });
+        if (live && s) setSettings(withDefaults(s));
       })
       .catch(() => undefined);
     return () => {
@@ -63,6 +221,7 @@ export function VoiceSection() {
   }, []);
 
   useEffect(() => {
+    if (!provider.key) return;
     let live = true;
     Promise.resolve()
       .then(() => invoke<boolean>('has_api_key', { provider: provider.key }))
@@ -78,11 +237,15 @@ export function VoiceSection() {
   async function save(next: VoiceSettings) {
     try {
       const s = await invoke<VoiceSettings>('set_voice_settings', { settings: next });
-      setSettings({ ...DEFAULTS, ...(s ?? next) });
+      setSettings(withDefaults(s ?? next));
       setError(null);
     } catch (e) {
       setError(String(e));
     }
+  }
+
+  function saveLocal(patch: Partial<LocalVoiceSettings>) {
+    void save({ ...settings, local: { ...settings.local, ...patch } });
   }
 
   async function saveKey() {
@@ -100,57 +263,136 @@ export function VoiceSection() {
   return (
     <Section heading="Voice">
       <div className="flex flex-col gap-2 text-xs" style={{ color: 'var(--ph-color-text)' }}>
-        <div role="radiogroup" aria-label="Voice provider" className="flex flex-col gap-2">
+        <div role="radiogroup" aria-label="Voice profile" className="flex flex-col gap-2">
           {VOICE_PROVIDERS.map((p) => (
             <label key={p.id} className="flex items-start gap-2">
               <input
                 type="radio"
                 name="voice-provider"
+                aria-label={p.profile + ': ' + p.title}
                 checked={settings.provider === p.id}
                 onChange={() => void save({ ...settings, provider: p.id })}
               />
               <span className="flex flex-col">
-                <span className="font-medium">{p.title}</span>
+                <span className="font-medium">
+                  {p.profile} · {p.title}
+                </span>
                 <span style={{ color: 'var(--ph-color-text-secondary)' }}>{p.detail}</span>
               </span>
             </label>
           ))}
         </div>
-        <label className="flex items-center gap-2">
-          <span>{provider.title} API key</span>
-          <input
-            type="password"
-            autoComplete="off"
-            aria-label={provider.title + ' API key'}
-            value={key}
-            placeholder={hasKey ? 'Saved in Credential Manager' : 'Paste key'}
-            onChange={(e) => {
-              setKey(e.target.value);
-              setSaved(false);
-            }}
-            className="flex-1 min-w-0 px-2 py-1 rounded-md border border-surface-border bg-transparent"
-          />
-          <button type="button" className="px-2 py-1 rounded-md cursor-pointer bg-primary text-neutral" onClick={() => void saveKey()} disabled={!key.trim()}>
-            Save
-          </button>
-        </label>
-        {saved ? <span role="status">Key saved.</span> : null}
-        <label className="flex items-center gap-2">
-          <span>Screen frames per second</span>
-          <input
-            type="range"
-            min={0.2}
-            max={2}
-            step={0.2}
-            aria-label="Screen frames per second"
-            value={settings.max_fps}
-            onChange={(e) => void save({ ...settings, max_fps: Number(e.target.value) })}
-          />
-          <span>{settings.max_fps.toFixed(1)}</span>
-        </label>
         <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-          The provider never gets more than its own limit (Gemini Live: 1 per second). Frames are only sent while live screen is on. Audio and frames are never saved by PointHand.
+          Background tasks use the model in Settings → Agent{local ? ' (choose Ollama there to stay fully local)' : ''}.
         </span>
+        {local ? (
+          <>
+            <label className="flex items-center gap-2">
+              <span>Language</span>
+              <select
+                aria-label="Local voice language"
+                value={settings.local.language}
+                onChange={(e) => saveLocal({ language: e.target.value })}
+                className="px-2 py-1 rounded-md border border-surface-border bg-transparent"
+              >
+                <option value="tr">Türkçe</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2">
+              <span>Speech recognition</span>
+              <select
+                aria-label="Speech recognition model"
+                value={settings.local.stt_model}
+                onChange={(e) => saveLocal({ stt_model: e.target.value })}
+                className="px-2 py-1 rounded-md border border-surface-border bg-transparent"
+              >
+                <option value="whisper-small">Whisper small (accurate, recommended)</option>
+                <option value="whisper-base">Whisper base (smaller, more mistakes)</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2">
+              <span>Ollama model</span>
+              <input
+                aria-label="Ollama model"
+                defaultValue={settings.local.ollama_model}
+                key={'m-' + settings.local.ollama_model}
+                onBlur={(e) => {
+                  if (e.target.value.trim() && e.target.value.trim() !== settings.local.ollama_model) {
+                    saveLocal({ ollama_model: e.target.value.trim() });
+                  }
+                }}
+                className="flex-1 min-w-0 px-2 py-1 rounded-md border border-surface-border bg-transparent"
+              />
+            </label>
+            <label className="flex items-center gap-2">
+              <span>Vision model (optional)</span>
+              <input
+                aria-label="Ollama vision model"
+                placeholder="none: no screen frames"
+                defaultValue={settings.local.vision_model}
+                key={'v-' + settings.local.vision_model}
+                onBlur={(e) => {
+                  if (e.target.value.trim() !== settings.local.vision_model) saveLocal({ vision_model: e.target.value.trim() });
+                }}
+                className="flex-1 min-w-0 px-2 py-1 rounded-md border border-surface-border bg-transparent"
+              />
+            </label>
+            <span style={{ color: 'var(--ph-color-text-secondary)' }}>
+              Ollama must be running on this PC (ollama.com), with the model pulled: ollama pull {settings.local.ollama_model}.
+              The model needs tool support. A vision model, if set, is used instead and gets the screen frames.
+            </span>
+            <LocalModels local={settings.local} />
+          </>
+        ) : (
+          <>
+            <label className="flex items-center gap-2">
+              <span>{provider.title} API key</span>
+              <input
+                type="password"
+                autoComplete="off"
+                aria-label={provider.title + ' API key'}
+                value={key}
+                placeholder={hasKey ? 'Saved in Credential Manager' : 'Paste key'}
+                onChange={(e) => {
+                  setKey(e.target.value);
+                  setSaved(false);
+                }}
+                className="flex-1 min-w-0 px-2 py-1 rounded-md border border-surface-border bg-transparent"
+              />
+              <button
+                type="button"
+                className="px-2 py-1 rounded-md cursor-pointer bg-primary text-neutral"
+                onClick={() => void saveKey()}
+                disabled={!key.trim()}
+              >
+                Save
+              </button>
+            </label>
+            {saved ? <span role="status">Key saved.</span> : null}
+          </>
+        )}
+        {!local || settings.local.vision_model ? (
+          <>
+            <label className="flex items-center gap-2">
+              <span>Screen frames per second</span>
+              <input
+                type="range"
+                min={0.2}
+                max={2}
+                step={0.2}
+                aria-label="Screen frames per second"
+                value={settings.max_fps}
+                onChange={(e) => void save({ ...settings, max_fps: Number(e.target.value) })}
+              />
+              <span>{settings.max_fps.toFixed(1)}</span>
+            </label>
+            <span style={{ color: 'var(--ph-color-text-secondary)' }}>
+              The provider never gets more than its own limit (Gemini Live: 1 per second). Frames are only sent while live
+              screen is on. Audio and frames are never saved by PointHand.
+            </span>
+          </>
+        ) : null}
         {error ? (
           <span role="alert" style={{ color: 'var(--ph-color-danger)' }}>
             {error}

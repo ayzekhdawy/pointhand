@@ -59,4 +59,31 @@ describe('VoiceButton', () => {
     fireEvent.click(screen.getByRole('button', { name: /talk to pointhand/i }));
     expect((await screen.findByRole('alert')).textContent).toContain('OpenAI Realtime API key');
   });
+
+  it('says clearly when Ollama is not running (local mode)', () => {
+    render(
+      <VoiceButton
+        status={{ ...status, provider: 'local', provider_name: 'Local (on this PC)', needs_key: false }}
+        state={{ state: 'error', code: 'ollama_not_running', message: 'Ollama is not running.' }}
+        start={vi.fn()}
+        stop={vi.fn()}
+        acceptDisclosure={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('alert').textContent).toMatch(/Ollama is not running\. Start Ollama/);
+  });
+
+  it('points to the model downloads when local models are missing', async () => {
+    const start = vi.fn().mockResolvedValue('models_missing');
+    render(<VoiceButton status={status} state={{ state: 'off' }} start={start} stop={vi.fn()} acceptDisclosure={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /talk to pointhand/i }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Download the local voice models/);
+  });
+
+  it('shows an untranslated error message as it came', () => {
+    render(
+      <VoiceButton status={status} state={{ state: 'error', message: 'Voice stopped working.' }} start={vi.fn()} stop={vi.fn()} acceptDisclosure={vi.fn()} />,
+    );
+    expect(screen.getByRole('alert').textContent).toBe('Voice stopped working.');
+  });
 });

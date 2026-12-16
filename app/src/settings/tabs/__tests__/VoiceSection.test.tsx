@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 ayzekhdawy. PointHand.
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { invoke } from '@tauri-apps/api/core';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { VoiceSection } from '../VoiceSection';
+import { emitTauriEvent, invoke as mockInvoke } from '../../../testUtils/mocks/tauri';
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
-const mockInvoke = invoke as unknown as ReturnType<typeof vi.fn>;
+
+const MODELS = [
+  { id: 'whisper-base', kind: 'stt', title: 'Speech recognition (Whisper base, faster)', license: 'MIT', size: 147883000, installed: false },
+  { id: 'whisper-small', kind: 'stt', title: 'Speech recognition (Whisper small, more accurate)', license: 'MIT', size: 486212000, installed: true },
+  { id: 'piper-runtime', kind: 'tts_runtime', title: 'Piper speech program', license: 'MIT (espeak-ng: GPL-3.0)', size: 22477236, installed: false },
+  { id: 'voice-tr', kind: 'voice', title: 'Turkish voice (dfki, medium)', license: 'CC BY-NC-SA 4.0 (non-commercial)', size: 63206254, installed: false },
+  { id: 'voice-en', kind: 'voice', title: 'English voice (LibriTTS-R, medium)', license: 'CC BY 4.0', size: 78601037, installed: false },
+];
 
 describe('VoiceSection', () => {
   beforeEach(() => {
@@ -15,6 +21,7 @@ describe('VoiceSection', () => {
       if (cmd === 'get_voice_settings') return { provider: 'gemini_live', max_fps: 1, input_device: null, output_device: null, disclosure_version: 1 };
       if (cmd === 'has_api_key') return false;
       if (cmd === 'set_voice_settings') return args?.settings;
+      if (cmd === 'voice_models') return MODELS;
       return undefined;
     });
   });
@@ -42,5 +49,53 @@ describe('VoiceSection', () => {
         settings: expect.objectContaining({ max_fps: 0.4 }),
       }),
     );
+  });
+
+  it('local mode needs no key and offers the models it needs, with size and licence', async () => {
+    render(<VoiceSection />);
+    fireEvent.click(await screen.findByRole('radio', { name: /local/i }));
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith('set_voice_settings', {
+        settings: expect.objectContaining({ provider: 'local' }),
+      }),
+    );
+    expect(screen.queryByPlaceholderText('Paste key')).toBeNull();
+    expect(screen.queryByLabelText('Screen frames per second')).toBeNull();
+    expect(await screen.findByText('Turkish voice (dfki, medium)')).toBeTruthy();
+    expect(screen.getByText(/CC BY-NC-SA 4\.0/)).toBeTruthy();
+    expect(screen.queryByText('English voice (LibriTTS-R, medium)')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Installed');
+    fireEvent.click(screen.getByRole('button', { name: 'Download Piper speech program (22 MB)' }));
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('voice_download_model', { id: 'piper-runtime' }));
+    act(() => emitTauriEvent('pointhand://voice-models', { event: 'progress', id: 'piper-runtime', done: 11, total: 22 }));
+    expect(await screen.findByText('50%')).toBeTruthy();
+    act(() =>
+      emitTauriEvent('pointhand://voice-models', {
+        event: 'error',
+        id: 'piper-runtime',
+        message: 'download.part: SHA-256 mismatch, file deleted',
+      }),
+    );
+    expect((await screen.findByRole('alert')).textContent).toMatch(/SHA-256 mismatch/);
+  });
+
+  it('switching the local language asks for the other voice', async () => {
+    mockInvoke.mockImplementation(async (cmd: string, args?: { settings?: unknown }) => {
+      if (cmd === 'get_voice_settings')
+        return { provider: 'local', max_fps: 1, input_device: null, output_device: null, disclosure_version: 0, local: { stt_model: 'whisper-small', language: 'tr', ollama_model: 'qwen2.5:3b', vision_model: '' } };
+      if (cmd === 'set_voice_settings') return args?.settings;
+      if (cmd === 'voice_models') return MODELS;
+      return undefined;
+    });
+    render(<VoiceSection />);
+    fireEvent.change(await screen.findByLabelText('Local voice language'), { target: { value: 'en' } });
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith('set_voice_settings', {
+        settings: expect.objectContaining({ local: expect.objectContaining({ language: 'en' }) }),
+      }),
+    );
+    expect(await screen.findByText('English voice (LibriTTS-R, medium)')).toBeTruthy();
+    expect(screen.queryByText('Turkish voice (dfki, medium)')).toBeNull();
+    expect(mockInvoke).not.toHaveBeenCalledWith('has_api_key', { provider: '' });
   });
 });

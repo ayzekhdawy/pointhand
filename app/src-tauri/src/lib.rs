@@ -1028,6 +1028,10 @@ pub fn run() {
             #[cfg(target_os = "windows")]
             voice::voice_mute,
             #[cfg(target_os = "windows")]
+            voice::voice_models,
+            #[cfg(target_os = "windows")]
+            voice::voice_download_model,
+            #[cfg(target_os = "windows")]
             live_stream::get_live_stream,
             #[cfg(target_os = "windows")]
             live_stream::set_live_stream,

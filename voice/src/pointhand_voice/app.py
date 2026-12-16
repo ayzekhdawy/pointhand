@@ -25,13 +25,31 @@ from .bridge import Bridge, BridgeRejected, websocket_connector
 from .config import VoiceConfig, parse_config
 from .processors import AudioGate, EventObserver, FrameInjector, MicGate
 from .ratelimit import FrameRateLimiter
-from .services import build_service, frame_rate, provider_info, register_tools, tools_schema
+from .local import LocalUnavailable, ScreenToContext, preflight
+from .services import (
+    ProviderStack,
+    build_stack,
+    frame_rate,
+    provider_info,
+    register_tools,
+    tools_schema,
+)
 
 MAX_RESTARTS = 3
 RESTART_WINDOW_SECS = 60.0
 
 ServiceFactory = Callable[[VoiceConfig], Any]
+StackFactory = Callable[..., ProviderStack]
 TransportFactory = Callable[[VoiceConfig], Any]
+Preflight = Callable[[VoiceConfig], None]
+
+# The local mode cannot start (Ollama not running, models missing). Not retried.
+EXIT_LOCAL_UNAVAILABLE = 6
+
+
+def local_preflight(cfg: VoiceConfig) -> None:
+    if cfg.provider == "local" and cfg.local is not None:
+        preflight(cfg.local)
 
 
 def local_audio_transport(cfg: VoiceConfig) -> Any:
@@ -68,27 +86,46 @@ def build_session(
     bridge: Bridge,
     *,
     transport_factory: TransportFactory = local_audio_transport,
-    service_factory: ServiceFactory = build_service,
+    service_factory: ServiceFactory | None = None,
+    stack_factory: StackFactory | None = None,
     vad: Any | None = None,
 ) -> Session:
-    """mic -> mic gate -> frames -> VAD/user turn -> model -> audio gate -> speaker."""
+    """mic -> mic gate -> frames -> [provider pre] -> user turn -> model ->
+    [provider post] -> audio gate -> speaker.
+
+    Realtime providers: the model hears audio itself and VAD runs in the user
+    aggregator. Local: VAD -> Whisper before the aggregator, Piper after the
+    model.
+    """
     transport = transport_factory(cfg)
-    llm = service_factory(cfg)
+    vad = vad or SileroVADAnalyzer()
+    if stack_factory is not None:
+        stack = stack_factory(cfg, vad=vad)
+    elif service_factory is not None:
+        stack = ProviderStack(llm=service_factory(cfg))
+    else:
+        stack = build_stack(cfg, vad=vad)
+    llm = stack.llm
     register_tools(llm, cfg.tools, bridge)
     context = LLMContext(messages=[], tools=tools_schema(cfg.tools))
     aggregators = LLMContextAggregatorPair(
         context,
-        user_params=LLMUserAggregatorParams(vad_analyzer=vad or SileroVADAnalyzer()),
+        user_params=LLMUserAggregatorParams(vad_analyzer=vad if stack.user_vad else None),
     )
     mic = MicGate()
-    injector = FrameInjector(FrameRateLimiter(frame_rate(cfg)))
+    rate = frame_rate(cfg)
+    injector = FrameInjector(FrameRateLimiter(rate if rate > 0 else 1.0))
     gate = AudioGate()
+    screen = [ScreenToContext(context)] if stack.screen_to_context else []
     parts = [
         transport.input(),
         mic,
         injector,
+        *stack.pre,
+        *screen,
         aggregators.user(),
         llm,
+        *stack.post,
         gate,
         transport.output(),
         aggregators.assistant(),
@@ -116,7 +153,7 @@ class Controller:
 
     async def on_frame(self, header: dict[str, Any], jpeg: bytes) -> None:
         session = self.session
-        if session is not None and provider_info(session.cfg.provider).accepts_images:
+        if session is not None and frame_rate(session.cfg) > 0:
             await session.injector.inject(jpeg)
 
     async def on_control(self, msg: dict[str, Any]) -> None:
@@ -152,7 +189,7 @@ async def run(
     token: str,
     *,
     transport_factory: TransportFactory = local_audio_transport,
-    service_factory: ServiceFactory = build_service,
+    service_factory: ServiceFactory | None = None,
 ) -> int:
     controller = Controller()
     bridge = Bridge(
@@ -188,7 +225,9 @@ async def run_sessions(
     controller: Controller,
     *,
     transport_factory: TransportFactory,
-    service_factory: ServiceFactory,
+    service_factory: ServiceFactory | None = None,
+    stack_factory: StackFactory | None = None,
+    check: Preflight = local_preflight,
     clock: Callable[[], float] | None = None,
 ) -> int:
     """Runs sessions until shutdown; restarts a dropped session up to 3 times a minute."""
@@ -198,8 +237,19 @@ async def run_sessions(
     while not controller.shutdown.is_set() and not bridge.closed.is_set():
         while not controller.config_updates.empty():
             cfg = parse_config(controller.config_updates.get_nowait())
+        try:
+            await asyncio.to_thread(check, cfg)
+        except LocalUnavailable as exc:
+            # A clear, final answer (for example "Ollama is not running");
+            # restarting would not help until the user fixes it.
+            await bridge.send_event("error", message=exc.message, code=exc.code, fatal=True)
+            return EXIT_LOCAL_UNAVAILABLE
         session = build_session(
-            cfg, bridge, transport_factory=transport_factory, service_factory=service_factory
+            cfg,
+            bridge,
+            transport_factory=transport_factory,
+            service_factory=service_factory,
+            stack_factory=stack_factory,
         )
         controller.session = session
         await bridge.send_event("listening_started")

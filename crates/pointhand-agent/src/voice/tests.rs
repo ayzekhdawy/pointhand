@@ -594,6 +594,66 @@ async fn gives_up_after_three_restarts() {
     assert!(matches!(*bridge.state().borrow(), VoiceState::Error { .. }));
 }
 
+struct FinalExit {
+    starts: Arc<AtomicUsize>,
+    bridge: PipecatBridge,
+}
+
+impl Spawner for FinalExit {
+    fn spawn(
+        &self,
+        _port: u16,
+        _token: &str,
+        _kill: CancellationToken,
+    ) -> std::io::Result<ExitFuture> {
+        self.starts.fetch_add(1, Ordering::SeqCst);
+        // What the sidecar reports before exiting (e.g. Ollama not running).
+        self.bridge
+            .set_error("Ollama is not running. Start Ollama, then try again.");
+        Ok(Box::pin(async { Some(6) }))
+    }
+}
+
+#[test]
+fn error_codes_are_parsed_for_the_ui() {
+    let raw = r#"{"type":"event","v":1,"name":"error","data":{"message":"Ollama is not running.","fatal":true,"code":"ollama_not_running"}}"#;
+    match protocol::parse(raw) {
+        Ok(protocol::FromSidecar::Event(VoiceEvent::Error { code, fatal, .. })) => {
+            assert_eq!(code.as_deref(), Some("ollama_not_running"));
+            assert!(fatal);
+        }
+        _ => panic!("not an error event"),
+    }
+    let odd = raw.replace("ollama_not_running", "<script>");
+    match protocol::parse(&odd) {
+        Ok(protocol::FromSidecar::Event(VoiceEvent::Error { code, .. })) => assert_eq!(code, None),
+        _ => panic!("not an error event"),
+    }
+}
+
+#[tokio::test]
+async fn a_sidecar_that_cannot_start_is_not_restarted() {
+    let (bridge, ..) = bridge().await;
+    let starts = Arc::new(AtomicUsize::new(0));
+    let sup = Supervisor::start(
+        Arc::new(FinalExit {
+            starts: starts.clone(),
+            bridge: bridge.clone(),
+        }),
+        bridge.clone(),
+        fast_policy(),
+    );
+    let s = wait_state(&sup, |s| matches!(s, SupervisorState::Failed { .. })).await;
+    assert_eq!(
+        s,
+        SupervisorState::Failed {
+            message: "Ollama is not running. Start Ollama, then try again.".into()
+        }
+    );
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    assert_eq!(starts.load(Ordering::SeqCst), 1);
+}
+
 #[test]
 fn secret_environment_is_not_passed() {
     for k in [

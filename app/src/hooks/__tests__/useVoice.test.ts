@@ -30,6 +30,12 @@ describe('useVoice', () => {
     expect(toVoiceState({ state: 'bogus' })).toEqual({ state: 'off' });
     expect(toVoiceState(null)).toEqual({ state: 'off' });
     expect(toVoiceState({ state: 'error', message: 'x' })).toEqual({ state: 'error', message: 'x' });
+    expect(toVoiceState({ state: 'error', message: 'x', code: 'ollama_not_running' })).toEqual({
+      state: 'error',
+      message: 'x',
+      code: 'ollama_not_running',
+    });
+    expect(toVoiceState({ state: 'error', code: '<b>' })).toEqual({ state: 'error' });
   });
 
   it('follows state events and shows the transcript for a moment', async () => {

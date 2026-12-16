@@ -25,6 +25,8 @@ export type VoiceStateName =
 export interface VoiceState {
   state: VoiceStateName;
   message?: string;
+  /** Short reason the UI can translate, e.g. "ollama_not_running". */
+  code?: string;
 }
 
 export interface VoiceStatus {
@@ -34,17 +36,25 @@ export interface VoiceStatus {
   disclosed: boolean;
   has_key: boolean;
   installed: boolean;
+  /** False for the local mode (Whisper + Ollama + Piper on this PC). */
+  needs_key?: boolean;
+  /** Local mode: models still to download. */
+  missing_models?: string[];
 }
 
 const NAMES: VoiceStateName[] = ['off', 'connecting', 'listening', 'thinking', 'acting', 'paused', 'error'];
 
 export function toVoiceState(v: unknown): VoiceState {
-  const o = (v && typeof v === 'object' ? v : {}) as { state?: unknown; message?: unknown };
+  const o = (v && typeof v === 'object' ? v : {}) as { state?: unknown; message?: unknown; code?: unknown };
   const state = NAMES.includes(o.state as VoiceStateName) ? (o.state as VoiceStateName) : 'off';
-  return typeof o.message === 'string' ? { state, message: o.message.slice(0, 200) } : { state };
+  const out: VoiceState = { state };
+  if (typeof o.message === 'string') out.message = o.message.slice(0, 200);
+  if (typeof o.code === 'string' && /^[a-z_]{1,40}$/.test(o.code)) out.code = o.code;
+  return out;
 }
 
-export type StartResult = 'started' | 'disclosure' | 'no_key' | 'not_installed' | 'error';
+export type StartResult = 'started' | 'disclosure' | 'no_key' | 'not_installed' | 'models_missing' | 'error';
+const NOTICES = ['disclosure', 'no_key', 'not_installed', 'models_missing'] as const;
 
 export function useVoice() {
   const [status, setStatus] = useState<VoiceStatus | null>(null);
@@ -104,7 +114,8 @@ export function useVoice() {
       return 'started';
     } catch (e) {
       const why = String(e);
-      if (why === 'disclosure' || why === 'no_key' || why === 'not_installed') return why;
+      const notice = NOTICES.find((n) => n === why);
+      if (notice) return notice;
       setState({ state: 'error', message: why.slice(0, 200) });
       return 'error';
     }

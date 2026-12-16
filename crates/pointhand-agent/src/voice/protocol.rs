@@ -58,7 +58,13 @@ pub enum VoiceEvent {
     AssistantSpeaking(bool),
     Interrupted,
     SessionExpiring,
-    Error { message: String, fatal: bool },
+    /// code: a short machine-readable reason (e.g. "ollama_not_running")
+    /// the UI can translate; message is the English text.
+    Error {
+        message: String,
+        fatal: bool,
+        code: Option<String>,
+    },
     Usage(Value),
 }
 
@@ -140,6 +146,13 @@ fn event(name: &str, data: &Value) -> Result<VoiceEvent, ProtocolError> {
         "error" => VoiceEvent::Error {
             message: s("message"),
             fatal: data.get("fatal").and_then(Value::as_bool).unwrap_or(false),
+            code: data
+                .get("code")
+                .and_then(Value::as_str)
+                .filter(|c| {
+                    c.len() <= 40 && c.chars().all(|ch| ch.is_ascii_lowercase() || ch == '_')
+                })
+                .map(String::from),
         },
         "usage" => VoiceEvent::Usage(data.clone()),
         other => return Err(ProtocolError::Invalid(format!("unknown event {other:?}"))),

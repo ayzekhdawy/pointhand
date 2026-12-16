@@ -41,7 +41,11 @@ pub enum VoiceState {
     Thinking,
     Acting,
     Paused,
-    Error { message: String },
+    Error {
+        message: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        code: Option<String>,
+    },
 }
 
 struct Inner {
@@ -125,6 +129,7 @@ impl PipecatBridge {
     pub fn set_error(&self, message: &str) {
         self.inner.state.send_replace(VoiceState::Error {
             message: message.into(),
+            code: None,
         });
     }
 
@@ -190,8 +195,9 @@ fn update_state(inner: &Inner) {
     let state = if inner.out.lock().unwrap().is_none() {
         match &*inner.state.borrow() {
             VoiceState::Off => VoiceState::Off,
-            VoiceState::Error { message } => VoiceState::Error {
+            VoiceState::Error { message, code } => VoiceState::Error {
                 message: message.clone(),
+                code: code.clone(),
             },
             _ => VoiceState::Connecting,
         }
@@ -411,9 +417,11 @@ fn on_event(inner: &Inner, event: VoiceEvent) {
         VoiceEvent::Error {
             message,
             fatal: true,
+            code,
         } => {
             inner.state.send_replace(VoiceState::Error {
                 message: message.clone(),
+                code: code.clone(),
             });
         }
         _ => {}

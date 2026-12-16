@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from .local import DEFAULT_OLLAMA_MODEL, DEFAULT_OLLAMA_URL, LocalConfig
 from .protocol import ProtocolError
 
 TOOL_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
@@ -43,6 +44,33 @@ class VoiceConfig:
     input_device: int | None = None
     output_device: int | None = None
     max_fps: float | None = None
+    local: LocalConfig | None = None
+
+
+LOCAL_STT = ("whisper-base", "whisper-small")
+LOCAL_VOICES = ("voice-tr", "voice-en")
+
+
+def parse_local(raw: Any) -> LocalConfig:
+    if not isinstance(raw, dict):
+        raise ProtocolError("local must be an object")
+    models_dir = raw.get("models_dir")
+    if not isinstance(models_dir, str) or not models_dir:
+        raise ProtocolError("local.models_dir missing")
+    stt = _opt_str(raw, "stt_model") or "whisper-small"
+    voice = _opt_str(raw, "voice") or "voice-tr"
+    language = _opt_str(raw, "language")
+    if stt not in LOCAL_STT or voice not in LOCAL_VOICES or language not in (None, "tr", "en"):
+        raise ProtocolError("unsupported local model")
+    return LocalConfig(
+        models_dir=models_dir,
+        stt_model=stt,
+        language=language,
+        voice=voice,
+        ollama_url=_opt_str(raw, "ollama_url") or DEFAULT_OLLAMA_URL,
+        ollama_model=_opt_str(raw, "ollama_model") or DEFAULT_OLLAMA_MODEL,
+        vision_model=_opt_str(raw, "vision_model"),
+    )
 
 
 def _opt_str(session: dict[str, Any], key: str) -> str | None:
@@ -83,6 +111,8 @@ def parse_config(msg: dict[str, Any]) -> VoiceConfig:
     provider = session.get("provider")
     if not isinstance(provider, str) or not provider:
         raise ProtocolError("config needs a provider")
+    if provider == "local" and "local" not in session:
+        raise ProtocolError("the local provider needs a local section")
     api_key = session.get("api_key", "")
     if not isinstance(api_key, str):
         raise ProtocolError("api_key must be a string")
@@ -108,4 +138,5 @@ def parse_config(msg: dict[str, Any]) -> VoiceConfig:
         input_device=_opt_device(session, "input_device"),
         output_device=_opt_device(session, "output_device"),
         max_fps=float(max_fps) if max_fps is not None else None,
+        local=parse_local(session["local"]) if provider == "local" else None,
     )

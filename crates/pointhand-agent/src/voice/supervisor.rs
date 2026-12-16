@@ -19,12 +19,18 @@ use serde::Serialize;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
-use super::bridge::PipecatBridge;
+use super::bridge::{PipecatBridge, VoiceState};
 
 pub type ExitFuture = Pin<Box<dyn Future<Output = Option<i32>> + Send>>;
 
 /// Starts one sidecar process. The future resolves when it exits; cancelling
 /// kill must end the process.
+/// Exit codes after which a restart cannot help: PointHand refused the
+/// sidecar (2), its sessions kept dropping (4), or the local mode cannot
+/// start (6, for example Ollama is not running). The sidecar has already
+/// sent the reason as an error event.
+pub const FINAL_EXIT_CODES: &[i32] = &[2, 4, 6];
+
 pub trait Spawner: Send + Sync + 'static {
     fn spawn(&self, port: u16, token: &str, kill: CancellationToken) -> io::Result<ExitFuture>;
 }
@@ -112,18 +118,31 @@ async fn run(
             Err(_) => Some(None),
         };
         kill.cancel();
-        let Some(_code) = exit else {
+        let Some(code) = exit else {
             bridge.shutdown();
             state.send_replace(SupervisorState::Stopped);
             return;
         };
+        if code.is_some_and(|c| FINAL_EXIT_CODES.contains(&c)) {
+            let reported = match &*bridge.state().borrow() {
+                VoiceState::Error { message, .. } => Some(message.clone()),
+                _ => None,
+            };
+            let message = reported.unwrap_or_else(|| {
+                let m = "Voice could not start. Check Settings → Sound → Voice.".to_string();
+                bridge.set_error(&m);
+                m
+            });
+            state.send_replace(SupervisorState::Failed { message });
+            return;
+        }
         if started.elapsed() >= policy.healthy_after {
             failures = 0;
         }
         failures += 1;
         if failures > policy.max_restarts {
             let message =
-                "Voice stopped working. Turn it off and on again, or check Settings → Voice.";
+                "Voice stopped working. Turn it off and on again, or check Settings → Sound → Voice.";
             bridge.set_error(message);
             state.send_replace(SupervisorState::Failed {
                 message: message.into(),

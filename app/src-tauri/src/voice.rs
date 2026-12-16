@@ -36,11 +36,93 @@ const KEY: &str = "voice.settings";
 /// Bump when the disclosure text changes so the user sees it again.
 pub const DISCLOSURE_VERSION: u32 = 1;
 
-/// Voice providers: settings id, Credential Manager provider, display name.
+pub const MODELS_EVENT: &str = "pointhand://voice-models";
+
+/// Voice providers: settings id, Credential Manager provider ("" = no key),
+/// display name. Profiles in Settings: Balanced = Gemini Live, Fast = OpenAI
+/// Realtime, Local = Whisper + Ollama + Piper on this PC.
 pub const PROVIDERS: &[(&str, &str, &str)] = &[
     ("gemini_live", "google", "Gemini Live"),
     ("openai_realtime", "openai", "OpenAI Realtime"),
+    ("local", "", "Local (on this PC)"),
 ];
+
+/// Local-mode downloads the user can ask for (checked again by the sidecar
+/// against its pinned SHA-256 manifest).
+pub const LOCAL_MODELS: &[&str] = &[
+    "whisper-base",
+    "whisper-small",
+    "piper-runtime",
+    "voice-tr",
+    "voice-en",
+];
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LocalVoiceSettings {
+    /// "whisper-small" (default, accurate in Turkish) or "whisper-base"
+    /// (smaller download, faster, more mistakes).
+    pub stt_model: String,
+    /// "tr" or "en": what Whisper listens for and which Piper voice speaks.
+    pub language: String,
+    pub ollama_model: String,
+    /// Optional Ollama model that sees images (gets the screen frames).
+    pub vision_model: String,
+}
+
+impl Default for LocalVoiceSettings {
+    fn default() -> Self {
+        Self {
+            stt_model: "whisper-small".into(),
+            language: "tr".into(),
+            ollama_model: "qwen2.5:3b".into(),
+            vision_model: String::new(),
+        }
+    }
+}
+
+/// An Ollama model name such as "qwen2.5:3b" or "library/llama3.2:latest".
+pub fn valid_model_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 100
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '/' | '-'))
+}
+
+impl LocalVoiceSettings {
+    fn normalized(mut self) -> Self {
+        let d = Self::default();
+        if !matches!(self.stt_model.as_str(), "whisper-base" | "whisper-small") {
+            self.stt_model = d.stt_model;
+        }
+        if !matches!(self.language.as_str(), "tr" | "en") {
+            self.language = d.language;
+        }
+        self.ollama_model = self.ollama_model.trim().to_string();
+        if !valid_model_name(&self.ollama_model) {
+            self.ollama_model = d.ollama_model;
+        }
+        self.vision_model = self.vision_model.trim().to_string();
+        if !self.vision_model.is_empty() && !valid_model_name(&self.vision_model) {
+            self.vision_model.clear();
+        }
+        self
+    }
+
+    pub fn voice(&self) -> &'static str {
+        if self.language == "en" {
+            "voice-en"
+        } else {
+            "voice-tr"
+        }
+    }
+
+    /// What the local mode needs on disk.
+    pub fn required(&self) -> [&str; 3] {
+        [self.stt_model.as_str(), "piper-runtime", self.voice()]
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -52,6 +134,7 @@ pub struct VoiceSettings {
     pub output_device: Option<u32>,
     /// The disclosure version the user accepted (0 = never).
     pub disclosure_version: u32,
+    pub local: LocalVoiceSettings,
 }
 
 impl Default for VoiceSettings {
@@ -62,6 +145,7 @@ impl Default for VoiceSettings {
             input_device: None,
             output_device: None,
             disclosure_version: 0,
+            local: LocalVoiceSettings::default(),
         }
     }
 }
@@ -75,7 +159,12 @@ impl VoiceSettings {
             self.max_fps = 1.0;
         }
         self.max_fps = self.max_fps.clamp(0.2, 2.0);
+        self.local = self.local.normalized();
         self
+    }
+
+    pub fn is_local(&self) -> bool {
+        self.provider == "local"
     }
 
     pub fn parse(text: Option<&str>) -> Self {
@@ -84,16 +173,43 @@ impl VoiceSettings {
             .normalized()
     }
 
+    /// The local mode sends nothing anywhere, so it needs no disclosure.
     pub fn disclosed(&self) -> bool {
-        self.disclosure_version >= DISCLOSURE_VERSION
+        self.is_local() || self.disclosure_version >= DISCLOSURE_VERSION
     }
 }
 
+/// The Credential Manager provider for a cloud voice provider (None for
+/// the local mode and unknown ids).
 pub fn key_provider(provider: &str) -> Option<&'static str> {
     PROVIDERS
         .iter()
         .find(|(id, ..)| *id == provider)
         .map(|(_, key, _)| *key)
+        .filter(|k| !k.is_empty())
+}
+
+/// Where local voice models live: %LOCALAPPDATA%\PointHand\voice-models.
+fn models_dir(app: &AppHandle) -> Option<PathBuf> {
+    app.path()
+        .app_local_data_dir()
+        .ok()
+        .map(|d| d.join("voice-models"))
+}
+
+/// A model folder the sidecar finished and verified (it writes .verified
+/// only after every SHA-256 matched).
+pub fn model_installed(dir: &std::path::Path, id: &str) -> bool {
+    dir.join(id).join(".verified").is_file()
+}
+
+fn missing_models(dir: Option<&std::path::Path>, local: &LocalVoiceSettings) -> Vec<String> {
+    local
+        .required()
+        .iter()
+        .filter(|id| !dir.is_some_and(|d| model_installed(d, id)))
+        .map(|id| id.to_string())
+        .collect()
 }
 
 struct Session {
@@ -134,6 +250,9 @@ pub struct VoiceStatus {
     pub disclosed: bool,
     pub has_key: bool,
     pub installed: bool,
+    pub needs_key: bool,
+    /// Local mode only: the models it needs that are not downloaded yet.
+    pub missing_models: Vec<String>,
 }
 
 fn status_now() -> VoiceStatus {
@@ -156,6 +275,12 @@ fn status_now() -> VoiceStatus {
             .unwrap_or(false),
         disclosed: s.disclosed(),
         installed: APP.get().and_then(launch).is_some(),
+        needs_key: !s.is_local(),
+        missing_models: if s.is_local() {
+            missing_models(APP.get().and_then(models_dir).as_deref(), &s.local)
+        } else {
+            Vec::new()
+        },
         provider: s.provider,
     }
 }
@@ -275,12 +400,16 @@ impl FrontHost for VoiceHost {
     }
 }
 
-fn session_config(settings: &VoiceSettings, api_key: String) -> Value {
+fn session_config(
+    settings: &VoiceSettings,
+    api_key: String,
+    models: Option<&std::path::Path>,
+) -> Value {
     let tools: Vec<Value> = front_tools(pointhand_agent::tools::shell_available())
         .into_iter()
         .map(|t| json!({ "name": t.name, "description": t.description, "parameters": t.input_schema }))
         .collect();
-    json!({
+    let mut config = json!({
         "provider": settings.provider,
         "api_key": api_key,
         "system_prompt": FRONT_PROMPT,
@@ -288,7 +417,21 @@ fn session_config(settings: &VoiceSettings, api_key: String) -> Value {
         "max_fps": settings.max_fps,
         "input_device": settings.input_device,
         "output_device": settings.output_device,
-    })
+    });
+    if settings.is_local() {
+        let l = &settings.local;
+        config["local"] = json!({
+            "models_dir": models.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
+            "stt_model": l.stt_model,
+            "language": l.language,
+            "voice": l.voice(),
+            // Ollama on this PC only; the sidecar refuses anything else.
+            "ollama_url": "http://127.0.0.1:11434",
+            "ollama_model": l.ollama_model,
+            "vision_model": if l.vision_model.is_empty() { Value::Null } else { json!(l.vision_model) },
+        });
+    }
+    config
 }
 
 fn emit_state(app: &AppHandle, state: &VoiceState) {
@@ -308,8 +451,16 @@ pub async fn voice_start(
     if !settings.disclosed() {
         return Err("disclosure".into());
     }
-    let key_name = key_provider(&settings.provider).ok_or("unknown voice provider")?;
-    let api_key = crate::keys::get(crate::keys::store().as_ref(), key_name).ok_or("no_key")?;
+    let models = models_dir(&app);
+    let api_key = if settings.is_local() {
+        if !missing_models(models.as_deref(), &settings.local).is_empty() {
+            return Err("models_missing".into());
+        }
+        String::new()
+    } else {
+        let key_name = key_provider(&settings.provider).ok_or("unknown voice provider")?;
+        crate::keys::get(crate::keys::store().as_ref(), key_name).ok_or("no_key")?
+    };
     let launch = launch(&app).ok_or("not_installed")?;
     let runtime = runtime.inner().clone();
     let cancel = CancellationToken::new();
@@ -331,7 +482,7 @@ pub async fn voice_start(
         runtime.coordinator.clone(),
         pointhand_agent::tools::shell_available(),
     ));
-    let bridge = PipecatBridge::bind(front, session_config(&settings, api_key))
+    let bridge = PipecatBridge::bind(front, session_config(&settings, api_key, models.as_deref()))
         .await
         .map_err(|e| e.to_string())?;
     let supervisor = Supervisor::start(
@@ -418,6 +569,91 @@ pub fn stop_speaking() {
     }
 }
 
+/// Runs the sidecar's model command ("models list|download ID --dir DIR").
+fn models_command(app: &AppHandle, args: &[&str]) -> Result<std::process::Command, String> {
+    let launch = launch(app).ok_or("not_installed")?;
+    let dir = models_dir(app).ok_or("no data folder")?;
+    let mut cmd = std::process::Command::new(&launch.program);
+    cmd.args(&launch.args)
+        .arg("models")
+        .args(args)
+        .arg("--dir")
+        .arg(dir);
+    if let Some(cwd) = &launch.cwd {
+        cmd.current_dir(cwd);
+    }
+    // Same rule as the voice sidecar: no secrets in its environment.
+    cmd.env_clear();
+    for (k, v) in std::env::vars_os() {
+        if let Some(name) = k.to_str() {
+            if !pointhand_agent::voice::supervisor::is_secret_env(name) {
+                cmd.env(&k, v);
+            }
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    Ok(cmd)
+}
+
+/// The local voice models: id, title, licence, size and whether installed.
+#[tauri::command]
+pub async fn voice_models(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let out = models_command(&app, &["list"])?
+            .output()
+            .map_err(|e| e.to_string())?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        let line = text
+            .lines()
+            .last()
+            .ok_or("no answer from the voice sidecar")?;
+        let v: Value = serde_json::from_str(line).map_err(|e| e.to_string())?;
+        Ok(v["models"].clone())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Downloads one local model (the sidecar checks every file's SHA-256).
+/// Progress, done and error arrive as MODELS_EVENT events.
+#[tauri::command]
+pub fn voice_download_model(app: AppHandle, id: String) -> Result<(), String> {
+    if !LOCAL_MODELS.contains(&id.as_str()) {
+        return Err("unknown model".into());
+    }
+    let mut cmd = models_command(&app, &["download", &id])?;
+    cmd.stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null());
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let stdout = child.stdout.take().ok_or("no output")?;
+    std::thread::Builder::new()
+        .name("pointhand-voice-models".into())
+        .spawn(move || {
+            use std::io::BufRead;
+            let mut finished = false;
+            for line in std::io::BufReader::new(stdout).lines().map_while(Result::ok) {
+                if let Ok(v) = serde_json::from_str::<Value>(&line) {
+                    finished |= matches!(v["event"].as_str(), Some("done" | "error"));
+                    let _ = app.emit(MODELS_EVENT, v);
+                }
+            }
+            let ok = child.wait().map(|s| s.success()).unwrap_or(false);
+            if !finished {
+                let _ = app.emit(
+                    MODELS_EVENT,
+                    json!({ "event": if ok { "done" } else { "error" }, "id": id, "message": "download stopped" }),
+                );
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -442,7 +678,8 @@ mod tests {
         assert_eq!(key_provider("gemini_live"), Some("google"));
         assert_eq!(key_provider("openai_realtime"), Some("openai"));
         assert_eq!(key_provider("x"), None);
-        for (_, key, _) in PROVIDERS {
+        assert_eq!(key_provider("local"), None);
+        for (_, key, _) in PROVIDERS.iter().filter(|p| !p.1.is_empty()) {
             assert!(crate::keys::secret_name(key).is_ok(), "{key}");
         }
     }
@@ -453,12 +690,64 @@ mod tests {
             max_fps: 0.5,
             ..Default::default()
         };
-        let c = session_config(&s, "k".into());
+        let c = session_config(&s, "k".into(), None);
         assert_eq!(c["provider"], "gemini_live");
         assert_eq!(c["max_fps"], 0.5);
         assert!(c["system_prompt"].as_str().unwrap().contains("PointHand"));
         let tools = c["tools"].as_array().unwrap();
         assert!(tools.iter().any(|t| t["name"] == "delegate_task"));
         assert!(tools.iter().all(|t| t["parameters"].is_object()));
+    }
+
+    #[test]
+    fn local_settings_are_checked() {
+        let s = VoiceSettings::parse(Some(
+            r#"{"provider":"local","local":{"stt_model":"whisper-huge","language":"de","ollama_model":"bad name; rm","vision_model":"x y"}}"#,
+        ));
+        assert!(s.is_local());
+        assert_eq!(s.local, LocalVoiceSettings::default());
+        assert!(s.disclosed(), "nothing leaves the PC in local mode");
+        let s = VoiceSettings::parse(Some(
+            r#"{"provider":"local","local":{"stt_model":"whisper-small","language":"en","ollama_model":"llama3.2:3b","vision_model":"qwen2.5vl:3b"}}"#,
+        ));
+        assert_eq!(
+            s.local.required(),
+            ["whisper-small", "piper-runtime", "voice-en"]
+        );
+        assert!(valid_model_name("library/qwen2.5:3b-instruct"));
+        assert!(!valid_model_name(""));
+    }
+
+    #[test]
+    fn local_config_has_no_key_and_only_talks_to_this_pc() {
+        let s = VoiceSettings {
+            provider: "local".into(),
+            ..Default::default()
+        };
+        let dir = std::path::Path::new("C:/models");
+        let c = session_config(&s, String::new(), Some(dir));
+        assert_eq!(c["api_key"], "");
+        assert_eq!(c["local"]["ollama_url"], "http://127.0.0.1:11434");
+        assert_eq!(c["local"]["voice"], "voice-tr");
+        assert_eq!(c["local"]["models_dir"], "C:/models");
+        assert!(c["local"]["vision_model"].is_null());
+        let cloud = session_config(&VoiceSettings::default(), "k".into(), Some(dir));
+        assert!(cloud.get("local").is_none());
+    }
+
+    #[test]
+    fn missing_models_are_listed_until_verified() {
+        let dir = std::env::temp_dir().join(format!("ph-voice-models-{}", std::process::id()));
+        let local = LocalVoiceSettings::default();
+        assert_eq!(missing_models(None, &local).len(), 3);
+        std::fs::create_dir_all(dir.join("whisper-small")).unwrap();
+        std::fs::create_dir_all(dir.join("piper-runtime")).unwrap();
+        std::fs::write(dir.join("whisper-small").join(".verified"), "{}").unwrap();
+        // A folder without .verified (an interrupted download) does not count.
+        assert_eq!(
+            missing_models(Some(&dir), &local),
+            ["piper-runtime", "voice-tr"]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

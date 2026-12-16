@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Realtime services and tool forwarding.
+"""Voice providers and tool forwarding.
 
-Each provider entry records the limits the pipeline must respect. Provider
-profiles (Fast, Balanced, Local, Custom) build on this table in P7c.
+Three providers, chosen in Settings: Gemini Live and OpenAI Realtime (one
+speech-to-speech service each, API key needed) and Local (Whisper -> Ollama
+-> Piper on this PC, no key, no internet). Each builds a ProviderStack that
+app.build_session places between the microphone and the speaker.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from loguru import logger
@@ -33,7 +35,26 @@ PROVIDERS: dict[str, ProviderInfo] = {
     "gemini_live": ProviderInfo("gemini_live", 1.0, 16000, 24000, True),
     # OpenAI Realtime takes image input per turn; 1 fps keeps cost bounded.
     "openai_realtime": ProviderInfo("openai_realtime", 1.0, 24000, 24000, True),
+    # Whisper reads 16 kHz. Screen frames only reach a configured vision model.
+    "local": ProviderInfo("local", 1.0, 16000, 24000, False),
 }
+
+
+@dataclass
+class ProviderStack:
+    """What sits between the mic/frame gates and the speaker gate.
+
+    pre: before the user turn aggregator (local: VAD and speech to text).
+    llm: the service that gets the tools.
+    post: after the model (local: text to speech).
+    user_vad: the user aggregator runs VAD itself (realtime providers).
+    """
+
+    llm: Any
+    pre: list[Any] = field(default_factory=list)
+    post: list[Any] = field(default_factory=list)
+    user_vad: bool = True
+    screen_to_context: bool = False
 
 
 class UnknownProvider(ValueError):
@@ -48,7 +69,9 @@ def provider_info(name: str) -> ProviderInfo:
 
 
 def frame_rate(cfg: VoiceConfig) -> float:
-    """The provider maximum, or a lower rate PointHand asked for."""
+    """The provider maximum, or a lower rate PointHand asked for (0: no frames)."""
+    if cfg.provider == "local" and not (cfg.local and cfg.local.vision_model):
+        return 0.0
     limit = provider_info(cfg.provider).max_fps
     return min(limit, cfg.max_fps) if cfg.max_fps else limit
 
@@ -92,9 +115,29 @@ def register_tools(llm: Any, tools: Iterable[ToolSpec], bridge: Bridge) -> None:
         )
 
 
+def build_stack(cfg: VoiceConfig, *, vad: Any) -> ProviderStack:
+    """The provider's processors. Nothing connects until the pipeline starts."""
+    if cfg.provider == "local":
+        from .local import build_local_stack
+
+        if cfg.local is None:
+            raise ValueError("local provider without local settings")
+        parts = build_local_stack(cfg.local, vad=vad, system_prompt=cfg.system_prompt)
+        return ProviderStack(
+            llm=parts["llm"],
+            pre=parts["pre"],
+            post=parts["post"],
+            user_vad=False,
+            screen_to_context=bool(cfg.local.vision_model),
+        )
+    return ProviderStack(llm=build_service(cfg))
+
+
 def build_service(cfg: VoiceConfig) -> Any:
-    """Creates the realtime service. Nothing connects until the pipeline starts."""
+    """Creates a realtime (speech-to-speech) service."""
     provider_info(cfg.provider)
+    if cfg.provider == "local":
+        raise UnknownProvider("local is not a realtime service")
     if not cfg.api_key:
         raise ValueError(f"{cfg.provider} needs an API key")
     if cfg.provider == "gemini_live":

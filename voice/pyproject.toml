@@ -10,7 +10,10 @@ dependencies = [
   # Pinned: 1.18.0 is the current release with the universal LLMContext
   # aggregators, Gemini Live session resumption and context-window
   # compression, and OpenAI Realtime GA truncation support that P7 relies on.
-  "pipecat-ai[silero,openai,google,websocket]==1.18.0",
+  # whisper: faster-whisper (MIT) for the local mode's speech to text. The
+  # local mode's text to speech is the separate Piper program, downloaded on
+  # request, so no GPL code is linked here.
+  "pipecat-ai[silero,openai,google,websocket,whisper]==1.18.0",
 ]
 
 [project.optional-dependencies]

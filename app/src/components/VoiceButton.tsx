@@ -8,7 +8,23 @@
 
 import { useState } from 'react';
 import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n';
 import type { StartResult, VoiceState, VoiceStatus } from '../hooks/useVoice';
+
+type Notice = 'disclosure' | 'no_key' | 'not_installed' | 'models_missing';
+
+const ERROR_KEYS: Record<string, MessageKey> = {
+  ollama_not_running: 'voice.error.ollama_not_running',
+  ollama_model_missing: 'voice.error.ollama_model_missing',
+  models_missing: 'voice.error.models_missing',
+  ollama_url: 'voice.error.ollama_url',
+};
+
+const NOTICE_KEYS: Record<Exclude<Notice, 'disclosure'>, MessageKey> = {
+  no_key: 'voice.noKey',
+  not_installed: 'voice.notInstalled',
+  models_missing: 'voice.modelsMissing',
+};
 
 interface VoiceButtonProps {
   status: VoiceStatus | null;
@@ -46,7 +62,7 @@ export function Waveform({ active }: { active: boolean }) {
 
 export function VoiceButton({ status, state, start, stop, acceptDisclosure }: VoiceButtonProps) {
   const { t } = useI18n();
-  const [notice, setNotice] = useState<'disclosure' | 'no_key' | 'not_installed' | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const on = state.state !== 'off' && state.state !== 'error';
   const active = state.state === 'listening' || state.state === 'acting';
 
@@ -56,18 +72,20 @@ export function VoiceButton({ status, state, start, stop, acceptDisclosure }: Vo
       return;
     }
     const r = await start();
-    if (r === 'disclosure' || r === 'no_key' || r === 'not_installed') setNotice(r);
-    else setNotice(null);
+    setNotice(r === 'started' || r === 'error' ? null : r);
   }
 
   async function agree() {
     await acceptDisclosure();
     setNotice(null);
     const r = await start();
-    if (r === 'no_key' || r === 'not_installed') setNotice(r);
+    if (r !== 'started' && r !== 'error' && r !== 'disclosure') setNotice(r);
   }
 
   const provider = status?.provider_name || 'the voice provider';
+  const errorKey = state.state === 'error' && state.code ? ERROR_KEYS[state.code] : undefined;
+  const errorText =
+    state.state === 'error' ? (errorKey ? t(errorKey, { detail: state.message ?? '' }) : state.message) : undefined;
   return (
     <span className="relative shrink-0 flex items-center gap-1">
       <button
@@ -81,6 +99,11 @@ export function VoiceButton({ status, state, start, stop, acceptDisclosure }: Vo
         {MIC_ICON}
       </button>
       {on ? <Waveform active={active} /> : null}
+      {errorText && !notice ? (
+        <span role="alert" className="max-w-48 truncate text-[11px]" title={errorText} style={{ color: 'var(--ph-color-danger)' }}>
+          {errorText}
+        </span>
+      ) : null}
       {notice ? (
         <div
           role="dialog"
@@ -109,7 +132,7 @@ export function VoiceButton({ status, state, start, stop, acceptDisclosure }: Vo
             </>
           ) : (
             <div className="flex items-start justify-between gap-2">
-              <p role="alert">{notice === 'no_key' ? t('voice.noKey', { provider }) : t('voice.notInstalled')}</p>
+              <p role="alert">{t(NOTICE_KEYS[notice], { provider })}</p>
               <button type="button" aria-label={t('voice.dismiss')} className="cursor-pointer" onClick={() => setNotice(null)}>
                 ×
               </button>
