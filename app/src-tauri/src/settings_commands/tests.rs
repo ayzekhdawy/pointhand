@@ -63,12 +63,12 @@ fn parse_sample() -> DocumentMut {
 #[test]
 fn allowed_fields_count_matches_schema_field_count() {
     // Hand-counted from `AppConfig`: inference(3) + prompt(1) + window(3) + quote(3)
-    // + search(11) + debug(1) + gateway(2) + tts(3) + agent(3) = 30 tunable fields.
+    // + search(11) + debug(1) + gateway(2) + tts(3) + agent(7) = 34 tunable fields.
     // The active model slug lives in the SQLite app_config table via
     // ActiveModelState, not in TOML. If this assertion fails, the schema has
     // drifted from the allowlist and someone added a field without extending
     // ALLOWED_FIELDS.
-    assert_eq!(ALLOWED_FIELDS.len(), 30);
+    assert_eq!(ALLOWED_FIELDS.len(), 34);
 }
 
 #[test]
