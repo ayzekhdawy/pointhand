@@ -126,6 +126,9 @@ describe('MinibarView', () => {
     expect(screen.queryByTestId('minibar-voice')).toBeNull();
     rerender(<MinibarView status={null} lastMessage={null} onClick={() => {}} voiceState="listening" />);
     expect(screen.getByTestId('minibar-voice').textContent).toBe('Listening');
+    expect(screen.getByTestId('minibar-mic-dot')).toBeTruthy();
+    rerender(<MinibarView status={null} lastMessage={null} onClick={() => {}} voiceState="paused" />);
+    expect(screen.queryByTestId('minibar-mic-dot')).toBeNull();
   });
 });
 

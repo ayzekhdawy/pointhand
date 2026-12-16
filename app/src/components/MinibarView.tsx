@@ -132,6 +132,14 @@ export function MinibarView({ status, onClick, running = false, paused = false, 
             color: voiceState === 'error' ? 'var(--ph-color-danger)' : 'var(--ph-color-text)',
           }}
         >
+          {voiceState !== 'paused' && voiceState !== 'error' ? (
+            <span
+              aria-hidden="true"
+              data-testid="minibar-mic-dot"
+              className="inline-block w-1.5 h-1.5 rounded-full mr-1 align-middle"
+              style={{ background: 'var(--ph-color-danger)' }}
+            />
+          ) : null}
           {t(('voice.state.' + voiceState) as MessageKey)}
         </span>
       ) : null}

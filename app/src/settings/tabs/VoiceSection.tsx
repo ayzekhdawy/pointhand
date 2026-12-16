@@ -28,6 +28,8 @@ export interface VoiceSettings {
   output_device: number | null;
   disclosure_version: number;
   local: LocalVoiceSettings;
+  /** Ignore distant voices: "off", "normal" (default) or "strict". */
+  speaker_filter: string;
 }
 
 export interface LocalModel {
@@ -79,6 +81,7 @@ const DEFAULTS: VoiceSettings = {
   output_device: null,
   disclosure_version: 0,
   local: LOCAL_DEFAULTS,
+  speaker_filter: 'normal',
 };
 
 function withDefaults(s: Partial<VoiceSettings> | null | undefined): VoiceSettings {
@@ -94,7 +97,7 @@ export function neededModels(local: LocalVoiceSettings): string[] {
   return [local.stt_model, 'piper-runtime', local.language === 'en' ? 'voice-en' : 'voice-tr'];
 }
 
-function LocalModels({ local }: { local: LocalVoiceSettings }) {
+function LocalModels({ local, ids, label = 'Local voice models' }: { local: LocalVoiceSettings; ids?: string[]; label?: string }) {
   const [models, setModels] = useState<LocalModel[] | null>(null);
   const [progress, setProgress] = useState<Record<string, number>>({});
   const [failed, setFailed] = useState<string | null>(null);
@@ -156,10 +159,10 @@ function LocalModels({ local }: { local: LocalVoiceSettings }) {
     }
   }
 
-  const needed = neededModels(local);
+  const needed = ids ?? neededModels(local);
   const shown = (models ?? []).filter((m) => needed.includes(m.id));
   return (
-    <div className="flex flex-col gap-1" aria-label="Local voice models">
+    <div className="flex flex-col gap-1" aria-label={label}>
       {models === null && !failed ? <span>Checking local models…</span> : null}
       {shown.map((m) => (
         <div key={m.id} className="flex items-center gap-2">
@@ -418,6 +421,49 @@ export function VoiceSection() {
             </span>
           </>
         ) : null}
+        <label className="flex items-center gap-2">
+          <span>Ignore distant voices</span>
+          <select
+            aria-label="Ignore distant voices"
+            value={settings.speaker_filter}
+            onChange={(e) => void save({ ...settings, speaker_filter: e.target.value })}
+            className="px-2 py-1 rounded-md border border-surface-border bg-transparent"
+          >
+            <option value="off">Off</option>
+            <option value="normal">Normal (recommended)</option>
+            <option value="strict">Strict (noisy room)</option>
+          </select>
+        </label>
+        <span style={{ color: 'var(--ph-color-text-secondary)' }}>
+          Only your voice at the PC is heard; a TV or people across the room are treated as silence. If PointHand misses
+          what you say, choose Off or move closer to the microphone.
+        </span>
+        <div className="flex flex-col gap-1 pt-2" aria-label="Dictation">
+          <span className="font-medium">Dictation</span>
+          <span style={{ color: 'var(--ph-color-text-secondary)' }}>
+            The pen next to the mic types what you say into the field you are in. It runs on this PC with Whisper (no
+            internet, no key) and never types into password fields.
+          </span>
+          {local ? (
+            <span style={{ color: 'var(--ph-color-text-secondary)' }}>Uses the language and speech model above.</span>
+          ) : (
+            <>
+              <label className="flex items-center gap-2">
+                <span>Language</span>
+                <select
+                  aria-label="Dictation language"
+                  value={settings.local.language}
+                  onChange={(e) => saveLocal({ language: e.target.value })}
+                  className="px-2 py-1 rounded-md border border-surface-border bg-transparent"
+                >
+                  <option value="tr">Türkçe</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
+              <LocalModels local={settings.local} ids={[settings.local.stt_model]} label="Dictation model" />
+            </>
+          )}
+        </div>
         {error ? (
           <span role="alert" style={{ color: 'var(--ph-color-danger)' }}>
             {error}

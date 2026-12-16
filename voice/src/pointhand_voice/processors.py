@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import io
+import math
 from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -188,6 +189,92 @@ class MicGate(FrameProcessor):
         if self.muted and isinstance(frame, InputAudioRawFrame):
             return
         await self.push_frame(frame, direction)
+
+
+# Speaker filter levels (RMS, dBFS). Someone at the PC talking normally is
+# around -30 to -20 dBFS; a TV or people across the room are usually quieter.
+SPEAKER_FILTERS: dict[str, float | None] = {"off": None, "normal": -48.0, "strict": -38.0}
+
+
+def level_dbfs(pcm: bytes) -> float:
+    """RMS level of 16-bit PCM in dBFS (-120 for silence)."""
+    import numpy as np
+
+    samples = np.frombuffer(pcm[: len(pcm) - len(pcm) % 2], dtype="<i2")
+    if samples.size == 0:
+        return -120.0
+    rms = float(np.sqrt(np.mean(samples.astype(np.float64) ** 2)))
+    return -120.0 if rms <= 0 else max(-120.0, 20.0 * math.log10(rms / 32768.0))
+
+
+class SpeakerGate(FrameProcessor):
+    """Near-field filter: the model and the speech detector hear the
+    microphone only while it is loud enough to be the person at the PC.
+    Quieter, farther voices (a TV, people across the room) become silence,
+    so they neither start a turn nor end up in a transcript.
+
+    While closed, the last pre_roll_ms are held back so the first syllable
+    survives when the gate opens; it stays open hold_ms after the level
+    drops so word endings and short pauses pass. Frame count and timing are
+    kept: held frames go out as silence once older than the pre-roll.
+    """
+
+    def __init__(
+        self,
+        threshold_dbfs: float,
+        *,
+        pre_roll_ms: int = 200,
+        hold_ms: int = 600,
+        **kwargs: Any,
+    ):
+        super().__init__(**kwargs)
+        self.threshold = threshold_dbfs
+        self.pre_roll = pre_roll_ms / 1000.0
+        self.hold = hold_ms / 1000.0
+        self._held: deque[InputAudioRawFrame] = deque()
+        self._held_secs = 0.0
+        self._open_left = 0.0
+
+    @property
+    def open(self) -> bool:
+        return self._open_left > 0
+
+    @staticmethod
+    def _secs(frame: InputAudioRawFrame) -> float:
+        rate = frame.sample_rate or 16000
+        return len(frame.audio) / (2 * max(1, frame.num_channels) * rate)
+
+    @staticmethod
+    def _silent(frame: InputAudioRawFrame) -> InputAudioRawFrame:
+        return InputAudioRawFrame(
+            audio=bytes(len(frame.audio)),
+            sample_rate=frame.sample_rate,
+            num_channels=frame.num_channels,
+        )
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        await super().process_frame(frame, direction)
+        if not isinstance(frame, InputAudioRawFrame):
+            await self.push_frame(frame, direction)
+            return
+        secs = self._secs(frame)
+        if level_dbfs(frame.audio) >= self.threshold:
+            self._open_left = self.hold
+            while self._held:
+                await self.push_frame(self._held.popleft(), direction)
+            self._held_secs = 0.0
+            await self.push_frame(frame, direction)
+            return
+        if self.open:
+            self._open_left -= secs
+            await self.push_frame(frame, direction)
+            return
+        self._held.append(frame)
+        self._held_secs += secs
+        while self._held and self._held_secs > self.pre_roll:
+            old = self._held.popleft()
+            self._held_secs -= self._secs(old)
+            await self.push_frame(self._silent(old), direction)
 
 
 def decode_jpeg(data: bytes) -> InputImageRawFrame:

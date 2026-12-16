@@ -48,6 +48,8 @@ class VoiceConfig:
     # "assistant" (talk to PointHand) or "dictation" (speech -> text only,
     # local Whisper, no model, no speaker output).
     mode: str = "assistant"
+    # Ignore distant voices: "off", "normal" or "strict" (see SpeakerGate).
+    speaker_filter: str = "off"
 
 
 LOCAL_STT = ("whisper-base", "whisper-small")
@@ -121,6 +123,9 @@ def parse_config(msg: dict[str, Any]) -> VoiceConfig:
         raise ProtocolError("mode must be assistant or dictation")
     if mode == "dictation" and provider != "local":
         raise ProtocolError("dictation runs on the local provider")
+    speaker_filter = session.get("speaker_filter", "off")
+    if speaker_filter not in ("off", "normal", "strict"):
+        raise ProtocolError("speaker_filter must be off, normal or strict")
     api_key = session.get("api_key", "")
     if not isinstance(api_key, str):
         raise ProtocolError("api_key must be a string")
@@ -148,4 +153,5 @@ def parse_config(msg: dict[str, Any]) -> VoiceConfig:
         max_fps=float(max_fps) if max_fps is not None else None,
         local=parse_local(session["local"]) if provider == "local" else None,
         mode=mode,
+        speaker_filter=speaker_filter,
     )

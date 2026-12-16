@@ -116,4 +116,25 @@ describe('VoiceSection', () => {
     );
     expect(await screen.findByText(/Background tasks now use Ollama/)).toBeTruthy();
   });
+
+  it('saves the distant-voice filter', async () => {
+    render(<VoiceSection />);
+    const select = await screen.findByLabelText('Ignore distant voices');
+    expect((select as HTMLSelectElement).value).toBe('normal');
+    fireEvent.change(select, { target: { value: 'strict' } });
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith('set_voice_settings', {
+        settings: expect.objectContaining({ speaker_filter: 'strict' }),
+      }),
+    );
+  });
+
+  it('cloud profiles still offer the Whisper model dictation needs', async () => {
+    render(<VoiceSection />);
+    const block = await screen.findByLabelText('Dictation model');
+    await waitFor(() => expect(block.textContent).toContain('Whisper small'));
+    expect(block.textContent).toContain('Installed');
+    expect(block.textContent).not.toContain('Piper');
+    expect(screen.getByLabelText('Dictation language')).toBeTruthy();
+  });
 });

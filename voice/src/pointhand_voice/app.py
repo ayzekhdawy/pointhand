@@ -23,7 +23,14 @@ from pipecat.workers.runner import WorkerRunner
 
 from .bridge import Bridge, BridgeRejected, websocket_connector
 from .config import VoiceConfig, parse_config
-from .processors import AudioGate, EventObserver, FrameInjector, MicGate
+from .processors import (
+    SPEAKER_FILTERS,
+    AudioGate,
+    EventObserver,
+    FrameInjector,
+    MicGate,
+    SpeakerGate,
+)
 from .ratelimit import FrameRateLimiter
 from .local import LocalUnavailable, ScreenToContext, build_dictation_stack, preflight
 from .services import (
@@ -84,6 +91,11 @@ class Session:
 DictationFactory = Callable[..., list[Any]]
 
 
+def speaker_filter(cfg: VoiceConfig) -> list[Any]:
+    threshold = SPEAKER_FILTERS.get(cfg.speaker_filter)
+    return [] if threshold is None else [SpeakerGate(threshold)]
+
+
 def _dictation_stack(cfg: VoiceConfig, *, vad: Any) -> list[Any]:
     assert cfg.local is not None
     return build_dictation_stack(cfg.local, vad=vad)
@@ -104,7 +116,7 @@ def build_dictation_session(
     mic = MicGate()
     injector = FrameInjector(FrameRateLimiter(1.0))
     gate = AudioGate()
-    parts = [transport.input(), mic, *stack_factory(cfg, vad=vad)]
+    parts = [transport.input(), mic, *speaker_filter(cfg), *stack_factory(cfg, vad=vad)]
     observer = EventObserver(bridge.send_event)
     task = PipelineWorker(
         Pipeline(parts),
@@ -157,6 +169,7 @@ def build_session(
     parts = [
         transport.input(),
         mic,
+        *speaker_filter(cfg),
         injector,
         *stack.pre,
         *screen,

@@ -137,6 +137,8 @@ pub struct VoiceSettings {
     /// The disclosure version the user accepted (0 = never).
     pub disclosure_version: u32,
     pub local: LocalVoiceSettings,
+    /// Ignore distant voices: "off", "normal" or "strict".
+    pub speaker_filter: String,
 }
 
 impl Default for VoiceSettings {
@@ -148,6 +150,7 @@ impl Default for VoiceSettings {
             output_device: None,
             disclosure_version: 0,
             local: LocalVoiceSettings::default(),
+            speaker_filter: "normal".into(),
         }
     }
 }
@@ -162,6 +165,9 @@ impl VoiceSettings {
         }
         self.max_fps = self.max_fps.clamp(0.2, 2.0);
         self.local = self.local.normalized();
+        if !matches!(self.speaker_filter.as_str(), "off" | "normal" | "strict") {
+            self.speaker_filter = "normal".into();
+        }
         self
     }
 
@@ -438,6 +444,7 @@ fn session_config(
         "max_fps": settings.max_fps,
         "input_device": settings.input_device,
         "output_device": settings.output_device,
+        "speaker_filter": settings.speaker_filter,
     });
     if settings.is_local() {
         let l = &settings.local;
@@ -466,6 +473,7 @@ fn dictation_config(settings: &VoiceSettings, models: Option<&std::path::Path>) 
         "system_prompt": "",
         "tools": [],
         "input_device": settings.input_device,
+        "speaker_filter": settings.speaker_filter,
         "local": {
             "models_dir": models.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
             "stt_model": l.stt_model,
@@ -475,8 +483,9 @@ fn dictation_config(settings: &VoiceSettings, models: Option<&std::path::Path>) 
     })
 }
 
-fn emit_state(app: &AppHandle, state: &VoiceState) {
+fn emit_state(app: &AppHandle, state: &VoiceState, dictation: bool) {
     let _ = app.emit(VOICE_EVENT, state);
+    crate::tray_status::update(app, state, dictation);
 }
 
 #[tauri::command]
@@ -555,13 +564,13 @@ pub async fn voice_start(
         let mut events = bridge.subscribe();
         let mut state = bridge.state();
         tauri::async_runtime::spawn(async move {
-            emit_state(&app, &state.borrow().clone());
+            emit_state(&app, &state.borrow().clone(), dictation);
             loop {
                 tokio::select! {
                     changed = state.changed() => {
                         if changed.is_err() { break; }
                         let s = state.borrow().clone();
-                        emit_state(&app, &s);
+                        emit_state(&app, &s, dictation);
                     }
                     ev = events.recv() => match ev {
                         // Transcripts go to the UI only; they are never logged.
@@ -603,7 +612,7 @@ pub fn voice_stop() {
         s.bridge.shutdown();
         s.forwarder.abort();
         if let Some(app) = APP.get() {
-            emit_state(app, &VoiceState::Off);
+            emit_state(app, &VoiceState::Off, false);
         }
     }
 }
@@ -769,6 +778,9 @@ mod tests {
         assert_eq!(c["local"]["language"], "en");
         assert_eq!(c["local"]["stt_model"], "whisper-small");
         assert!(c["local"].get("ollama_url").is_none());
+        assert_eq!(c["speaker_filter"], "normal");
+        let odd = VoiceSettings::parse(Some(r#"{"speaker_filter":"loud"}"#));
+        assert_eq!(odd.speaker_filter, "normal");
     }
 
     #[test]

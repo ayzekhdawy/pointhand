@@ -49,6 +49,8 @@ mod tasks;
 #[cfg(target_os = "windows")]
 mod voice;
 #[cfg(target_os = "windows")]
+mod tray_status;
+#[cfg(target_os = "windows")]
 mod live_stream;
 #[cfg(target_os = "windows")]
 mod autostart;
@@ -697,7 +699,7 @@ pub fn run() {
             let tray_icon = tauri::image::Image::from_bytes(include_bytes!("../icons/128x128.png"))
                 .expect("Failed to load tray icon");
 
-            let _tray = TrayIconBuilder::new()
+            let _tray = TrayIconBuilder::with_id("pointhand-tray")
                 .icon(tray_icon)
                 .icon_as_template(false)
                 .tooltip("PointHand")

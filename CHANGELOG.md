@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Voice ignores distant voices: a TV or people across the room are treated as silence, so they neither start a turn nor end up in dictated text (Settings → Sound → Voice → Ignore distant voices: Off, Normal, Strict).
+- You can always see when the microphone is on: a red dot on the tray icon (also with PointHand hidden), the state in its tooltip, and a red dot in the minibar.
 - Dictation: press the pen next to the mic and PointHand types what you say into the field you are in. It runs on this PC with the local Whisper model (no internet, no key), tidies the text first (drops "um"/"ııı", understands "virgül", "soru işareti", "yeni satır", "comma", "new line" and so on, adds capitals), never types into password fields, and asks before a line break in a chat. What you dictate never answers a confirmation card.
 - The installer now includes everything voice needs (its own Python 3.12 and the voice libraries), so nothing extra has to be installed. Local voice models stay optional downloads.
 - Settings → Agent → Provider per role: background tasks (the Tasks panel and tasks the voice assistant starts) can use a different provider and model from typed requests, for example Ollama on this PC. With the Local voice profile, one click moves background tasks to Ollama too.
