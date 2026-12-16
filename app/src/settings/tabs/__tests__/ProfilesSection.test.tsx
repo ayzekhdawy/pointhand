@@ -22,8 +22,9 @@ const base: ProfileState = {
 describe('profile detection', () => {
   it('recognises each profile and falls back to custom', () => {
     expect(detectProfile(base)).toBe('balanced');
-    expect(detectProfile({ ...base, speed: 'fast', maxFps: 2 })).toBe('fast');
-    expect(detectProfile({ ...base, speed: 'fast', maxFps: 1 })).toBe('custom');
+    expect(detectProfile({ ...base, speed: 'fast', voiceProvider: 'openai_realtime' })).toBe('fast');
+    expect(detectProfile({ ...base, speed: 'fast' })).toBe('custom');
+    expect(detectProfile({ ...base, maxFps: 2 })).toBe('custom');
     expect(detectProfile({ ...base, voiceProvider: 'openai_realtime' })).toBe('custom');
     const local = { ...base, voiceProvider: 'local', agentProvider: 'ollama', background: { provider: 'ollama', model: 'q', base_url: '' } };
     expect(detectProfile(local)).toBe('local');
@@ -32,7 +33,7 @@ describe('profile detection', () => {
 
   it('lists only what would change', () => {
     expect(profileChanges('balanced', base)).toEqual([]);
-    expect(profileChanges('fast', base)).toEqual(['Screen frames for voice: 2 a second', 'Model speed: Fast']);
+    expect(profileChanges('fast', base)).toEqual(['Voice assistant: OpenAI Realtime (uses your OpenAI key)', 'Model speed: Fast']);
     expect(profileChanges('local', base)).toEqual([
       'Voice assistant: Local (on this PC)',
       'Agent provider: Ollama with qwen2.5:3b',
@@ -83,14 +84,14 @@ describe('ProfilesSection', () => {
     expect(saved).not.toBeNull();
   });
 
-  it('applies Fast: two frames a second and fast model speed', async () => {
+  it('applies Fast: OpenAI Realtime and fast model speed', async () => {
     render(<ProfilesSection config={config()} onSaved={() => {}} />);
     await waitFor(() => expect((screen.getByRole('radio', { name: 'Fast' }) as HTMLInputElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('radio', { name: 'Fast' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     await screen.findByText('Fast profile applied.');
     expect(mockInvoke).toHaveBeenCalledWith('set_voice_settings', {
-      settings: expect.objectContaining({ provider: 'gemini_live', max_fps: 2 }),
+      settings: expect.objectContaining({ provider: 'openai_realtime', max_fps: 1 }),
     });
     expect(mockInvoke).toHaveBeenCalledWith('set_config_field', { section: 'agent', key: 'speed', value: 'fast' });
   });

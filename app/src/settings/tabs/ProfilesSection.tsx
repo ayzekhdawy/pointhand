@@ -23,12 +23,12 @@ export const PROFILES: { id: ProfileId; title: string; detail: string }[] = [
   {
     id: 'fast',
     title: 'Fast',
-    detail: 'Cloud voice (Gemini Live) watching 2 frames a second, smaller screenshots, less thinking per step.',
+    detail: 'Cloud voice with OpenAI Realtime (quickest replies), smaller screenshots, less thinking per step.',
   },
   {
     id: 'balanced',
     title: 'Balanced',
-    detail: 'Cloud voice (Gemini Live) at 1 frame a second, full-size screenshots. Best accuracy for most tasks.',
+    detail: 'Cloud voice with Gemini Live, full-size screenshots. Best accuracy for most tasks.',
   },
   {
     id: 'local',
@@ -55,18 +55,18 @@ interface VoiceSettingsLike {
   [key: string]: unknown;
 }
 
-const CLOUD: Record<'fast' | 'balanced', { speed: string; fps: number }> = {
-  fast: { speed: 'fast', fps: 2 },
-  balanced: { speed: 'balanced', fps: 1 },
+const CLOUD: Record<'fast' | 'balanced', { voice: string; voiceTitle: string; speed: string; fps: number }> = {
+  fast: { voice: 'openai_realtime', voiceTitle: 'OpenAI Realtime (uses your OpenAI key)', speed: 'fast', fps: 1 },
+  balanced: { voice: 'gemini_live', voiceTitle: 'Gemini Live (needs a Google key)', speed: 'balanced', fps: 1 },
 };
 
 export function detectProfile(s: ProfileState): ProfileId {
   if (s.voiceProvider === 'local') {
     return s.agentProvider === 'ollama' && s.background.provider === 'ollama' ? 'local' : 'custom';
   }
-  if (s.voiceProvider !== 'gemini_live' || s.background.provider !== '') return 'custom';
+  if (s.background.provider !== '') return 'custom';
   for (const id of ['fast', 'balanced'] as const) {
-    if (s.speed === CLOUD[id].speed && Math.abs(s.maxFps - CLOUD[id].fps) < 0.01) return id;
+    if (s.voiceProvider === CLOUD[id].voice && s.speed === CLOUD[id].speed && Math.abs(s.maxFps - CLOUD[id].fps) < 0.01) return id;
   }
   return 'custom';
 }
@@ -82,7 +82,7 @@ export function profileChanges(id: ProfileId, s: ProfileState): string[] {
     return out;
   }
   const c = CLOUD[id];
-  if (s.voiceProvider !== 'gemini_live') out.push('Voice assistant: Gemini Live (needs a Google key)');
+  if (s.voiceProvider !== c.voice) out.push('Voice assistant: ' + c.voiceTitle);
   if (Math.abs(s.maxFps - c.fps) >= 0.01) out.push('Screen frames for voice: ' + c.fps + ' a second');
   if (s.speed !== c.speed) out.push('Model speed: ' + (c.speed === 'fast' ? 'Fast' : 'Balanced'));
   if (s.background.provider !== '') out.push('Background tasks: same as the Agent provider');
@@ -166,9 +166,9 @@ export function ProfilesSection({
       } else {
         const c = CLOUD[id];
         const savedVoice = await invoke<VoiceSettingsLike>('set_voice_settings', {
-          settings: { ...voice, provider: 'gemini_live', max_fps: c.fps },
+          settings: { ...voice, provider: c.voice, max_fps: c.fps },
         });
-        setVoice(savedVoice ?? { ...voice, provider: 'gemini_live', max_fps: c.fps });
+        setVoice(savedVoice ?? { ...voice, provider: c.voice, max_fps: c.fps });
         const r = await invoke<RoleSettings>('set_role_providers', { settings: { background: SAME } });
         setRoles(toRoles(r));
         if (state.speed !== c.speed) next = await setField('speed', c.speed);

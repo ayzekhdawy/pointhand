@@ -405,7 +405,7 @@ Rust side (`crates/pointhand-agent/src/voice/`): `protocol` (same messages, vers
 
 ### Profiles
 
-Settings → Agent → Profile (frontend only, ProfilesSection.tsx) combines existing settings; it adds no new storage. Fast: voice gemini_live at 2 frames a second, agent.speed fast, background tasks same as the Agent provider. Balanced: gemini_live at 1 frame a second, agent.speed balanced, background same as Agent. Local: voice local, background tasks Ollama with the local voice model (default qwen2.5:3b), and the Agent provider set to Ollama at 127.0.0.1:11434. Custom: anything else; choosing it changes nothing. The current profile is derived from the settings each time, so editing one setting by hand turns it into Custom. Picking a profile lists the changes and waits for Apply. Keys are never read or written.
+Settings → Agent → Profile (frontend only, ProfilesSection.tsx) combines existing settings; it adds no new storage. Fast: voice openai_realtime at 1 frame a second, agent.speed fast, background tasks same as the Agent provider. Balanced: gemini_live at 1 frame a second, agent.speed balanced, background same as Agent. Local: voice local, background tasks Ollama with the local voice model (default qwen2.5:3b), and the Agent provider set to Ollama at 127.0.0.1:11434. Custom: anything else; choosing it changes nothing. The current profile is derived from the settings each time, so editing one setting by hand turns it into Custom. Picking a profile lists the changes and waits for Apply. Keys are never read or written.
 
 ### Memory
 
