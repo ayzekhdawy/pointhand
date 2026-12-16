@@ -9,6 +9,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inject } from "postject";
+import { stripSignature } from "./pe-signature.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(process.argv[2] || join(root, "sea"));
@@ -43,13 +44,8 @@ copyFileSync(process.execPath, exe);
 chmodSync(exe, 0o755);
 if (process.platform === "win32") {
   // node.exe is signed by the Node.js project; the injected copy is not, so
-  // drop the stale signature when signtool is available (release signing
-  // signs the result).
-  try {
-    execFileSync("signtool", ["remove", "/s", exe], { stdio: "ignore" });
-  } catch {
-    // signtool is optional here
-  }
+  // drop the stale signature (release signing signs the result).
+  writeFileSync(exe, stripSignature(readFileSync(exe)));
 }
 await inject(exe, "NODE_SEA_BLOB", readFileSync(blob), {
   sentinelFuse: "NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2",
