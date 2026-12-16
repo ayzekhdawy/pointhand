@@ -38,6 +38,7 @@ mod command_log;
 mod shell_events;
 #[cfg(target_os = "windows")]
 mod full_access;
+mod shell_settings;
 #[cfg(target_os = "windows")]
 mod tasks;
 #[cfg(target_os = "windows")]
@@ -825,6 +826,10 @@ pub fn run() {
                     Ok(conn) => full_access::init(conn, app.handle().clone()),
                     Err(e) => eprintln!("pointhand: Full Access settings unavailable: {e}"),
                 }
+                match database::open_database(&app_data_dir) {
+                    Ok(conn) => shell_settings::init(conn),
+                    Err(e) => eprintln!("pointhand: shell settings unavailable: {e}"),
+                }
                 let max_workers = tasks::max_workers(
                     database::get_config(&db_conn, "agent_max_workers").ok().flatten(),
                 );
@@ -983,6 +988,8 @@ pub fn run() {
             full_access::fa_pair_cancel,
             #[cfg(target_os = "windows")]
             full_access::fa_unpair,
+            shell_settings::get_shell_settings,
+            shell_settings::set_shell_settings,
             #[cfg(target_os = "windows")]
             live_stream::get_live_stream,
             #[cfg(target_os = "windows")]

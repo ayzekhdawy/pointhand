@@ -603,6 +603,7 @@ mod tests {
                 element,
                 allow_list: None,
                 scope: None,
+                shell_lists: None,
             }
         }
         async fn execute(&self, tool: &str, _args: &Value) -> Result<String, String> {

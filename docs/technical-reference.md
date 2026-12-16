@@ -325,6 +325,16 @@ Not yet: sampling uses the core's capture call rather than a dedicated Direct3D 
 
 Each refuse and ask rule in `shell-rules.toml` carries `yes` and `no` examples that the tests run.
 
+Settings → Shell (`app/src-tauri/src/shell_settings.rs`, config key
+`shell.settings`) stores the scope choice (`folders` or `computer`) and the
+user's `ShellLists`. `computer` adds every existing drive root to the scope.
+The app executor passes both in `ActionContext.scope` and
+`ActionContext.shell_lists`; the Full Access add-on still judges with the
+defaults, so the app adds a confirmation token whenever its own decision is
+not R3 and the add-on's would be R2. Entries are trimmed and validated
+(exact allow commands, absolute folders, at most 200 per list, 300
+characters each).
+
 
 ## Command log and terminal pane (app)
 

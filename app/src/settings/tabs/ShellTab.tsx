@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 ayzekhdawy. PointHand.
 /**
- * Shell tab: the command log (every shell command and every native delete or
- * program stop, secrets masked). View, export and clear.
+ * Shell tab: the workspace scope, the always-allowed and blocked commands,
+ * and the command log (every shell command and every native delete or
+ * program stop, secrets masked). Only this tab can change the lists.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -127,9 +128,167 @@ export function CommandLogSection() {
   );
 }
 
+export type ScopeChoice = 'folders' | 'computer';
+
+export interface ShellSettings {
+  scope: ScopeChoice;
+  allow: { command: string; folder: string }[];
+  deny: string[];
+}
+
+const EMPTY: ShellSettings = { scope: 'folders', allow: [], deny: [] };
+const input = 'px-2 py-1 rounded-md text-xs flex-1 min-w-0';
+const inputStyle = { background: 'rgb(var(--ph-rgb-fg) / 0.06)', color: 'var(--ph-color-text)' };
+const hint = { color: 'var(--ph-color-text-secondary)' };
+
+export function ShellSettingsSection() {
+  const [settings, setSettings] = useState<ShellSettings>(EMPTY);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [command, setCommand] = useState('');
+  const [folder, setFolder] = useState('');
+  const [pattern, setPattern] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    invoke<ShellSettings>('get_shell_settings')
+      .then((s) => {
+        if (live && s) setSettings({ ...EMPTY, ...s });
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (live) setLoaded(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function save(next: ShellSettings): Promise<boolean> {
+    try {
+      const saved = await invoke<ShellSettings>('set_shell_settings', { settings: next });
+      setSettings(saved ? { ...EMPTY, ...saved } : next);
+      setError(null);
+      return true;
+    } catch (e) {
+      setError(String(e));
+      return false;
+    }
+  }
+
+  async function addAllow() {
+    if (!command.trim() || !folder.trim()) return;
+    const ok = await save({ ...settings, allow: [...settings.allow, { command: command.trim(), folder: folder.trim() }] });
+    if (ok) {
+      setCommand('');
+      setFolder('');
+    }
+  }
+
+  async function addDeny() {
+    if (!pattern.trim()) return;
+    if (await save({ ...settings, deny: [...settings.deny, pattern.trim()] })) setPattern('');
+  }
+
+  return (
+    <>
+      <Section heading="Workspace">
+        <div className="flex flex-col gap-2" role="radiogroup" aria-label="Workspace">
+          <span className="text-xs" style={hint}>
+            Where PointHand may create and change files without asking. Writing or deleting outside it always asks first; system folders and private data such as .ssh keep their own rules.
+          </span>
+          {(
+            [
+              ['folders', 'Only my PointHand folders'],
+              ['computer', 'Whole computer'],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value} className="flex items-center gap-2 text-xs" style={{ color: 'var(--ph-color-text)' }}>
+              <input
+                type="radio"
+                name="shell-scope"
+                checked={settings.scope === value}
+                disabled={!loaded}
+                onChange={() => void save({ ...settings, scope: value })}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+      </Section>
+      <Section heading="Always allowed commands">
+        <div className="flex flex-col gap-2">
+          <span className="text-xs" style={hint}>
+            Exact commands that run without asking, each only in its folder. Blocked commands always win.
+          </span>
+          {settings.allow.length === 0 ? (
+            <span className="text-xs" style={hint}>None.</span>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {settings.allow.map((a, i) => (
+                <li key={a.command + '|' + a.folder} className="flex items-center gap-2 text-xs" style={{ color: 'var(--ph-color-text)' }}>
+                  <span className="font-mono break-all flex-1">{a.command}</span>
+                  <span className="break-all" style={hint}>{a.folder}</span>
+                  <button
+                    type="button"
+                    className={btn}
+                    style={btnStyle}
+                    aria-label={'Remove ' + a.command}
+                    onClick={() => void save({ ...settings, allow: settings.allow.filter((_, j) => j !== i) })}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex gap-2">
+            <input className={input} style={inputStyle} placeholder="npm test" aria-label="Command" value={command} onChange={(e) => setCommand(e.target.value)} />
+            <input className={input} style={inputStyle} placeholder="C:\Users\me\project" aria-label="Folder" value={folder} onChange={(e) => setFolder(e.target.value)} />
+            <button type="button" className={btn} style={btnStyle} disabled={!loaded} onClick={() => void addAllow()}>Allow</button>
+          </div>
+        </div>
+      </Section>
+      <Section heading="Blocked commands">
+        <div className="flex flex-col gap-2">
+          <span className="text-xs" style={hint}>
+            Commands PointHand always refuses. Use * for any text, for example git push*.
+          </span>
+          {settings.deny.length === 0 ? (
+            <span className="text-xs" style={hint}>None.</span>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {settings.deny.map((p, i) => (
+                <li key={p} className="flex items-center gap-2 text-xs" style={{ color: 'var(--ph-color-text)' }}>
+                  <span className="font-mono break-all flex-1">{p}</span>
+                  <button
+                    type="button"
+                    className={btn}
+                    style={btnStyle}
+                    aria-label={'Remove ' + p}
+                    onClick={() => void save({ ...settings, deny: settings.deny.filter((_, j) => j !== i) })}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex gap-2">
+            <input className={input} style={inputStyle} placeholder="git push*" aria-label="Pattern" value={pattern} onChange={(e) => setPattern(e.target.value)} />
+            <button type="button" className={btn} style={btnStyle} disabled={!loaded} onClick={() => void addDeny()}>Block</button>
+          </div>
+          {error ? <span role="alert" className="text-xs" style={{ color: 'var(--ph-color-danger)' }}>{error}</span> : null}
+        </div>
+      </Section>
+    </>
+  );
+}
+
 export function ShellTab() {
   return (
     <div className="flex flex-col gap-4">
+      <ShellSettingsSection />
       <CommandLogSection />
     </div>
   );

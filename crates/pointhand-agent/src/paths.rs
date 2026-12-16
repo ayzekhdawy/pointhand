@@ -187,7 +187,7 @@ pub fn in_scope(path: &str, scope: &Scope, env: &dyn Fn(&str) -> Option<String>)
             path == root
                 || path
                     .strip_prefix(&root)
-                    .is_some_and(|rest| rest.starts_with('\\'))
+                    .is_some_and(|rest| rest.starts_with('\\') || root.ends_with('\\'))
         })
 }
 
@@ -619,5 +619,16 @@ mod tests {
             "open_program"
         );
         assert_eq!(c("nope", json!({})).risk, Risk::R2);
+    }
+
+    #[test]
+    fn a_drive_root_scope_covers_the_whole_drive() {
+        let env = |_: &str| None;
+        let scope = Scope {
+            roots: vec![r"D:\".into()],
+        };
+        assert!(in_scope(r"d:\projects\new", &scope, &env));
+        assert!(in_scope(r"d:\", &scope, &env));
+        assert!(!in_scope(r"c:\projects", &scope, &env));
     }
 }

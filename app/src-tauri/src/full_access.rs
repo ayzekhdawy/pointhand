@@ -308,8 +308,16 @@ fn workspace() -> Result<String, String> {
 }
 
 /// Runs the worker's run_command through the add-on. risk is the app's own
-/// classification; the worker already asked the user for R2, so an R2 run
-/// carries a confirmation token.
+/// classification (with the user's Settings → Shell scope and lists); the
+/// worker already asked the user for R2. The add-on judges with the default
+/// scope and no lists, so a run also carries a confirmation token when the
+/// add-on would ask but the user's own settings allow it.
+/// Whether a run needs a token: the app approved it (R2 asked, or R0/R1
+/// through the user's settings) and the add-on would otherwise ask.
+fn needs_token(app: Risk, addon: Risk) -> bool {
+    app == Risk::R2 || (addon == Risk::R2 && app != Risk::R3)
+}
+
 pub async fn run_for_task(args: &Value, risk: Risk) -> Result<String, String> {
     let client = state().lock().await.client.clone().filter(|c| c.alive()).ok_or(
         "full_access_off: Full Access is not connected. Tell the user it can be turned on in Settings → Full access, or do the work with the mouse and keyboard.",
@@ -330,7 +338,10 @@ pub async fn run_for_task(args: &Value, risk: Risk) -> Result<String, String> {
     };
     let timeout = args["timeout_s"].as_u64().unwrap_or(120).clamp(1, 1800);
     let mut msg = json!({ "command": command, "shell": shell, "cwd": cwd, "timeout_s": timeout });
-    let approved = risk == Risk::R2;
+    let approved = needs_token(
+        risk,
+        pointhand_fullaccess::gate::classify(&command, &cwd).risk,
+    );
     if approved {
         msg["token"] = client.token(&command, &cwd, None).to_json();
     }
@@ -444,6 +455,19 @@ pub async fn run_for_task(args: &Value, risk: Risk) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn token_follows_the_app_decision_and_the_addon_rules() {
+        assert!(needs_token(Risk::R2, Risk::R2));
+        assert!(needs_token(Risk::R2, Risk::R0));
+        assert!(
+            needs_token(Risk::R1, Risk::R2),
+            "allowed in Settings, add-on would ask"
+        );
+        assert!(!needs_token(Risk::R1, Risk::R1));
+        assert!(!needs_token(Risk::R0, Risk::R0));
+        assert!(!needs_token(Risk::R3, Risk::R2));
+    }
     use super::*;
 
     #[test]

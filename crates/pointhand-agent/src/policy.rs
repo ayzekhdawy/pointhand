@@ -78,6 +78,8 @@ pub struct ActionContext {
     /// Folders where native file tools may change files without asking;
     /// None means the default PointHand Workspace folder.
     pub scope: Option<crate::paths::Scope>,
+    /// The user's always-allowed and blocked shell commands (Settings → Shell).
+    pub shell_lists: Option<crate::shell::ShellLists>,
 }
 
 #[derive(Deserialize)]
@@ -256,12 +258,8 @@ impl Policy {
             let command = args.get("command").and_then(Value::as_str).unwrap_or("");
             let root = scope.roots.first().cloned().unwrap_or_default();
             let cwd = args.get("cwd").and_then(Value::as_str).unwrap_or(&root);
-            return crate::shell::classify_command(
-                command,
-                cwd,
-                &scope,
-                &crate::shell::ShellLists::default(),
-            );
+            let lists = ctx.shell_lists.clone().unwrap_or_default();
+            return crate::shell::classify_command(command, cwd, &scope, &lists);
         }
         if tools::is_worker_tool(tool) || tools::is_read_only(tool) {
             return Decision::new(Risk::R0, "read", "Reads the screen or talks to you");
@@ -770,5 +768,21 @@ mod tests {
             .risk,
             Risk::R2
         );
+    }
+
+    #[test]
+    fn shell_lists_from_settings_are_used() {
+        let p = Policy::standard();
+        let ctx = ActionContext {
+            shell_lists: Some(crate::shell::ShellLists {
+                allow: vec![],
+                deny: vec!["git status*".into()],
+            }),
+            ..Default::default()
+        };
+        let args = serde_json::json!({"command": "git status"});
+        assert_eq!(p.classify("run_command", &args, &ctx).risk, Risk::R3);
+        let plain = p.classify("run_command", &args, &ActionContext::default());
+        assert_eq!(plain.risk, Risk::R0);
     }
 }

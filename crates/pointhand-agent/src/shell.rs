@@ -389,7 +389,7 @@ fn split(toks: Vec<Tok>) -> Vec<Vec<Simple>> {
 /// Commands the user approved forever, each for one folder, and patterns the
 /// user always refuses. Only the user edits these (Settings); nothing read
 /// from a page, file or command output can add entries.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, serde::Serialize)]
 pub struct ShellLists {
     #[serde(default)]
     pub allow: Vec<AllowEntry>,
@@ -398,7 +398,7 @@ pub struct ShellLists {
     pub deny: Vec<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, serde::Serialize)]
 pub struct AllowEntry {
     pub command: String,
     pub folder: String,

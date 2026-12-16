@@ -67,6 +67,16 @@ fn parse_state(s: &str) -> TaskState {
     serde_json::from_value(Value::String(s.to_string())).unwrap_or(TaskState::Failed)
 }
 
+/// The policy context for shell commands: the scope and lists from
+/// Settings → Shell.
+fn shell_context() -> ActionContext {
+    ActionContext {
+        scope: Some(crate::shell_settings::scope()),
+        shell_lists: Some(crate::shell_settings::lists()),
+        ..Default::default()
+    }
+}
+
 impl SqliteBoard {
     /// Creates the tables. Tasks that were still open when the app last
     /// closed are marked cancelled: their worker is gone.
@@ -417,7 +427,8 @@ impl Executor for HostExecutor {
             }),
             element,
             allow_list: None,
-            scope: None,
+            scope: Some(crate::shell_settings::scope()),
+            shell_lists: Some(crate::shell_settings::lists()),
         }
     }
 
@@ -436,7 +447,7 @@ impl Executor for HostExecutor {
                 o.remove("window_id");
             }
             let risk = pointhand_agent::policy::Policy::standard()
-                .classify(tool, &args, &ActionContext::default())
+                .classify(tool, &args, &shell_context())
                 .risk;
             return crate::full_access::run_for_task(&args, risk).await;
         }
@@ -445,12 +456,8 @@ impl Executor for HostExecutor {
         let started = std::time::Instant::now();
         let result = host(tool, args).await.map(compact_result);
         if let Some(a) = logged {
-            let risk = pointhand_agent::paths::classify(
-                tool,
-                &a,
-                &pointhand_agent::paths::Scope::default(),
-            )
-            .risk;
+            let risk =
+                pointhand_agent::paths::classify(tool, &a, &crate::shell_settings::scope()).risk;
             let ms = started.elapsed().as_millis() as u64;
             if let Some(e) = crate::command_log::native_entry(tool, &a, risk, result.is_ok(), ms) {
                 crate::command_log::log(&e);
