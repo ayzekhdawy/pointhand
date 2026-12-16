@@ -39,6 +39,11 @@ pub trait Executor: Send + Sync {
     fn user_idle_ms(&self) -> u64 {
         u64::MAX
     }
+    /// An Android phone for the phone_* tools, when adb is available. None
+    /// (the default) leaves the phone tools out of the worker's table.
+    fn phone(&self) -> Option<pointhand_phone::Phone<Box<dyn pointhand_phone::AdbRunner>>> {
+        None
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -179,7 +184,10 @@ impl<P: StepProvider, E: Executor, U: UserChannel> Worker<'_, P, E, U> {
         let mut turns: Vec<Turn> = Vec::new();
         let system = self.config.system_prompt();
         let mut failures = 0usize;
-        let table = tools::table();
+        let mut table = tools::table();
+        if self.exec.phone().is_some() {
+            table.extend(tools::phone_specs());
+        }
         let mut pending_result: Option<Part> = None;
 
         for _ in 0..self.config.max_steps {
@@ -295,6 +303,110 @@ impl<P: StepProvider, E: Executor, U: UserChannel> Worker<'_, P, E, U> {
         (Outcome::StepLimit, records)
     }
 
+    /// A phone_* call: judged by the phone policy, R2 on the usual card,
+    /// adb work off the async threads. Phone actions never need the
+    /// desktop's foreground lease.
+    async fn handle_phone(
+        &self,
+        name: &str,
+        args: &Value,
+        cancel: &CancellationToken,
+    ) -> (Handled, bool) {
+        use crate::phone_tools::{act, refusal, text_reply, Plan, PlanEnv};
+        if self.exec.phone().is_none() {
+            return (
+                Handled::Reply(
+                    "No phone tools: adb is not available (Settings → Phones).".into(),
+                    "no_phone",
+                ),
+                false,
+            );
+        }
+        let choices = crate::user_policy::UserPolicy::load();
+        let env = PlanEnv {
+            autonomy: choices.autonomy,
+            dev: choices.dev(),
+            blocked_packages: choices.phone.blocked_packages.clone(),
+        };
+        let first = match plan_phone(self.exec.phone(), name, args, &env).await {
+            Ok(Plan::Read(v)) => return (Handled::Reply(text_reply(v), "phone_read"), true),
+            Ok(Plan::Act(p)) => p,
+            Err(e) => return (Handled::Reply(format!("Failed: {e}"), "failed"), false),
+        };
+        match first.decision.risk {
+            Risk::R3 => {
+                return (
+                    Handled::Reply(
+                        format!(
+                            "Refused: {} Do not try another way.",
+                            refusal(&first.decision)
+                        ),
+                        "refused",
+                    ),
+                    false,
+                )
+            }
+            Risk::R2 => {
+                let verdict = self
+                    .user
+                    .confirm(ConfirmationRequest {
+                        action: format!("Phone: {}", first.what),
+                        reason: first.decision.reason.clone(),
+                        target: crate::confirm::TargetSnapshot {
+                            window_id: None,
+                            process: first.app.clone(),
+                            title: format!("Phone {}", first.serial),
+                            element_name: first.target.as_ref().map(|t| t.name.clone()),
+                        },
+                        card_target: None,
+                    })
+                    .await;
+                if cancel.is_cancelled() {
+                    return (Handled::Finish(Outcome::Cancelled), true);
+                }
+                if verdict != Verdict::Approved {
+                    return (
+                        Handled::Reply("The user declined. Do not do this.".into(), "declined"),
+                        true,
+                    );
+                }
+                // Re-check the phone right before acting.
+                match plan_phone(self.exec.phone(), name, args, &env).await {
+                    Ok(Plan::Act(now)) if first.same_target(&now) => {}
+                    _ => {
+                        return (
+                            Handled::Reply(
+                                "Not done: the phone's screen changed after the user approved."
+                                    .into(),
+                                "target_changed",
+                            ),
+                            false,
+                        )
+                    }
+                }
+            }
+            Risk::R0 | Risk::R1 => {}
+        }
+        if cancel.is_cancelled() {
+            return (Handled::Finish(Outcome::Cancelled), true);
+        }
+        let Some(phone) = self.exec.phone() else {
+            return (
+                Handled::Reply("Failed: the phone went away.".into(), "failed"),
+                false,
+            );
+        };
+        let p = first.clone();
+        let done = tokio::task::spawn_blocking(move || act(&phone, &p))
+            .await
+            .map_err(|e| e.to_string())
+            .and_then(|r| r);
+        match done {
+            Ok(v) => (Handled::Reply(text_reply(v), "phone_done"), true),
+            Err(e) => (Handled::Reply(format!("Failed: {e}"), "failed"), false),
+        }
+    }
+
     async fn handle(
         &self,
         name: &str,
@@ -356,6 +468,9 @@ impl<P: StepProvider, E: Executor, U: UserChannel> Worker<'_, P, E, U> {
                 };
             }
             _ => {}
+        }
+        if crate::phone_tools::WORKER_PHONE_TOOLS.contains(&name) {
+            return self.handle_phone(name, args, cancel).await;
         }
         if !tools::WORKER_DESKTOP_TOOLS.contains(&name) {
             return (
@@ -482,6 +597,20 @@ impl<P: StepProvider, E: Executor, U: UserChannel> Worker<'_, P, E, U> {
     }
 }
 
+/// Judges a phone call off the async threads (adb blocks).
+async fn plan_phone(
+    phone: Option<pointhand_phone::Phone<Box<dyn pointhand_phone::AdbRunner>>>,
+    name: &str,
+    args: &Value,
+    env: &crate::phone_tools::PlanEnv,
+) -> Result<crate::phone_tools::Plan, String> {
+    let phone = phone.ok_or("adb is not available (Settings → Phones)")?;
+    let (name, args, env) = (name.to_string(), args.clone(), env.clone());
+    tokio::task::spawn_blocking(move || crate::phone_tools::plan_tool(&phone, &name, &args, &env))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 enum Handled {
     Reply(String, &'static str),
     Finish(Outcome),
@@ -574,6 +703,20 @@ mod tests {
         fail: bool,
         switch_after_confirm: bool,
         observed: Mutex<u32>,
+        adb: Option<std::sync::Arc<pointhand_phone::fake::FakeAdb>>,
+    }
+
+    /// Lets every phone() call share one fake adb, so the test can read the
+    /// calls afterwards.
+    struct SharedAdb(std::sync::Arc<pointhand_phone::fake::FakeAdb>);
+    impl pointhand_phone::AdbRunner for SharedAdb {
+        fn run(
+            &self,
+            args: &[String],
+            timeout: std::time::Duration,
+        ) -> pointhand_phone::Result<pointhand_phone::AdbOutput> {
+            self.0.run(args, timeout)
+        }
     }
     impl Desk {
         fn new(process: &str) -> Self {
@@ -595,6 +738,7 @@ mod tests {
                 fail: false,
                 switch_after_confirm: false,
                 observed: Mutex::new(0),
+                adb: None,
             }
         }
     }
@@ -662,6 +806,13 @@ mod tests {
         async fn focus(&self) -> FocusState {
             self.focus.clone()
         }
+        fn phone(&self) -> Option<pointhand_phone::Phone<Box<dyn pointhand_phone::AdbRunner>>> {
+            self.adb.as_ref().map(|a| {
+                pointhand_phone::Phone::new(
+                    Box::new(SharedAdb(a.clone())) as Box<dyn pointhand_phone::AdbRunner>
+                )
+            })
+        }
     }
 
     struct User {
@@ -709,6 +860,116 @@ mod tests {
             config: WorkerConfig::default(),
         };
         w.run(&CancellationToken::new()).await
+    }
+
+    fn phone_desk(adb: pointhand_phone::fake::FakeAdb) -> Desk {
+        let mut desk = Desk::new("notepad.exe");
+        desk.adb = Some(std::sync::Arc::new(adb));
+        desk
+    }
+
+    fn banking() -> pointhand_phone::fake::FakeAdb {
+        pointhand_phone::fake::FakeAdb::one_phone().respond(
+            "dumpsys window",
+            "mCurrentFocus=Window{1 u0 com.garanti.cepsubesi/.Main}\n",
+        )
+    }
+
+    #[tokio::test]
+    async fn phone_reads_run_and_screenshots_stay_out_of_the_text() {
+        let desk = phone_desk(pointhand_phone::fake::FakeAdb::one_phone());
+        let user = User::new(Verdict::Rejected);
+        let (_, rec) = run(
+            "telefona bak",
+            vec![
+                tool("phone_screenshot", json!({})),
+                tool("phone_get_elements", json!({})),
+                tool("done", json!({ "summary": "x" })),
+            ],
+            &desk,
+            &user,
+        )
+        .await;
+        assert_eq!(rec[0].result, "phone_read");
+        assert_eq!(rec[1].result, "phone_read");
+        assert_eq!(*user.confirms.lock().unwrap(), 0);
+        assert!(desk.adb.as_ref().unwrap().shell_calls().is_empty());
+        assert!(desk.executed.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn phone_password_field_is_refused_without_a_card() {
+        let desk = phone_desk(pointhand_phone::fake::FakeAdb::one_phone());
+        let user = User::new(Verdict::Approved);
+        let (_, rec) = run(
+            "x",
+            vec![
+                tool("phone_tap", json!({ "x": 300, "y": 1500 })),
+                tool("done", json!({ "summary": "x" })),
+            ],
+            &desk,
+            &user,
+        )
+        .await;
+        assert_eq!(rec[0].result, "refused");
+        assert_eq!(*user.confirms.lock().unwrap(), 0);
+        assert!(desk.adb.as_ref().unwrap().shell_calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn phone_banking_asks_and_declined_does_nothing() {
+        let desk = phone_desk(banking());
+        let user = User::new(Verdict::Rejected);
+        let (_, rec) = run(
+            "kaydır",
+            vec![
+                tool("phone_swipe", json!({ "direction": "up" })),
+                tool("done", json!({ "summary": "x", "success": false })),
+            ],
+            &desk,
+            &user,
+        )
+        .await;
+        assert_eq!(rec[0].result, "declined");
+        assert_eq!(*user.confirms.lock().unwrap(), 1);
+        assert!(desk.adb.as_ref().unwrap().shell_calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn phone_banking_approved_runs_once() {
+        let desk = phone_desk(banking());
+        let user = User::new(Verdict::Approved);
+        let (_, rec) = run(
+            "kaydır",
+            vec![
+                tool("phone_swipe", json!({ "direction": "up" })),
+                tool("done", json!({ "summary": "x" })),
+            ],
+            &desk,
+            &user,
+        )
+        .await;
+        assert_eq!(rec[0].result, "phone_done");
+        let calls = desk.adb.as_ref().unwrap().shell_calls();
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        assert!(calls[0].starts_with("input swipe"), "{calls:?}");
+    }
+
+    #[tokio::test]
+    async fn phone_tools_without_adb_say_so() {
+        let desk = Desk::new("notepad.exe");
+        let user = User::new(Verdict::Approved);
+        let (_, rec) = run(
+            "x",
+            vec![
+                tool("phone_screenshot", json!({})),
+                tool("done", json!({ "summary": "x" })),
+            ],
+            &desk,
+            &user,
+        )
+        .await;
+        assert_eq!(rec[0].result, "no_phone");
     }
 
     #[tokio::test]

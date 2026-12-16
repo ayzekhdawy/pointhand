@@ -791,6 +791,9 @@ impl<E: Executor> Executor for ScheduledExecutor<E> {
     fn takeovers(&self) -> u64 {
         self.inner.takeovers()
     }
+    fn phone(&self) -> Option<pointhand_phone::Phone<Box<dyn pointhand_phone::AdbRunner>>> {
+        self.inner.phone()
+    }
     fn user_idle_ms(&self) -> u64 {
         self.inner.user_idle_ms()
     }

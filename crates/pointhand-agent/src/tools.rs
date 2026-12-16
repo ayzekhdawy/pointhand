@@ -148,6 +148,16 @@ pub fn shell_tool() -> ToolSpec {
     )
 }
 
+/// The phone tools the worker gets when a phone layer is available, exactly
+/// as the MCP server publishes them.
+pub fn phone_specs() -> Vec<ToolSpec> {
+    let all = mcp_tools();
+    crate::phone_tools::WORKER_PHONE_TOOLS
+        .iter()
+        .filter_map(|n| all.iter().find(|t| t.name == *n).cloned())
+        .collect()
+}
+
 /// The worker's table: the desktop tools above, then the worker tools.
 pub fn table() -> Vec<ToolSpec> {
     table_with(shell_available())
@@ -235,6 +245,7 @@ pub fn needs(name: &str, args: &Value) -> Needs {
         || is_read_only(name)
         || crate::paths::is_system_tool(name)
         || name == "run_command"
+        || crate::phone::is_phone_tool(name)
     {
         return Needs::None;
     }
@@ -261,6 +272,16 @@ mod tests {
             table().len(),
             WORKER_DESKTOP_TOOLS.len() + 4 + crate::paths::SYSTEM_TOOLS.len()
         );
+    }
+
+    #[test]
+    fn phone_tools_come_from_the_mcp_server_and_need_no_desktop_input() {
+        let specs = phone_specs();
+        assert_eq!(specs.len(), crate::phone_tools::WORKER_PHONE_TOOLS.len());
+        for s in &specs {
+            assert_eq!(needs(&s.name, &json!({})), Needs::None, "{}", s.name);
+            assert!(!WORKER_DESKTOP_TOOLS.contains(&s.name.as_str()));
+        }
     }
 
     #[test]

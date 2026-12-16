@@ -136,13 +136,75 @@ fn describe(tool: &str, args: &Value, target: Option<&Target>) -> String {
     }
 }
 
-/// Runs one phone tool call and returns its JSON result, or a refusal.
-pub fn run_tool<R: AdbRunner>(
+/// The owner's choices a phone call is judged with.
+#[derive(Clone, Debug, Default)]
+pub struct PlanEnv {
+    pub autonomy: Autonomy,
+    pub dev: DevSwitches,
+    pub blocked_packages: Vec<String>,
+}
+
+impl ToolEnv<'_> {
+    fn plan_env(&self) -> PlanEnv {
+        PlanEnv {
+            autonomy: self.autonomy,
+            dev: self.dev,
+            blocked_packages: self.blocked_packages.clone(),
+        }
+    }
+}
+
+/// An action, judged and ready to run.
+#[derive(Clone, Debug)]
+pub struct Planned {
+    pub tool: String,
+    pub args: Value,
+    pub serial: String,
+    /// The app in front ("" when unknown).
+    pub app: String,
+    pub target: Option<Target>,
+    pub point: Option<(i64, i64)>,
+    pub decision: Decision,
+    /// The action in words, for the card, the caption and the log.
+    pub what: String,
+}
+
+impl Planned {
+    /// The confirmation text for an R2 action.
+    pub fn confirm_text(&self, asker: &str) -> String {
+        let app = if self.app.is_empty() {
+            "the phone"
+        } else {
+            self.app.as_str()
+        };
+        format!(
+            "{asker} wants to {} in {app} on phone {}.\n\nWhy PointHand asks: {}\n\nAllow it? (No is the default. No answer means no.)\n\nTelefonda bu işlem yapılsın mı?",
+            self.what, self.serial, self.decision.reason
+        )
+    }
+
+    /// Whether the phone still shows what the user approved.
+    pub fn same_target(&self, now: &Planned) -> bool {
+        self.app == now.app
+            && self.target.as_ref().map(|t| &t.name) == now.target.as_ref().map(|t| &t.name)
+            && self.decision.rule == now.decision.rule
+    }
+}
+
+/// A read's result, or an action to judge and run.
+#[derive(Clone, Debug)]
+pub enum Plan {
+    Read(Value),
+    Act(Box<Planned>),
+}
+
+/// Reads run here; actions are judged (nothing is done on the phone yet).
+pub fn plan_tool<R: AdbRunner>(
     phone: &Phone<R>,
     tool: &str,
     args: &Value,
-    env: &ToolEnv,
-) -> Result<Value, String> {
+    env: &PlanEnv,
+) -> Result<Plan, String> {
     if tool == "phone_list_devices" {
         let devices = phone.devices().map_err(err)?;
         let list: Vec<Value> = devices
@@ -168,7 +230,7 @@ pub fn run_tool<R: AdbRunner>(
         if devices.is_empty() {
             out["next"] = Value::from(PhoneError::NoDevice.to_string());
         }
-        return Ok(out);
+        return Ok(Plan::Read(out));
     }
 
     let serial = phone.resolve(str_arg(args, "serial")).map_err(err)?;
@@ -177,14 +239,14 @@ pub fn run_tool<R: AdbRunner>(
         "phone_screenshot" => {
             let shot = phone.screenshot(&serial).map_err(err)?;
             let fg = phone.foreground(&serial).unwrap_or_default();
-            return Ok(json!({
+            return Ok(Plan::Read(json!({
                 "serial": serial,
                 "app": fg.package,
                 "width": shot.width,
                 "height": shot.height,
                 "note": "x and y for phone_tap are pixels of this picture",
                 "screenshot": { "png_base64": shot.base64(), "width": shot.width, "height": shot.height },
-            }));
+            })));
         }
         "phone_get_elements" => {
             let nodes = phone.ui_tree(&serial).map_err(err)?;
@@ -194,12 +256,14 @@ pub fn run_tool<R: AdbRunner>(
                 .take(300)
                 .map(element_json)
                 .collect();
-            return Ok(json!({ "serial": serial, "app": fg.package, "elements": list }));
+            return Ok(Plan::Read(
+                json!({ "serial": serial, "app": fg.package, "elements": list }),
+            ));
         }
         "phone_list_apps" => {
             let all = args.get("all").and_then(Value::as_bool).unwrap_or(false);
             let apps = phone.packages(&serial, all).map_err(err)?;
-            return Ok(json!({ "serial": serial, "apps": apps }));
+            return Ok(Plan::Read(json!({ "serial": serial, "apps": apps })));
         }
         _ => {}
     }
@@ -238,7 +302,6 @@ pub fn run_tool<R: AdbRunner>(
         (_, Some(n), Some((x, y))) => ui::target_at(n, x, y),
         _ => None,
     };
-
     let ctx = PhoneContext {
         foreground: foreground.clone(),
         target: target.clone(),
@@ -248,56 +311,43 @@ pub fn run_tool<R: AdbRunner>(
     };
     let decision = policy().classify(tool, args, &ctx);
     let what = describe(tool, args, target.as_ref());
-    let device = serial.clone();
     eprintln!(
-        "pointhand phone: {tool} on {device}: {} {} ({})",
+        "pointhand phone: {tool} on {serial}: {} {} ({})",
         risk_name(decision.risk),
         decision.rule,
         what
     );
-    match decision.risk {
-        Risk::R3 => {
-            return Err(format!(
-                "refused: {}. Nothing was done on the phone.",
-                decision.reason
-            ))
-        }
-        Risk::R2 => {
-            let app = foreground
-                .as_ref()
-                .map(|f| f.package.as_str())
-                .filter(|p| !p.is_empty())
-                .unwrap_or("the phone");
-            let text = format!(
-                "{} wants to {what} in {app} on phone {device}.\n\nWhy PointHand asks: {}\n\nAllow it? (No is the default. No answer means no.)\n\nTelefonda bu işlem yapılsın mı?",
-                env.asker, decision.reason
-            );
-            match (env.confirm)(&text) {
-                Answer::Yes => {}
-                Answer::No => return Err("rejected_by_user: the user said no. Nothing was done on the phone.".into()),
-                Answer::TimedOut => {
-                    return Err("confirmation_timeout: nobody answered the confirmation. Nothing was done on the phone.".into())
-                }
-                Answer::Stopped => return Err("stopped: PointHand was stopped. Nothing was done on the phone.".into()),
-            }
-        }
-        Risk::R0 | Risk::R1 => {}
-    }
+    Ok(Plan::Act(Box::new(Planned {
+        tool: tool.to_string(),
+        args: args.clone(),
+        serial,
+        app: foreground.map(|f| f.package).unwrap_or_default(),
+        target,
+        point,
+        decision,
+        what,
+    })))
+}
 
-    match tool {
+/// Does a planned action on the phone. The caller has already refused R3
+/// and asked the user about R2.
+pub fn act<R: AdbRunner>(phone: &Phone<R>, p: &Planned) -> Result<Value, String> {
+    let serial = p.serial.as_str();
+    let args = &p.args;
+    match p.tool.as_str() {
         "phone_tap" => {
-            let (x, y) = point.expect("point");
-            phone.tap(&serial, x, y).map_err(err)?;
+            let (x, y) = p.point.ok_or("no point to tap")?;
+            phone.tap(serial, x, y).map_err(err)?;
         }
         "phone_long_press" => {
-            let (x, y) = point.expect("point");
+            let (x, y) = p.point.ok_or("no point to press")?;
             let ms = int_arg(args, "ms").unwrap_or(700).clamp(300, 5_000) as u32;
-            phone.long_press(&serial, x, y, ms).map_err(err)?;
+            phone.long_press(serial, x, y, ms).map_err(err)?;
         }
         "phone_swipe" => {
             if let Some(dir) = str_arg(args, "direction") {
-                let (w, h) = phone.screen_size(&serial).map_err(err)?;
-                phone.swipe_direction(&serial, dir, w, h).map_err(err)?;
+                let (w, h) = phone.screen_size(serial).map_err(err)?;
+                phone.swipe_direction(serial, dir, w, h).map_err(err)?;
             } else {
                 let get = |k: &str| {
                     int_arg(args, k).ok_or_else(|| {
@@ -307,7 +357,7 @@ pub fn run_tool<R: AdbRunner>(
                 let ms = int_arg(args, "ms").unwrap_or(300).clamp(50, 5_000) as u32;
                 phone
                     .swipe(
-                        &serial,
+                        serial,
                         (get("x")?, get("y")?),
                         (get("to_x")?, get("to_y")?),
                         ms,
@@ -320,34 +370,99 @@ pub fn run_tool<R: AdbRunner>(
             if text.is_empty() {
                 return Err("text is empty".into());
             }
-            phone.type_text(&serial, text).map_err(err)?;
+            phone.type_text(serial, text).map_err(err)?;
         }
         "phone_key" => {
             phone
-                .key(&serial, str_arg(args, "key").unwrap_or(""))
+                .key(serial, str_arg(args, "key").unwrap_or(""))
                 .map_err(err)?;
         }
         "phone_launch_app" => {
             phone
-                .launch(&serial, str_arg(args, "package").unwrap_or(""))
+                .launch(serial, str_arg(args, "package").unwrap_or(""))
                 .map_err(err)?;
         }
-        _ => unreachable!("checked above"),
+        other => return Err(format!("{other} is not a phone action")),
     }
     let mut out = json!({
         "ok": true,
         "serial": serial,
-        "did": what,
-        "decision": decision_json(&decision),
+        "did": p.what,
+        "decision": decision_json(&p.decision),
     });
-    if decision.reason.starts_with("Fluid") {
-        out["caption"] = Value::from(format!("PointHand: {what}"));
+    if p.decision.reason.starts_with("Fluid") {
+        out["caption"] = Value::from(format!("PointHand: {}", p.what));
     }
-    if let Some((x, y)) = point {
+    if let Some((x, y)) = p.point {
         out["x"] = Value::from(x);
         out["y"] = Value::from(y);
     }
     Ok(out)
+}
+
+/// The refusal text for an R3 decision.
+pub fn refusal(d: &Decision) -> String {
+    format!("refused: {}. Nothing was done on the phone.", d.reason)
+}
+
+/// Phone tools the in-app worker gets (phone_task stays with MCP clients).
+pub const WORKER_PHONE_TOOLS: &[&str] = &[
+    "phone_list_devices",
+    "phone_screenshot",
+    "phone_get_elements",
+    "phone_list_apps",
+    "phone_tap",
+    "phone_long_press",
+    "phone_swipe",
+    "phone_type",
+    "phone_key",
+    "phone_launch_app",
+];
+
+/// A result as text for a model that reads text only: the picture is left out.
+pub fn text_reply(mut v: Value) -> String {
+    if let Some(shot) = v.get_mut("screenshot").and_then(Value::as_object_mut) {
+        shot.remove("png_base64");
+        if let Some(o) = v.as_object_mut() {
+            o.insert(
+                "note".into(),
+                Value::from(
+                    "The picture is not shown here; read the screen with phone_get_elements.",
+                ),
+            );
+        }
+    }
+    v.to_string()
+}
+
+/// Runs one phone tool call and returns its JSON result, or a refusal.
+pub fn run_tool<R: AdbRunner>(
+    phone: &Phone<R>,
+    tool: &str,
+    args: &Value,
+    env: &ToolEnv,
+) -> Result<Value, String> {
+    let p = match plan_tool(phone, tool, args, &env.plan_env())? {
+        Plan::Read(v) => return Ok(v),
+        Plan::Act(p) => p,
+    };
+    match p.decision.risk {
+        Risk::R3 => return Err(refusal(&p.decision)),
+        Risk::R2 => match (env.confirm)(&p.confirm_text(env.asker)) {
+            Answer::Yes => {}
+            Answer::No => {
+                return Err("rejected_by_user: the user said no. Nothing was done on the phone.".into())
+            }
+            Answer::TimedOut => {
+                return Err("confirmation_timeout: nobody answered the confirmation. Nothing was done on the phone.".into())
+            }
+            Answer::Stopped => {
+                return Err("stopped: PointHand was stopped. Nothing was done on the phone.".into())
+            }
+        },
+        Risk::R0 | Risk::R1 => {}
+    }
+    act(phone, &p)
 }
 
 /// Manina's run mode for a phone task the policy allowed: "ask" does nothing

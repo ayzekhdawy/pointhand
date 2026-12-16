@@ -29,6 +29,12 @@ pub trait AdbRunner: Send + Sync {
     fn run(&self, args: &[String], timeout: Duration) -> Result<AdbOutput>;
 }
 
+impl AdbRunner for Box<dyn AdbRunner> {
+    fn run(&self, args: &[String], timeout: Duration) -> Result<AdbOutput> {
+        (**self).run(args, timeout)
+    }
+}
+
 /// The environment adb discovery reads, so tests can supply their own.
 pub trait Env {
     fn var(&self, name: &str) -> Option<String>;

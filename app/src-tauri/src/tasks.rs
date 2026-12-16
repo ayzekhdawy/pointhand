@@ -602,6 +602,18 @@ impl Executor for HostExecutor {
         crate::pointhand_bridge::user_idle_ms()
     }
 
+    /// Android phones over adb (Settings → Phones), unless POINTHAND_PHONE=off
+    /// or no adb was found.
+    fn phone(&self) -> Option<pointhand_phone::Phone<Box<dyn pointhand_phone::AdbRunner>>> {
+        if std::env::var("POINTHAND_PHONE").is_ok_and(|v| v.eq_ignore_ascii_case("off")) {
+            return None;
+        }
+        let adb = pointhand_phone::ProcessAdb::locate().ok()?;
+        Some(pointhand_phone::Phone::new(
+            Box::new(adb) as Box<dyn pointhand_phone::AdbRunner>
+        ))
+    }
+
     async fn focus(&self) -> FocusState {
         let Ok(list) = host("list_windows", json!({})).await else {
             return parse_focus(None, "", None);
