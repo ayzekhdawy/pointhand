@@ -66,6 +66,7 @@ mod memories;
 mod live_stream;
 #[cfg(target_os = "windows")]
 mod autostart;
+mod store_flavor;
 
 mod gateway;
 #[cfg(target_os = "windows")]
@@ -894,6 +895,10 @@ pub fn run() {
                     Err(e) => eprintln!("pointhand: phone settings unavailable: {e}"),
                 }
                 match database::open_database(&app_data_dir) {
+                    Ok(conn) => store_flavor::init(conn),
+                    Err(e) => eprintln!("pointhand: Store settings unavailable: {e}"),
+                }
+                match database::open_database(&app_data_dir) {
                     Ok(conn) => hotkeys::init(conn),
                     Err(e) => eprintln!("pointhand: shortcut settings unavailable: {e}"),
                 }
@@ -1110,6 +1115,8 @@ pub fn run() {
             first_run::local_model_advice,
             first_run::open_url,
             uninstall::prepare_uninstall,
+            store_flavor::borderless_capture_status,
+            store_flavor::borderless_capture_answer,
             integrations::integrations_status,
             integrations::integration_connect,
             integrations::integration_disconnect,

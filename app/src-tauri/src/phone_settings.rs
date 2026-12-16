@@ -120,7 +120,7 @@ fn status_now() -> PhoneStatus {
         error,
         manina: pointhand_phone::manina::locate_manina().map(|p| p.display().to_string()),
         blocked_packages: current().blocked_packages,
-        can_download: crate::updater::channel() != "store",
+        can_download: !crate::store_flavor::is_store(),
         platform_tools_url: PLATFORM_TOOLS_URL,
         platform_tools_terms: PLATFORM_TOOLS_TERMS,
     }
@@ -206,7 +206,7 @@ pub async fn phone_download_platform_tools(accepted_terms: bool) -> Result<Phone
     if !accepted_terms {
         return Err("Accept Google's terms for Android SDK Platform-Tools first".into());
     }
-    if crate::updater::channel() == "store" {
+    if crate::store_flavor::is_store() {
         return Err(
             "The Store edition does not download programs: install Android platform-tools yourself"
                 .into(),
