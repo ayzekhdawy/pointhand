@@ -55,47 +55,95 @@ fn host_of(url: &str) -> String {
         .to_string()
 }
 
-/// What PointHand is doing, in a few words, without typed text.
-pub fn caption(tool: &str, args: &Value, element: Option<&ElementInfo>) -> String {
-    let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("");
-    let target = element
-        .filter(|e| !e.is_password && !e.name.trim().is_empty())
-        .map(|e| format!(" \"{}\"", short(&e.name)))
-        .unwrap_or_default();
-    let text = match tool {
-        "click" => format!("Clicking{target}"),
-        "perform_secondary_action" => format!("Using{target}"),
-        "set_value" | "type_text" => {
-            let n = s("text").chars().count().max(s("value").chars().count());
-            format!(
-                "Typing {n} characters{}",
-                if target.is_empty() {
-                    String::new()
-                } else {
-                    format!(" into{target}")
-                }
-            )
-        }
-        "press_key" => format!("Pressing {}", short(s("key"))),
-        "scroll" => format!("Scrolling{target}"),
-        "drag" => "Dragging".to_string(),
-        "launch_app" => format!("Opening {}", short(s("app"))),
-        "activate_window" => "Switching window".to_string(),
-        "open_url" => format!("Opening {}", host_of(s("url"))),
-        "open_path" => format!("Opening {}", short(s("path"))),
-        "fs_write" | "fs_append" => format!("Writing {}", short(s("path"))),
-        "fs_mkdir" => format!("Creating folder {}", short(s("path"))),
-        "fs_copy" => format!("Copying {}", short(s("source"))),
-        "fs_move" => format!("Moving {}", short(s("source"))),
-        other => other.replace('_', " "),
-    };
-    pointhand_agent::shell::mask_command(&text)
+/// A caption in a form the UI can translate: an i18n key (caption.*) with
+/// its variables, plus the English text used for the log and as a fallback.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Caption {
+    pub key: Option<&'static str>,
+    pub vars: Vec<(&'static str, String)>,
+    pub text: String,
 }
 
-pub fn announce(text: &str) {
-    if let Some(app) = APP.get() {
-        let _ = app.emit(CAPTION_EVENT, serde_json::json!({ "text": text }));
+/// What PointHand is doing, in a few words, without typed text.
+pub fn describe(tool: &str, args: &Value, element: Option<&ElementInfo>) -> Caption {
+    let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("");
+    let mask = |v: String| pointhand_agent::shell::mask_command(&v);
+    let target = element
+        .filter(|e| !e.is_password && !e.name.trim().is_empty())
+        .map(|e| mask(short(&e.name)));
+    let with_target = |plain: &'static str, targeted: &'static str, en: &str| match &target {
+        Some(t) => (
+            Some(targeted),
+            vec![("target", t.clone())],
+            format!("{en} \"{t}\""),
+        ),
+        None => (Some(plain), vec![], en.to_string()),
+    };
+    let one = |key: &'static str, var: &'static str, value: String, en: &str| {
+        let v = mask(value);
+        (Some(key), vec![(var, v.clone())], format!("{en} {v}"))
+    };
+    let (key, vars, text) = match tool {
+        "click" => with_target("caption.click", "caption.clickTarget", "Clicking"),
+        "perform_secondary_action" => with_target("caption.use", "caption.useTarget", "Using"),
+        "set_value" | "type_text" => {
+            let n = s("text").chars().count().max(s("value").chars().count());
+            match &target {
+                Some(t) => (
+                    Some("caption.typeTarget"),
+                    vec![("n", n.to_string()), ("target", t.clone())],
+                    format!("Typing {n} characters into \"{t}\""),
+                ),
+                None => (
+                    Some("caption.type"),
+                    vec![("n", n.to_string())],
+                    format!("Typing {n} characters"),
+                ),
+            }
+        }
+        "press_key" => one("caption.key", "key", short(s("key")), "Pressing"),
+        "scroll" => with_target("caption.scroll", "caption.scrollTarget", "Scrolling"),
+        "drag" => (Some("caption.drag"), vec![], "Dragging".to_string()),
+        "launch_app" => one("caption.open", "name", short(s("app")), "Opening"),
+        "activate_window" => (
+            Some("caption.switchWindow"),
+            vec![],
+            "Switching window".to_string(),
+        ),
+        "open_url" => one("caption.open", "name", host_of(s("url")), "Opening"),
+        "open_path" => one("caption.open", "name", short(s("path")), "Opening"),
+        "fs_write" | "fs_append" => one("caption.write", "path", short(s("path")), "Writing"),
+        "fs_mkdir" => one("caption.mkdir", "path", short(s("path")), "Creating folder"),
+        "fs_copy" => one("caption.copy", "path", short(s("source")), "Copying"),
+        "fs_move" => one("caption.move", "path", short(s("source")), "Moving"),
+        other => (None, vec![], other.replace('_', " ")),
+    };
+    Caption {
+        key,
+        vars,
+        text: mask(text),
     }
+}
+
+/// The English caption (as the command log records it).
+#[cfg(test)]
+pub fn caption(tool: &str, args: &Value, element: Option<&ElementInfo>) -> String {
+    describe(tool, args, element).text
+}
+
+pub fn announce(caption: &Caption) {
+    if let Some(app) = APP.get() {
+        let _ = app.emit(CAPTION_EVENT, caption_payload(caption));
+    }
+}
+
+fn caption_payload(c: &Caption) -> Value {
+    let vars: serde_json::Map<String, Value> = c
+        .vars
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), Value::String(v.clone())))
+        .collect();
+    serde_json::json!({ "text": c.text, "key": c.key, "vars": vars })
 }
 
 pub fn record(tool: &str, text: &str, risk: Risk, ok: bool, ms: u64) {
@@ -140,6 +188,28 @@ mod tests {
             Some(&el("Password", true)),
         );
         assert_eq!(c, "Typing 7 characters");
+    }
+
+    #[test]
+    fn captions_carry_a_translatable_key() {
+        let c = describe("click", &json!({}), Some(&el("Send", false)));
+        assert_eq!(c.key, Some("caption.clickTarget"));
+        assert_eq!(c.vars, vec![("target", "Send".to_string())]);
+        let c = describe(
+            "type_text",
+            &json!({"text": "secret"}),
+            Some(&el("Pw", true)),
+        );
+        assert_eq!(c.key, Some("caption.type"));
+        assert_eq!(c.vars, vec![("n", "6".to_string())]);
+        let p = caption_payload(&c);
+        assert!(!p.to_string().contains("secret"));
+        let c = describe("launch_app", &json!({"app": "Paint"}), None);
+        assert_eq!(
+            (c.key, c.text.as_str()),
+            (Some("caption.open"), "Opening Paint")
+        );
+        assert_eq!(describe("wait", &json!({}), None).key, None);
     }
 
     #[test]

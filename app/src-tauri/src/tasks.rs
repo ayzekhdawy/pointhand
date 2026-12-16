@@ -470,12 +470,12 @@ impl Executor for HostExecutor {
                 .unwrap()
                 .take()
                 .unwrap_or_else(shell_context);
-            let text = crate::action_log::caption(tool, &args, ctx.element.as_ref());
+            let caption = crate::action_log::describe(tool, &args, ctx.element.as_ref());
             let risk = pointhand_agent::policy::Policy::standard()
                 .classify(tool, &args, &ctx)
                 .risk;
-            crate::action_log::announce(&text);
-            (text, risk)
+            crate::action_log::announce(&caption);
+            (caption.text, risk)
         });
         let started = std::time::Instant::now();
         let result = host(tool, args).await.map(compact_result);

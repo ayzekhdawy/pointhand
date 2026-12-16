@@ -42,6 +42,8 @@ def test_sidecar_cannot_send_inbound_types():
         msg(type="frame", format="jpeg", width=10, height=10, bytes=protocol.MAX_FRAME_BYTES + 1),
         msg(type="config"),
         msg(type="error"),
+        msg(type="control", action="notify"),
+        msg(type="control", action="notify", text="x" * 5000),
     ],
 )
 def test_invalid_messages_are_rejected(raw):
@@ -53,6 +55,7 @@ def test_valid_messages_decode():
     assert decode(msg(type="tool_result", call_id="a", result={"ok": True}))["result"] == {"ok": True}
     assert decode(msg(type="frame", format="jpeg", width=640, height=360, bytes=1000))["bytes"] == 1000
     assert decode(msg(type="control", action="stop_speaking"))["action"] == "stop_speaking"
+    assert decode(msg(type="control", action="notify", text="Task #1 finished"))["text"]
 
 
 def test_oversized_text_is_rejected():

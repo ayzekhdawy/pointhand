@@ -28,4 +28,5 @@ pub mod stream;
 pub mod tools;
 pub mod user_policy;
 pub mod verify;
+pub mod voice;
 pub mod worker;

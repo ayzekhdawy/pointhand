@@ -10,7 +10,7 @@ from typing import Any
 
 from loguru import logger
 from pipecat.audio.vad.silero import SileroVADAnalyzer
-from pipecat.frames.frames import InterruptionFrame
+from pipecat.frames.frames import InterruptionFrame, LLMMessagesAppendFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker, ProcessorUnusablePolicy
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -134,6 +134,14 @@ class Controller:
             session.mic.muted = False
         elif action == "stop_speaking":
             await session.task.queue_frame(InterruptionFrame())
+        elif action == "notify":
+            # PointHand's status report (marked as such in the text); the model
+            # tells the user at this pause.
+            await session.task.queue_frame(
+                LLMMessagesAppendFrame(
+                    messages=[{"role": "user", "content": msg["text"]}], run_llm=True
+                )
+            )
 
     async def on_config(self, msg: dict[str, Any]) -> None:
         await self.config_updates.put(msg)

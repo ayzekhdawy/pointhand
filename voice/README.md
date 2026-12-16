@@ -24,7 +24,7 @@ Text messages are JSON objects with a type and v fields.
 | app -> sidecar | tool_result | call_id, result |
 | sidecar -> app | event | name, data |
 | app -> sidecar | frame | width, height, format = jpeg, bytes; the next binary message is the JPEG |
-| app -> sidecar | control | action: mute, unmute, stop_speaking, shutdown |
+| app -> sidecar | control | action: mute, unmute, stop_speaking, shutdown, notify (with text: a status report to voice at the next pause) |
 
 Events: listening_started, listening_stopped, user_speaking, transcript_partial,
 transcript_final, assistant_speaking, interrupted, session_expiring, error, usage.

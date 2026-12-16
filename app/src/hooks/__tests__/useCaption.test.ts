@@ -24,4 +24,29 @@ describe('useCaption', () => {
       vi.useRealTimers();
     }
   });
+
+  it('translates captions that carry a key', async () => {
+    localStorage.setItem('pointhand.locale', 'tr');
+    try {
+      const { result } = renderHook(() => useCaption());
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      act(() =>
+        emitTauriEvent(CAPTION_EVENT, {
+          text: 'Typing 5 characters into "Subject"',
+          key: 'caption.typeTarget',
+          vars: { n: '5', target: 'Subject' },
+        }),
+      );
+      expect(result.current).toBe('"Subject" alanına 5 karakter yazılıyor');
+      act(() =>
+        emitTauriEvent(CAPTION_EVENT, { text: 'wait', key: 'agent.stop', vars: {} }),
+      );
+      expect(result.current).toBe('wait');
+    } finally {
+      localStorage.removeItem('pointhand.locale');
+    }
+  });
 });

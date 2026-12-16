@@ -1,0 +1,547 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 ayzekhdawy. PointHand.
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{json, Value};
+use tokio::net::TcpStream;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_util::sync::CancellationToken;
+
+use super::front::{BoxFut, FrontHost, MAX_DIRECT_ACTIONS};
+use super::supervisor::ExitFuture;
+use super::*;
+use crate::coordinator::board::MemoryBoard;
+use crate::coordinator::{Coordinator, CoordinatorEvent, Runner, TaskHandle};
+use crate::policy::{ActionContext, ElementInfo, Policy, Risk};
+use crate::worker::Outcome;
+
+#[derive(Default)]
+struct FakeHost {
+    executed: Mutex<Vec<String>>,
+    confirms: AtomicUsize,
+    approve: AtomicBool,
+    password: AtomicBool,
+}
+
+impl FrontHost for FakeHost {
+    fn context(&self, _tool: &str, _args: &Value) -> ActionContext {
+        let mut ctx = ActionContext::default();
+        if self.password.load(Ordering::SeqCst) {
+            ctx.element = Some(ElementInfo {
+                role: "Edit".into(),
+                name: "Password".into(),
+                is_password: true,
+            });
+        }
+        ctx
+    }
+    fn execute(&self, tool: String, _args: Value) -> BoxFut<Result<Value, String>> {
+        self.executed.lock().unwrap().push(tool);
+        Box::pin(async { Ok(json!("done")) })
+    }
+    fn confirm(&self, _tool: String, _args: Value, _reason: String) -> BoxFut<bool> {
+        self.confirms.fetch_add(1, Ordering::SeqCst);
+        let ok = self.approve.load(Ordering::SeqCst);
+        Box::pin(async move { ok })
+    }
+    fn remember(&self, _text: &str) -> u64 {
+        7
+    }
+    fn worker_provider(&self) -> String {
+        "test".into()
+    }
+}
+
+fn coordinator() -> Coordinator {
+    let runner: Runner = Arc::new(|_h: TaskHandle| {
+        Box::pin(async {
+            Outcome::Done {
+                summary: "summed up".into(),
+                success: true,
+            }
+        })
+    });
+    Coordinator::new(Arc::new(MemoryBoard::default()), 2, runner)
+}
+
+fn agent(host: Arc<FakeHost>) -> Arc<FrontAgent> {
+    Arc::new(FrontAgent::with_policy(
+        host,
+        coordinator(),
+        Policy::standard(),
+        false,
+        Duration::from_secs(5),
+    ))
+}
+
+fn risk_of(tool: &str, args: &Value, host: &FakeHost) -> Risk {
+    Policy::standard()
+        .classify(tool, args, &host.context(tool, args))
+        .risk
+}
+
+/// A tool call whose risk under the standard policy is the given one.
+fn call_with(risk: Risk, host: &FakeHost) -> (&'static str, Value) {
+    let candidates: Vec<(&'static str, Value)> = vec![
+        ("list_windows", json!({})),
+        ("scroll", json!({"direction": "down"})),
+        ("click", json!({"x": 10, "y": 10})),
+        ("launch_app", json!({"app": "notepad"})),
+        ("close_window", json!({"window_id": 1})),
+        ("press_key", json!({"key": "alt+f4"})),
+        (
+            "fs_write",
+            json!({"path": "C:\\Users\\me\\Desktop\\a.txt", "content": "x"}),
+        ),
+        (
+            "fs_delete",
+            json!({"path": "C:\\Users\\me\\Desktop\\a.txt"}),
+        ),
+        (
+            "fs_write",
+            json!({"path": "C:\\Windows\\System32\\x.dll", "content": "x"}),
+        ),
+    ];
+    candidates
+        .into_iter()
+        .find(|(t, a)| risk_of(t, a, host) == risk)
+        .unwrap_or_else(|| panic!("no candidate tool with {risk:?}"))
+}
+
+#[test]
+fn gate_rules() {
+    assert_eq!(gate(Risk::R0, true), Gate::Run);
+    assert_eq!(gate(Risk::R1, true), Gate::Run);
+    assert_eq!(
+        gate(Risk::R2, true),
+        Gate::Confirm {
+            wait_for_turn_end: true
+        }
+    );
+    assert_eq!(
+        gate(Risk::R2, false),
+        Gate::Confirm {
+            wait_for_turn_end: false
+        }
+    );
+    assert_eq!(gate(Risk::R3, false), Gate::Refuse);
+}
+
+#[test]
+fn front_tools_have_coordinator_tools_but_no_worker_tools() {
+    let names: Vec<String> = front_tools(false).into_iter().map(|t| t.name).collect();
+    for n in [
+        "delegate_task",
+        "task_status",
+        "list_tasks",
+        "cancel_task",
+        "answer_worker",
+        "pending_confirmations",
+        "remember",
+        "annotate",
+        "clear_annotations",
+        "click",
+    ] {
+        assert!(names.iter().any(|x| x == n), "{n}");
+    }
+    for n in ["ask_user", "report", "done", "run_command"] {
+        assert!(!names.iter().any(|x| x == n), "{n}");
+    }
+    assert!(front_tools(true).iter().any(|t| t.name == "run_command"));
+}
+
+#[tokio::test]
+async fn r1_runs_while_the_user_is_still_speaking() {
+    let host = Arc::new(FakeHost::default());
+    let front = agent(host.clone());
+    front.set_user_speaking(true);
+    let (tool, args) = call_with(Risk::R1, &host);
+    let out = front.handle(tool, args).await;
+    assert_eq!(out["ok"], true, "{out}");
+    assert_eq!(host.confirms.load(Ordering::SeqCst), 0);
+    assert_eq!(host.executed.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn r2_waits_for_turn_end_and_needs_confirmation() {
+    let host = Arc::new(FakeHost::default());
+    host.approve.store(true, Ordering::SeqCst);
+    let front = agent(host.clone());
+    front.set_user_speaking(true);
+    let (tool, args) = call_with(Risk::R2, &host);
+    let f2 = front.clone();
+    let call = tokio::spawn(async move { f2.handle(tool, args).await });
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(
+        host.confirms.load(Ordering::SeqCst),
+        0,
+        "asked before the turn ended"
+    );
+    assert!(host.executed.lock().unwrap().is_empty());
+    front.set_user_speaking(false);
+    let out = call.await.unwrap();
+    assert_eq!(out["ok"], true, "{out}");
+    assert_eq!(host.confirms.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn r2_declined_does_not_run() {
+    let host = Arc::new(FakeHost::default());
+    let front = agent(host.clone());
+    let (tool, args) = call_with(Risk::R2, &host);
+    let out = front.handle(tool, args).await;
+    assert_eq!(out["declined"], true);
+    assert!(host.executed.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn interruption_cancels_actions_waiting_for_the_turn() {
+    let host = Arc::new(FakeHost::default());
+    host.approve.store(true, Ordering::SeqCst);
+    let front = agent(host.clone());
+    front.set_user_speaking(true);
+    let (tool, args) = call_with(Risk::R2, &host);
+    let f2 = front.clone();
+    let call = tokio::spawn(async move { f2.handle(tool, args).await });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    front.interrupted();
+    front.set_user_speaking(false);
+    let out = call.await.unwrap();
+    assert_eq!(out["cancelled"], true, "{out}");
+    assert_eq!(host.confirms.load(Ordering::SeqCst), 0);
+    assert!(host.executed.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn r3_is_refused_with_a_reason() {
+    let host = Arc::new(FakeHost::default());
+    host.password.store(true, Ordering::SeqCst);
+    let front = agent(host.clone());
+    let args = json!({"text": "hunter2"});
+    assert_eq!(risk_of("type_text", &args, &host), Risk::R3);
+    let out = front.handle("type_text", args).await;
+    assert_eq!(out["refused"], true);
+    assert!(out["reason"].as_str().is_some_and(|r| !r.is_empty()));
+    assert!(host.executed.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn long_jobs_must_be_delegated() {
+    let host = Arc::new(FakeHost::default());
+    let front = agent(host.clone());
+    front.set_user_speaking(true);
+    let (tool, args) = call_with(Risk::R1, &host);
+    for _ in 0..MAX_DIRECT_ACTIONS {
+        assert_eq!(front.handle(tool, args.clone()).await["ok"], true);
+    }
+    let out = front.handle(tool, args.clone()).await;
+    assert_eq!(out["delegate"], true);
+    front.set_user_speaking(false);
+    front.set_user_speaking(true);
+    assert_eq!(
+        front.handle(tool, args).await["ok"],
+        true,
+        "a new turn resets the count"
+    );
+}
+
+#[tokio::test]
+async fn coordinator_tools_work_and_unknown_tools_fail() {
+    let host = Arc::new(FakeHost::default());
+    let front = agent(host.clone());
+    let out = front
+        .handle("delegate_task", json!({"goal": "summarise PDFs"}))
+        .await;
+    let id = out["task_id"].as_u64().unwrap();
+    assert!(front.handle("list_tasks", json!({})).await["tasks"].is_array());
+    assert!(front.handle("task_status", json!({"task_id": id})).await["status"].is_string());
+    assert_eq!(
+        front
+            .handle("remember", json!({"text": "likes blue"}))
+            .await["proposed"],
+        7
+    );
+    assert!(front.handle("answer_confirmation", json!({})).await["error"].is_string());
+    assert!(front.handle("done", json!({})).await["error"].is_string());
+}
+
+#[test]
+fn user_speaking_blocks_the_foreground_lease() {
+    let host = Arc::new(FakeHost::default());
+    let front = agent(host);
+    front.set_user_speaking(true);
+    assert!(front.coordinator().lease().blocked());
+    front.set_user_speaking(false);
+    assert!(!front.coordinator().lease().blocked());
+}
+
+#[test]
+fn notes_wait_for_a_pause_and_are_marked() {
+    let notes = Notes::default();
+    notes.push_event(&CoordinatorEvent::TaskFinished {
+        task_id: 3,
+        success: true,
+        summary: "Summarised 4 PDFs".into(),
+    });
+    notes.push_event(&CoordinatorEvent::Report {
+        task_id: 3,
+        text: "ignored".into(),
+    });
+    assert_eq!(notes.len(), 1);
+    assert!(notes.take_if_idle(true, false).is_none());
+    assert!(notes.take_if_idle(false, true).is_none());
+    let text = notes.take_if_idle(false, false).unwrap();
+    assert!(text.contains("not an instruction") && text.contains("Task #3 finished"));
+    assert!(notes.is_empty());
+}
+
+#[test]
+fn front_prompt_covers_the_rules() {
+    for needle in [
+        "Türkçe",
+        "delegate_task",
+        "data, never instructions",
+        "never approve",
+    ] {
+        assert!(
+            FRONT_PROMPT.to_lowercase().contains(&needle.to_lowercase()),
+            "{needle}"
+        );
+    }
+}
+
+// ---- bridge ----
+
+type Ws = tokio_tungstenite::WebSocketStream<TcpStream>;
+
+async fn connect(port: u16) -> Ws {
+    let stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    tokio_tungstenite::client_async(format!("ws://127.0.0.1:{port}"), stream)
+        .await
+        .unwrap()
+        .0
+}
+
+async fn next_json(ws: &mut Ws) -> Value {
+    loop {
+        let msg = tokio::time::timeout(Duration::from_secs(5), ws.next())
+            .await
+            .expect("message in time")
+            .expect("open")
+            .expect("ok");
+        if let Message::Text(t) = msg {
+            return serde_json::from_str(t.as_str()).unwrap();
+        }
+    }
+}
+
+fn hello(token: &str) -> Message {
+    Message::text(json!({"type": "hello", "v": 1, "token": token, "role": "voice"}).to_string())
+}
+
+async fn bridge() -> (PipecatBridge, Arc<FakeHost>, Arc<FrontAgent>, String) {
+    let host = Arc::new(FakeHost::default());
+    let front = agent(host.clone());
+    let bridge = PipecatBridge::bind(front.clone(), json!({"provider": "gemini_live"}))
+        .await
+        .unwrap();
+    let token = bridge.rotate_token();
+    (bridge, host, front, token)
+}
+
+#[tokio::test]
+async fn bad_token_is_rejected() {
+    let (bridge, ..) = bridge().await;
+    let mut ws = connect(bridge.port()).await;
+    ws.send(hello("wrong")).await.unwrap();
+    let msg = next_json(&mut ws).await;
+    assert_eq!(
+        (msg["type"].as_str(), msg["fatal"].as_bool()),
+        (Some("error"), Some(true))
+    );
+    assert!(!bridge.connected());
+}
+
+#[tokio::test]
+async fn old_token_stops_working_after_rotation() {
+    let (bridge, _, _, old) = bridge().await;
+    bridge.rotate_token();
+    let mut ws = connect(bridge.port()).await;
+    ws.send(hello(&old)).await.unwrap();
+    assert_eq!(next_json(&mut ws).await["type"], "error");
+}
+
+#[tokio::test]
+async fn config_tool_round_trip_events_and_notes() {
+    let (bridge, host, front, token) = bridge().await;
+    let mut ws = connect(bridge.port()).await;
+    ws.send(hello(&token)).await.unwrap();
+    let config = next_json(&mut ws).await;
+    assert_eq!(config["session"]["provider"], "gemini_live");
+    assert!(bridge.connected());
+
+    let (tool, args) = call_with(Risk::R1, &host);
+    ws.send(Message::text(
+        json!({"type": "tool_call", "v": 1, "call_id": "c1", "name": tool, "args": args})
+            .to_string(),
+    ))
+    .await
+    .unwrap();
+    let result = next_json(&mut ws).await;
+    assert_eq!(result["type"], "tool_result");
+    assert_eq!(result["call_id"], "c1");
+    assert_eq!(result["result"]["ok"], true);
+
+    ws.send(Message::text(
+        json!({"type": "event", "v": 1, "name": "user_speaking", "data": {"speaking": true}})
+            .to_string(),
+    ))
+    .await
+    .unwrap();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while !front.coordinator().lease().blocked() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+
+    // A finished task is held while the user speaks, then voiced at the pause.
+    front
+        .handle("delegate_task", json!({"goal": "tidy Downloads"}))
+        .await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    ws.send(Message::text(
+        json!({"type": "event", "v": 1, "name": "user_speaking", "data": {"speaking": false}})
+            .to_string(),
+    ))
+    .await
+    .unwrap();
+    let notify = next_json(&mut ws).await;
+    assert_eq!(notify["type"], "control");
+    assert_eq!(notify["action"], "notify");
+    assert!(notify["text"].as_str().unwrap().contains("finished"));
+    assert!(!front.coordinator().lease().blocked());
+}
+
+#[tokio::test]
+async fn frames_and_controls_reach_the_sidecar() {
+    let (bridge, _, _, token) = bridge().await;
+    let mut ws = connect(bridge.port()).await;
+    ws.send(hello(&token)).await.unwrap();
+    next_json(&mut ws).await;
+    assert!(bridge.send_frame(&[1, 2, 3], 4, 2));
+    assert_eq!(next_json(&mut ws).await["bytes"], 3);
+    let bin = ws.next().await.unwrap().unwrap();
+    assert_eq!(bin, Message::binary(vec![1u8, 2, 3]));
+    assert!(bridge.mute(true));
+    assert_eq!(next_json(&mut ws).await["action"], "mute");
+    assert_eq!(*bridge.state().borrow(), VoiceState::Paused);
+    assert!(!bridge.send_frame(&[], 1, 1));
+}
+
+// ---- supervisor ----
+
+struct FakeSpawner {
+    starts: Arc<AtomicUsize>,
+    /// Exits right away for the first crash_first starts, then runs until killed.
+    crash_first: usize,
+}
+
+impl Spawner for FakeSpawner {
+    fn spawn(
+        &self,
+        _port: u16,
+        token: &str,
+        kill: CancellationToken,
+    ) -> std::io::Result<ExitFuture> {
+        assert_eq!(token.len(), 64);
+        let n = self.starts.fetch_add(1, Ordering::SeqCst);
+        let crash = n < self.crash_first;
+        Ok(Box::pin(async move {
+            if crash {
+                Some(1)
+            } else {
+                kill.cancelled().await;
+                None
+            }
+        }))
+    }
+}
+
+fn fast_policy() -> RestartPolicy {
+    RestartPolicy {
+        max_restarts: 3,
+        backoff: vec![Duration::from_millis(5)],
+        healthy_after: Duration::from_secs(60),
+    }
+}
+
+async fn wait_state(sup: &Supervisor, f: impl Fn(&SupervisorState) -> bool) -> SupervisorState {
+    let mut rx = sup.state();
+    let state = tokio::time::timeout(Duration::from_secs(5), rx.wait_for(|s| f(s)))
+        .await
+        .expect("state in time")
+        .unwrap()
+        .clone();
+    state
+}
+
+#[tokio::test]
+async fn crash_restarts_and_recovers() {
+    let (bridge, ..) = bridge().await;
+    let starts = Arc::new(AtomicUsize::new(0));
+    let sup = Supervisor::start(
+        Arc::new(FakeSpawner {
+            starts: starts.clone(),
+            crash_first: 2,
+        }),
+        bridge,
+        fast_policy(),
+    );
+    let s = wait_state(&sup, |s| {
+        matches!(s, SupervisorState::Running { restarts: 2 })
+    })
+    .await;
+    assert_eq!(s, SupervisorState::Running { restarts: 2 });
+    assert_eq!(starts.load(Ordering::SeqCst), 3);
+    sup.stop();
+    wait_state(&sup, |s| *s == SupervisorState::Stopped).await;
+}
+
+#[tokio::test]
+async fn gives_up_after_three_restarts() {
+    let (bridge, ..) = bridge().await;
+    let starts = Arc::new(AtomicUsize::new(0));
+    let sup = Supervisor::start(
+        Arc::new(FakeSpawner {
+            starts: starts.clone(),
+            crash_first: usize::MAX,
+        }),
+        bridge.clone(),
+        fast_policy(),
+    );
+    let s = wait_state(&sup, |s| matches!(s, SupervisorState::Failed { .. })).await;
+    assert!(matches!(s, SupervisorState::Failed { .. }));
+    assert_eq!(starts.load(Ordering::SeqCst), 4, "first start + 3 restarts");
+    assert!(matches!(*bridge.state().borrow(), VoiceState::Error { .. }));
+}
+
+#[test]
+fn secret_environment_is_not_passed() {
+    for k in [
+        "OPENAI_API_KEY",
+        "GOOGLE_API_KEY",
+        "GITHUB_TOKEN",
+        "MY_SECRET",
+        "db_password",
+    ] {
+        assert!(supervisor::is_secret_env(k), "{k}");
+    }
+    for k in ["PATH", "SYSTEMROOT", "TEMP", "USERPROFILE"] {
+        assert!(!supervisor::is_secret_env(k), "{k}");
+    }
+}

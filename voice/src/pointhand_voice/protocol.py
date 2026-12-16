@@ -33,7 +33,8 @@ EVENTS = frozenset(
         "usage",
     }
 )
-CONTROLS = frozenset({"mute", "unmute", "stop_speaking", "shutdown"})
+CONTROLS = frozenset({"mute", "unmute", "stop_speaking", "shutdown", "notify"})
+MAX_NOTIFY_CHARS = 4000
 
 
 class ProtocolError(ValueError):
@@ -101,6 +102,10 @@ def _validate(kind: str, msg: dict[str, Any]) -> None:
     elif kind == "control":
         if msg.get("action") not in CONTROLS:
             raise ProtocolError(f"unknown control {msg.get('action')!r}")
+        if msg["action"] == "notify":
+            text = msg.get("text")
+            if not isinstance(text, str) or not text or len(text) > MAX_NOTIFY_CHARS:
+                raise ProtocolError("notify needs a short text")
     elif kind == "config":
         if not isinstance(msg.get("session"), dict):
             raise ProtocolError("config needs a session object")

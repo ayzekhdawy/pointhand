@@ -33,6 +33,26 @@ async def test_controls_mute_and_unmute():
     assert not controller.session.mic.muted
 
 
+async def test_notify_queues_a_message_for_the_model():
+    from pipecat.frames.frames import LLMMessagesAppendFrame
+
+    bridge = FakeBridge()
+    controller = Controller()
+    controller.session = build_session(
+        cfg(), bridge, transport_factory=FakeTransport, service_factory=lambda _c: FakeRealtimeService()
+    )
+    queued = []
+
+    async def capture(frame):
+        queued.append(frame)
+
+    controller.session.task.queue_frame = capture
+    await controller.on_control({"action": "notify", "text": "Task #2 finished"})
+    assert isinstance(queued[0], LLMMessagesAppendFrame)
+    assert queued[0].messages[0]["content"] == "Task #2 finished"
+    assert queued[0].run_llm is True
+
+
 async def test_dropped_sessions_restart_then_give_up():
     bridge = FakeBridge()
     controller = Controller()
