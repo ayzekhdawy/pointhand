@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "pointhand-phone"
+description = "PointHand phone layer: Android devices over adb (list, screenshot, UI tree, tap, swipe, type, keys, apps), with fake devices for tests."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "pointhand_phone"
+path = "src/lib.rs"
+
+[dependencies]
+base64.workspace = true
+png.workspace = true
+regex = "1"
+serde.workspace = true

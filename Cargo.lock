@@ -478,6 +478,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pointhand-phone"
+version = "0.2.0"
+dependencies = [
+ "base64",
+ "png",
+ "regex",
+ "serde",
+]
+
+[[package]]
 name = "pointhand-shell-host"
 version = "0.2.0"
 dependencies = [

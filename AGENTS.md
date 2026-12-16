@@ -42,6 +42,7 @@ Target layout (phase P3 onward, see `docs/roadmap-skydive.md`):
 | `voice/` | Pipecat voice sidecar (Python 3.12, uv-locked) |
 | `crates/pointhand-core/src/system/` | Native system tools: files, processes, app launch, registry read, system info |
 | `crates/pointhand-shell-host/` | "PointHand Full Access" add-on (`PointHandFullAccess.exe`): ConPTY shell runner, Job Objects, pipe server, token check, audit log. Never part of the Store package |
+| `crates/pointhand-phone/` | Android phones over adb: devices, screenshot, UI tree, tap, swipe, type, keys, apps, Wireless debugging; fake devices for tests (see `docs/phones.md`) |
 | `policy/shell-rules.toml`, `policy/sensitive-paths.toml` | Command and path risk rules (with tests) |
 
 When a phase moves code, update this file in the same PR.
