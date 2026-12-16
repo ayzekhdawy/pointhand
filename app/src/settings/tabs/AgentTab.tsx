@@ -9,6 +9,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { AutonomySection } from './AutonomySection';
 import { RolesSection } from './RolesSection';
 import { BehaviorSection } from './BehaviorSection';
+import { ProfilesSection } from './ProfilesSection';
 
 import { Section, TextField, Dropdown, Toggle } from '../components';
 import { SaveField } from '../components/SaveField';
@@ -181,6 +182,7 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
 
   return (
     <>
+      <ProfilesSection config={config} onSaved={onSaved} />
       <AutonomySection />
       <Section heading="Provider">
         <SaveField
