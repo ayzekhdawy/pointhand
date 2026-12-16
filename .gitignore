@@ -26,3 +26,5 @@ build/
 # Voice sidecar bundle (voice/scripts/build_bundle.py)
 /voice-bundle/
 /.cache/
+client/sea/
+mcp-bundle/

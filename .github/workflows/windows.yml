@@ -57,7 +57,9 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: app/src-tauri
+          workspaces: |
+            app/src-tauri
+            .
           # Keep the compiled dependencies even when a later step fails.
           cache-on-failure: true
       - run: bun install --frozen-lockfile
@@ -81,8 +83,37 @@ jobs:
         working-directory: voice
       - run: uv run --locked python scripts/smoke_bundle.py ../voice-bundle
         working-directory: voice
+      # MCP server as one native executable (Node single executable app) with
+      # the host next to it, shipped under <install dir>/mcp. Users need no Node.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+        working-directory: client
+      - run: npm run build && node scripts/build-sea.mjs ../mcp-bundle
+        working-directory: client
+      - run: ./scripts/build-windows.ps1
+        working-directory: .
+      - name: pointhand-mcp.exe answers like the Node server
+        working-directory: .
+        shell: pwsh
+        run: |
+          Copy-Item bin/windows/x64/pointhand-computer-use.exe mcp-bundle/
+          $exe = Get-Item mcp-bundle/pointhand-mcp.exe
+          "{0} {1:N1} MB" -f $exe.Name, ($exe.Length / 1MB)
+          $env:POINTHAND_OVERLAY = '0'
+          $node = node scripts/mcp-smoke.mjs tools
+          if ($LASTEXITCODE -ne 0) { throw "Node server smoke failed" }
+          $env:POINTHAND_MCP_EXE = $exe.FullName
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $packed = node scripts/mcp-smoke.mjs tools
+          if ($LASTEXITCODE -ne 0) { throw "pointhand-mcp.exe smoke failed" }
+          "handshake + tools/list {0} ms, {1} tools" -f $sw.ElapsedMilliseconds, $packed.Count
+          if (($packed -join '|') -ne ($node -join '|')) { throw "pointhand-mcp.exe lists different tools" }
       - run: bun run build:backend:voice
-      - name: Installer build carries the voice bundle
+      - name: Installer carries the voice bundle and pointhand-mcp.exe
         shell: pwsh
         run: |
           # Check what the user actually gets: unpack the installer and run
@@ -96,6 +127,14 @@ jobs:
           if (-not $py) { throw "voice bundle missing from the installer" }
           & $py.FullName -I -m pointhand_voice --version
           if ($LASTEXITCODE -ne 0) { throw "bundled voice sidecar did not start" }
+          $mcp = Get-ChildItem $dir -Recurse -Filter pointhand-mcp.exe | Where-Object { $_.FullName -match '[\\/]mcp[\\/]pointhand-mcp\.exe$' } | Select-Object -First 1
+          if (-not $mcp) { throw "pointhand-mcp.exe missing from the installer" }
+          if (-not (Test-Path (Join-Path $mcp.DirectoryName 'pointhand-computer-use.exe'))) { throw "host missing next to pointhand-mcp.exe" }
+          $env:POINTHAND_OVERLAY = '0'
+          $env:POINTHAND_MCP_EXE = $mcp.FullName
+          $tools = node ../scripts/mcp-smoke.mjs tools
+          if ($LASTEXITCODE -ne 0) { throw "installed pointhand-mcp.exe did not answer" }
+          "installed pointhand-mcp.exe lists {0} tools" -f $tools.Count
           "unpacked {0:N0} MB" -f ((Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
       - uses: actions/upload-artifact@v4
         with:

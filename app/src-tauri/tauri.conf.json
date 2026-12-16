@@ -51,6 +51,14 @@
     ],
     "publisher": "ayzekhdawy",
     "copyright": "Copyright 2026 ayzekhdawy. Includes code (c) 2026 Logan Nguyen.",
-    "shortDescription": "PointHand desktop agent for Windows"
+    "shortDescription": "PointHand desktop agent for Windows",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
   }
 }

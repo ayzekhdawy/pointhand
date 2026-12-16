@@ -393,6 +393,17 @@ Handshake: `hello{version, features, nonce}` → `challenge{version, features, n
 
 App side: `app/src-tauri/src/full_access.rs` stores consent (`fa.copy_version` = `COPY_VERSION`, `fa.consent_ts`, `fa.enabled`) in `app_config`, exposes `fa_status`, `fa_consent`, `fa_disable`, `fa_connect`, `fa_pair_start`, `fa_pair_confirm`, `fa_pair_cancel`, `fa_unpair`, sets `pointhand_agent::tools::set_shell_available`, and runs the worker's `run_command` (policy class from `Policy::classify`; R2 is approved by the worker before execution and gets a token). The UI is `settings/tabs/FullAccessTab.tsx` with the `fa.*` strings.
 
+## Packaged MCP server
+
+pointhand-mcp.exe is a Node single executable application, built by client/scripts/build-sea.mjs. The steps:
+1. esbuild bundles client/dist into one CommonJS file. import.meta.url is mapped to the executable's own path, and index.ts has no top-level await.
+2. Node builds the SEA blob with a V8 code cache.
+3. postject injects the blob into a copy of node.exe.
+
+When the executable is named pointhand-mcp(.exe), it looks for pointhand-computer-use.exe next to itself first. POINTHAND_HOST still overrides that. The installer puts both in <install dir>/mcp. The tool list, schemas and host protocol are the same code as the Node package. CI checks this: scripts/mcp-smoke.mjs tools against the exe (POINTHAND_MCP_EXE) must print exactly what the Node server prints, both before packaging and from the unpacked installer.
+
+Why SEA rather than a Rust port: zero changes to the 41 tool schemas, and startup is faster than plain Node. Measured on Linux x64 with Node 24 (handshake plus tools/list, including the test client's own start): about 230 ms against about 310 ms. The cost is size: about 128 MB uncompressed on Linux, and CI prints the Windows size. NSIS compresses it.
+
 ## Voice sidecar
 
 Package `voice/` (`pointhand_voice`). PointHand starts it with `POINTHAND_VOICE_PORT` and `POINTHAND_VOICE_TOKEN`; the token is removed from the environment when read. The sidecar connects to `ws://127.0.0.1:<port>` only.

@@ -71,7 +71,11 @@ export class ComputerUseHost {
       return fromEnv;
     }
     const here = path.dirname(fileURLToPath(import.meta.url));
+    // pointhand-mcp.exe ships next to the host in the installed app.
+    const besideExe = path.join(path.dirname(process.execPath), "pointhand-computer-use.exe");
+    const packaged = /^pointhand-mcp(\.exe)?$/i.test(path.basename(process.execPath));
     const candidates = [
+      ...(packaged ? [besideExe] : []),
       path.resolve(here, "../../bin/windows/x64/pointhand-computer-use.exe"),
       path.resolve(here, "../../../bin/windows/x64/pointhand-computer-use.exe"),
       path.resolve(here, "../../target/release/pointhand-computer-use.exe"),

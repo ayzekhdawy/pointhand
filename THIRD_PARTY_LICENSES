@@ -45,3 +45,13 @@ the build fails if any bundled package is under the GPL or AGPL.
 Local voice models and the Piper program are not bundled. They are downloaded
 only when the user asks, with their licences shown first (see
 docs/technical-reference.md, "Local voice mode").
+
+MCP server executable (Windows installer)
+-----------------------------------------
+The installer ships <install dir>/mcp/pointhand-mcp.exe: the Node.js runtime
+(MIT; its bundled components keep their own licences) with the PointHand MCP
+server and its npm dependencies built in (@modelcontextprotocol/sdk, zod,
+zod-to-json-schema, ajv, ajv-formats, fast-deep-equal, fast-uri,
+json-schema-traverse; MIT, ISC and BSD-3-Clause). client/scripts/build-sea.mjs
+writes the exact list with each licence text to mcp/THIRD_PARTY_NOTICES.txt at
+build time.

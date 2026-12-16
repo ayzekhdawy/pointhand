@@ -12,9 +12,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = resolve(root, ".scratch");
 mkdirSync(outDir, { recursive: true });
 
+// POINTHAND_MCP_EXE tests the packaged pointhand-mcp.exe instead of
+// client/dist/index.js under this Node.
+const packaged = process.env.POINTHAND_MCP_EXE;
 const transport = new StdioClientTransport({
-  command: process.execPath,
-  args: [resolve(root, "client/dist/index.js")],
+  command: packaged || process.execPath,
+  args: packaged ? [] : [resolve(root, "client/dist/index.js")],
   env: { ...process.env, POINTHAND_OVERLAY: "0" },
 });
 const client = new Client({ name: "pointhand-smoke", version: "0.0.1" });

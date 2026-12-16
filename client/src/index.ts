@@ -616,8 +616,17 @@ server.registerTool(
   async (args) => run("batch", args, 60_000),
 );
 
+// No top-level await, so the same code also runs bundled as CommonJS inside
+// pointhand-mcp.exe (scripts/build-sea.mjs).
 const transport = new StdioServerTransport();
-await server.connect(transport);
-server.server.onclose = () => { void host.close(); };
-process.on("SIGINT", () => { void server.close().finally(() => host.close()); });
-process.on("SIGTERM", () => { void server.close().finally(() => host.close()); });
+server.connect(transport).then(
+  () => {
+    server.server.onclose = () => { void host.close(); };
+    process.on("SIGINT", () => { void server.close().finally(() => host.close()); });
+    process.on("SIGTERM", () => { void server.close().finally(() => host.close()); });
+  },
+  (error: unknown) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  },
+);
