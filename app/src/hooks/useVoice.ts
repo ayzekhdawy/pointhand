@@ -64,8 +64,8 @@ export function toVoiceState(v: unknown): VoiceState {
   return out;
 }
 
-export type StartResult = 'started' | 'disclosure' | 'no_key' | 'not_installed' | 'models_missing' | 'error';
-const NOTICES = ['disclosure', 'no_key', 'not_installed', 'models_missing'] as const;
+export type StartResult = 'started' | 'disclosure' | 'no_key' | 'not_installed' | 'models_missing' | 'usage_cap' | 'error';
+const NOTICES = ['disclosure', 'no_key', 'not_installed', 'models_missing', 'usage_cap'] as const;
 
 export function useVoice() {
   const [status, setStatus] = useState<VoiceStatus | null>(null);

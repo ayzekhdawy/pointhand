@@ -11,13 +11,14 @@ import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n';
 import type { DictationNotice, StartResult, VoiceMode, VoiceState, VoiceStatus } from '../hooks/useVoice';
 
-type Notice = 'disclosure' | 'no_key' | 'not_installed' | 'models_missing';
+type Notice = 'disclosure' | 'no_key' | 'not_installed' | 'models_missing' | 'usage_cap';
 
 const ERROR_KEYS: Record<string, MessageKey> = {
   ollama_not_running: 'voice.error.ollama_not_running',
   ollama_model_missing: 'voice.error.ollama_model_missing',
   models_missing: 'voice.error.models_missing',
   ollama_url: 'voice.error.ollama_url',
+  usage_cap: 'voice.error.usage_cap',
 };
 
 const DICTATION_KEYS: Record<DictationNotice, MessageKey> = {
@@ -30,6 +31,7 @@ const NOTICE_KEYS: Record<Exclude<Notice, 'disclosure'>, MessageKey> = {
   no_key: 'voice.noKey',
   not_installed: 'voice.notInstalled',
   models_missing: 'voice.modelsMissing',
+  usage_cap: 'voice.error.usage_cap',
 };
 
 interface VoiceButtonProps {

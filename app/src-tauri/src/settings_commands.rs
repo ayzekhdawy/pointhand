@@ -73,7 +73,7 @@ fn emit_config_updated(app: &AppHandle) {
 /// across the settings commands. On a successful lookup the returned path
 /// matches the path the loader uses, so writes round-trip cleanly.
 #[cfg_attr(coverage_nightly, coverage(off))]
-fn config_path(app: &AppHandle) -> Result<PathBuf, ConfigError> {
+pub(crate) fn config_path(app: &AppHandle) -> Result<PathBuf, ConfigError> {
     let dir = app
         .path()
         .app_config_dir()

@@ -12,6 +12,7 @@ pub mod dictation;
 pub mod front;
 pub mod protocol;
 pub mod supervisor;
+pub mod usage;
 
 #[cfg(test)]
 mod tests;

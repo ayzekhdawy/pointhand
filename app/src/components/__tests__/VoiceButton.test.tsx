@@ -128,4 +128,24 @@ describe('VoiceButton', () => {
     fireEvent.click(screen.getByRole('button', { name: /dictate/i }));
     expect((await screen.findByRole('alert')).textContent).toContain('Settings');
   });
+
+  it('explains the monthly cap, at start and when a session is ended by it', async () => {
+    const start = vi.fn().mockResolvedValue('usage_cap');
+    const { unmount } = render(
+      <VoiceButton status={status} state={{ state: 'off' }} start={start} stop={vi.fn()} acceptDisclosure={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /talk to pointhand/i }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/monthly voice cap/);
+    unmount();
+    render(
+      <VoiceButton
+        status={status}
+        state={{ state: 'error', code: 'usage_cap', message: 'The monthly voice cap is reached.' }}
+        start={vi.fn()}
+        stop={vi.fn()}
+        acceptDisclosure={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('alert').textContent).toMatch(/Settings → Sound → Voice → Usage/);
+  });
 });

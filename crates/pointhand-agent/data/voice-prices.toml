@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0
+# PointHand voice price table. Edit freely: PointHand reads it at the start
+# of every voice session and when you open Settings → Sound → Voice → Usage.
+#
+# Estimates only. Your provider's bill is what counts.
+#
+# Defaults taken on the date below from:
+#   https://ai.google.dev/gemini-api/docs/pricing  (Gemini Live, native audio)
+#   https://platform.openai.com/docs/pricing       (gpt-realtime-2.1)
+# Conversions used: Gemini counts 25 audio tokens a second; OpenAI counts one
+# input audio token per 100 ms and one output audio token per 50 ms.
+# A screen frame is counted as about 258 image tokens (Gemini) and about
+# 765 image tokens (OpenAI, a 1024-pixel frame).
+#
+# Fields per provider (all optional, 0 when missing):
+#   audio_in_per_minute    your voice sent to the provider
+#   audio_out_per_minute   the assistant's voice
+#   per_frame              one screen frame
+#   text_in_per_million    text tokens in (when the provider reports them)
+#   text_out_per_million   text tokens out
+#   tokens_include_audio   true when the reported tokens already include the
+#                          audio and frames above (then tokens are not priced
+#                          again, only shown)
+
+taken = "2026-12-16"
+currency = "USD"
+
+[providers.gemini_live]
+model = "Gemini Live native audio"
+audio_in_per_minute = 0.0045
+audio_out_per_minute = 0.018
+per_frame = 0.000774
+text_in_per_million = 0.50
+text_out_per_million = 2.00
+tokens_include_audio = true
+
+[providers.openai_realtime]
+model = "gpt-realtime-2.1"
+audio_in_per_minute = 0.0192
+audio_out_per_minute = 0.0768
+per_frame = 0.003825
+text_in_per_million = 4.00
+text_out_per_million = 24.00
+tokens_include_audio = true
+
+[providers.local]
+model = "Whisper + Ollama + Piper on this PC"

@@ -537,6 +537,9 @@ pub async fn voice_start(
         let key_name = key_provider(&settings.provider).ok_or("unknown voice provider")?;
         crate::keys::get(crate::keys::store().as_ref(), key_name).ok_or("no_key")?
     };
+    if !dictation && !settings.is_local() && crate::usage::cap_already_reached() {
+        return Err("usage_cap".into());
+    }
     let launch = launch(&app).ok_or("not_installed")?;
     let runtime = runtime.inner().clone();
     let cancel = CancellationToken::new();
@@ -593,6 +596,23 @@ pub async fn voice_start(
                         {
                             let _ = app.emit(NOTICE_EVENT, json!({ "code": code }));
                         }
+                        // Counters only. At the monthly cap the session ends.
+                        Ok(VoiceEvent::Usage(v)) => {
+                            if crate::usage::record(&app, &v) {
+                                let app = app.clone();
+                                tauri::async_runtime::spawn(async move {
+                                    voice_stop();
+                                    emit_state(
+                                        &app,
+                                        &VoiceState::Error {
+                                            message: "The monthly voice cap is reached.".into(),
+                                            code: Some("usage_cap".into()),
+                                        },
+                                        false,
+                                    );
+                                });
+                            }
+                        }
                         Ok(_) => {}
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
                         Err(_) => break,
@@ -602,6 +622,11 @@ pub async fn voice_start(
             cancel.cancel();
         })
     };
+    crate::usage::begin_session(if dictation {
+        "local"
+    } else {
+        &settings.provider
+    });
     *SESSION.lock().unwrap() = Some(Session {
         dictation,
         bridge,

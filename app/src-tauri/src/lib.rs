@@ -49,6 +49,7 @@ mod action_log;
 #[cfg(target_os = "windows")]
 mod tasks;
 #[cfg(target_os = "windows")]
+mod usage;
 mod voice;
 #[cfg(target_os = "windows")]
 mod tray_status;
@@ -886,6 +887,15 @@ pub fn run() {
                     Err(e) => eprintln!("pointhand: voice settings unavailable: {e}"),
                 }
                 match database::open_database(&app_data_dir) {
+                    Ok(conn) => usage::init(
+                        conn,
+                        settings_commands::config_path(app.handle())
+                            .ok()
+                            .and_then(|p| p.parent().map(|d| d.to_path_buf())),
+                    ),
+                    Err(e) => eprintln!("pointhand: usage meter unavailable: {e}"),
+                }
+                match database::open_database(&app_data_dir) {
                     Ok(conn) => {
                         let rt = app.state::<Arc<tasks::TaskRuntime>>();
                         memories::init(
@@ -1071,6 +1081,9 @@ pub fn run() {
             live_stream::set_live_stream,
             #[cfg(target_os = "windows")]
             tasks::answer_worker,
+            usage::usage_summary,
+            usage::set_usage_cap,
+            usage::reveal_price_table,
             ollama_pull::ollama_model_info,
             ollama_pull::ollama_pull,
             role_providers::get_role_providers,

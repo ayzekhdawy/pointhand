@@ -14,6 +14,7 @@ import { listen } from '@tauri-apps/api/event';
 
 import { Section } from '../components';
 import { OllamaModels } from './OllamaModels';
+import { UsageSection } from './UsageSection';
 
 export interface LocalVoiceSettings {
   stt_model: string;
@@ -290,6 +291,7 @@ export function VoiceSection() {
   }
 
   return (
+    <>
     <Section heading="Voice">
       <div className="flex flex-col gap-2 text-xs" style={{ color: 'var(--ph-color-text)' }}>
         <div role="radiogroup" aria-label="Voice profile" className="flex flex-col gap-2">
@@ -484,5 +486,7 @@ export function VoiceSection() {
         ) : null}
       </div>
     </Section>
+    <UsageSection />
+    </>
   );
 }

@@ -108,6 +108,7 @@ export const en = {
   'voice.error.ollama_model_missing': 'The Ollama model is missing. {detail}',
   'voice.error.models_missing': 'Local voice models are missing. Download them in Settings → Sound → Voice.',
   'voice.error.ollama_url': 'Local voice only talks to Ollama on this PC.',
+  'voice.error.usage_cap': 'The monthly voice cap is reached. Raise it in Settings → Sound → Voice → Usage, or use the Local voice.',
   'voice.state.connecting': 'Connecting',
   'voice.state.listening': 'Listening',
   'voice.state.thinking': 'Thinking',
