@@ -148,3 +148,25 @@ def test_cli_lists_models_as_json(tmp_path: Path, capsys):
 def test_cli_reports_an_unknown_model(tmp_path: Path, capsys):
     assert models.cli(["download", "nope", "--dir", str(tmp_path)]) == 1
     assert json.loads(capsys.readouterr().out.splitlines()[-1])["event"] == "error"
+
+
+def test_cli_list_reports_free_space_and_needs(tmp_path: Path, capsys):
+    assert models.cli(["list", "--dir", str(tmp_path / "not-yet")]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert isinstance(out["free"], int) and out["free"] > 0
+    assert all(m["needs"] > m["size"] for m in out["models"])
+
+
+def test_download_refuses_when_the_disk_is_too_full(tmp_path: Path, monkeypatch):
+    comp = Component("m1", "stt", "Test", "MIT", (rf("ua", b"weights", "model.bin"),), "model.bin")
+    fake_component(monkeypatch, comp)
+    calls: list[str] = []
+    with pytest.raises(ModelError, match="not enough disk space"):
+        models.download("m1", tmp_path, opener=opener_for({"ua": b"weights"}, calls), free=lambda _p: 1000)
+    assert calls == []
+    assert not models.is_installed(tmp_path, "m1")
+
+
+def test_archives_need_room_for_both_copies():
+    comp = Component("z", "tts_runtime", "Z", "MIT", (RemoteFile("u", "0" * 64, 100, "d", "zip"),), "d/x")
+    assert models.needed_space(comp) == 200 + models.HEADROOM

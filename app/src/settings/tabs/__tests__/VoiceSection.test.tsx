@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 ayzekhdawy. PointHand.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { VoiceSection } from '../VoiceSection';
 import { emitTauriEvent, invoke as mockInvoke } from '../../../testUtils/mocks/tauri';
 
@@ -64,7 +64,7 @@ describe('VoiceSection', () => {
     expect(await screen.findByText('Turkish voice (dfki, medium)')).toBeTruthy();
     expect(screen.getByText(/CC BY-NC-SA 4\.0/)).toBeTruthy();
     expect(screen.queryByText('English voice (LibriTTS-R, medium)')).toBeNull();
-    expect(screen.getByRole('status').textContent).toBe('Installed');
+    expect(within(screen.getByLabelText('Local voice models')).getByRole('status').textContent).toBe('Installed');
     fireEvent.click(screen.getByRole('button', { name: 'Download Piper speech program (22 MB)' }));
     await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('voice_download_model', { id: 'piper-runtime' }));
     act(() => emitTauriEvent('pointhand://voice-models', { event: 'progress', id: 'piper-runtime', done: 11, total: 22 }));
@@ -136,5 +136,22 @@ describe('VoiceSection', () => {
     expect(block.textContent).toContain('Installed');
     expect(block.textContent).not.toContain('Piper');
     expect(screen.getByLabelText('Dictation language')).toBeTruthy();
+  });
+
+  it('shows free disk space and blocks a model that does not fit', async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'get_voice_settings') return { provider: 'local', max_fps: 1, disclosure_version: 1 };
+      if (cmd === 'voice_models')
+        return { models: MODELS.map((m) => ({ ...m, needs: m.size + 64e6 })), free: 100e6 };
+      if (cmd === 'ollama_model_info') return { name: 'qwen2.5:3b', installed: true, size: 1.9e9, free: 100e6, needs: 2.1e9 };
+      return undefined;
+    });
+    render(<VoiceSection />);
+    expect(await screen.findByText('100 MB free on this disk')).toBeTruthy();
+    // piper-runtime (22 MB + room) fits; the Turkish voice (63 MB + room) does not.
+    expect(await screen.findByRole('button', { name: /Download Piper speech program/ })).toBeTruthy();
+    expect(screen.getAllByText('Not enough disk space').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /Download Turkish voice/ })).toBeNull();
+    expect(await screen.findByText('Ollama: qwen2.5:3b')).toBeTruthy();
   });
 });

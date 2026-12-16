@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Local model downloads: Settings → Sound → Voice (and the Local profile) now pull the Ollama model for you. Before anything downloads you see the size and the free space on that disk; a download that does not fit is not offered. Whisper and Piper downloads show the free space too, and the voice program refuses one that would fill the disk.
 - Profiles: Settings → Agent → Profile picks Fast, Balanced, Local or Custom in one step. It lists exactly what will change (voice assistant, model speed, background-task provider, and for Local the Agent provider) and saves nothing until you press Apply. Any other mix shows as Custom.
 - Memory: PointHand can propose a short fact to remember (from a task or by voice) and asks you on a card first. Only what you confirm is used in later tasks and voice sessions. Settings → Memory lists, edits, deletes and adds memories and can reset everything. Passwords, codes, keys and card numbers are never remembered.
 - Settings → Agent → Speed and behaviour: model speed (Fast, Balanced, Economy), mouse speed (Instant, Fast, Followable), "Keep focus in PointHand" (type and click in the background so you can keep typing), and custom instructions for the task model and the voice assistant (up to 4,000 characters, with a preview of the final prompt).

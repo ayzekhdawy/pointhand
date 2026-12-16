@@ -13,6 +13,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
 import { Section } from '../components';
+import { OllamaModels } from './OllamaModels';
 
 export interface LocalVoiceSettings {
   stt_model: string;
@@ -38,6 +39,8 @@ export interface LocalModel {
   title: string;
   license: string;
   size: number;
+  /** Bytes the download needs on disk, with room to unpack. */
+  needs?: number;
   installed: boolean;
 }
 
@@ -99,13 +102,18 @@ export function neededModels(local: LocalVoiceSettings): string[] {
 
 function LocalModels({ local, ids, label = 'Local voice models' }: { local: LocalVoiceSettings; ids?: string[]; label?: string }) {
   const [models, setModels] = useState<LocalModel[] | null>(null);
+  const [free, setFree] = useState<number | null>(null);
   const [progress, setProgress] = useState<Record<string, number>>({});
   const [failed, setFailed] = useState<string | null>(null);
 
   async function refresh() {
     try {
-      const list = await Promise.resolve().then(() => invoke<LocalModel[]>('voice_models'));
+      const got = await Promise.resolve().then(() =>
+        invoke<LocalModel[] | { models?: LocalModel[]; free?: number | null }>('voice_models'),
+      );
+      const list = Array.isArray(got) ? got : got?.models;
       setModels(Array.isArray(list) ? list : []);
+      setFree(!Array.isArray(got) && typeof got?.free === 'number' ? got.free : null);
     } catch (e) {
       setFailed(String(e));
     }
@@ -176,6 +184,10 @@ function LocalModels({ local, ids, label = 'Local voice models' }: { local: Loca
             <span role="status">Installed</span>
           ) : m.id in progress ? (
             <span role="status">{progress[m.id]}%</span>
+          ) : free !== null && (m.needs ?? m.size) > free ? (
+            <span role="alert" style={{ color: 'var(--ph-color-danger)' }}>
+              Not enough disk space
+            </span>
           ) : (
             <button
               type="button"
@@ -188,6 +200,7 @@ function LocalModels({ local, ids, label = 'Local voice models' }: { local: Loca
           )}
         </div>
       ))}
+      {free !== null ? <span>{formatSize(free)} free on this disk</span> : null}
       <span style={{ color: 'var(--ph-color-text-secondary)' }}>
         Downloads come from Hugging Face and GitHub at fixed versions; each file is checked against its SHA-256 before
         it is used. After that the local mode needs no internet.
@@ -367,9 +380,9 @@ export function VoiceSection() {
               />
             </label>
             <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-              Ollama must be running on this PC (ollama.com), with the model pulled: ollama pull {settings.local.ollama_model}.
-              The model needs tool support. A vision model, if set, is used instead and gets the screen frames.
+              Ollama must be running on this PC (ollama.com). The model needs tool support. A vision model, if set, is used instead and gets the screen frames.
             </span>
+            <OllamaModels names={[settings.local.ollama_model, settings.local.vision_model]} />
             <LocalModels local={settings.local} />
           </>
         ) : (

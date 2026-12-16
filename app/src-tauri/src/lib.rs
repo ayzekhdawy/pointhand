@@ -42,6 +42,7 @@ mod shell_settings;
 mod policy_file;
 mod dev_mode;
 mod autonomy_settings;
+mod ollama_pull;
 mod role_providers;
 mod behavior;
 mod action_log;
@@ -1070,6 +1071,8 @@ pub fn run() {
             live_stream::set_live_stream,
             #[cfg(target_os = "windows")]
             tasks::answer_worker,
+            ollama_pull::ollama_model_info,
+            ollama_pull::ollama_pull,
             role_providers::get_role_providers,
             role_providers::set_role_providers,
             behavior::preview_system_prompts,

@@ -688,7 +688,8 @@ fn models_command(app: &AppHandle, args: &[&str]) -> Result<std::process::Comman
     Ok(cmd)
 }
 
-/// The local voice models: id, title, licence, size and whether installed.
+/// The local voice models (id, title, licence, size, space needed, whether
+/// installed) and the free space on the disk that holds them.
 #[tauri::command]
 pub async fn voice_models(app: AppHandle) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -701,7 +702,7 @@ pub async fn voice_models(app: AppHandle) -> Result<Value, String> {
             .last()
             .ok_or("no answer from the voice sidecar")?;
         let v: Value = serde_json::from_str(line).map_err(|e| e.to_string())?;
-        Ok(v["models"].clone())
+        Ok(json!({ "models": v["models"].clone(), "free": v["free"].clone() }))
     })
     .await
     .map_err(|e| e.to_string())?

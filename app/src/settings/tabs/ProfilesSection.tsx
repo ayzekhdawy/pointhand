@@ -13,6 +13,7 @@ import { invoke } from '@tauri-apps/api/core';
 
 import { Section } from '../components';
 import type { RawAppConfig } from '../types';
+import { OllamaModels } from './OllamaModels';
 import { SAME, toRoles, type RoleProvider, type RoleSettings } from './RolesSection';
 
 export type ProfileId = 'fast' | 'balanced' | 'local' | 'custom';
@@ -232,6 +233,7 @@ export function ProfilesSection({
               The Local profile needs Ollama running and the voice downloads in Settings → Sound → Voice.
             </span>
           ) : null}
+          {pending === 'local' ? <OllamaModels names={[state.ollamaModel]} /> : null}
           <div className="flex gap-2">
             <button
               type="button"

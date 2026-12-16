@@ -258,12 +258,43 @@ def extract(archive: Path, kind: str, dest: Path) -> None:
         raise ModelError(f"unknown archive type {kind}")
 
 
-def download(cid: str, root: Path, *, opener: Opener = _default_open, progress: Progress | None = None) -> Path:
+# Room kept free beyond the download itself.
+HEADROOM = 64 << 20
+
+
+def needed_space(comp: Component) -> int:
+    """Bytes a download needs: an archive briefly exists twice (packed and unpacked)."""
+    return sum(f.size * (2 if f.archive else 1) for f in comp.files) + HEADROOM
+
+
+def free_space(root: Path) -> int:
+    """Free bytes on the disk that holds root (or its nearest existing parent)."""
+    p = root
+    while not p.exists() and p.parent != p:
+        p = p.parent
+    return shutil.disk_usage(p).free
+
+
+def _mb(n: int) -> int:
+    return max(1, round(n / 1e6))
+
+
+def download(
+    cid: str,
+    root: Path,
+    *,
+    opener: Opener = _default_open,
+    progress: Progress | None = None,
+    free: Callable[[Path], int] = free_space,
+) -> Path:
     """Downloads and verifies one component; safe to rerun after a failure."""
     comp = component(cid)
     final = component_dir(root, cid)
     if is_installed(root, cid):
         return final
+    need, have = needed_space(comp), free(root)
+    if have < need:
+        raise ModelError(f"not enough disk space: {comp.title} needs {_mb(need)} MB, {_mb(have)} MB free")
     staging = root / (cid + ".staging")
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
@@ -298,6 +329,7 @@ def status(root: Path) -> list[dict[str, object]]:
             "title": c.title,
             "license": c.license,
             "size": c.size,
+            "needs": needed_space(c),
             "installed": is_installed(root, c.id),
         }
         for c in manifest().values()
@@ -323,7 +355,11 @@ def cli(argv: list[str]) -> int:
         print(json.dumps(obj), flush=True)
 
     if args[0] == "list":
-        emit(event="status", models=status(root))
+        try:
+            free: int | None = free_space(root)
+        except OSError:
+            free = None
+        emit(event="status", models=status(root), free=free)
         return 0
     if args[0] == "download" and len(args) == 2:
         cid = args[1]
