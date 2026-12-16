@@ -25,6 +25,24 @@ PointHand can see and use an Android phone the same way it uses the Windows desk
   account, and PointHand talks to it over its public MCP interface. Manina's model runs in Manina's cloud and is billed to
   the user's Manina account.
 
+## MCP tools
+
+| Tool | What it does | Risk |
+| :--- | :--- | :--- |
+| phone_list_devices | Phones adb sees, their state and the next step | R0 |
+| phone_screenshot | The screen as a picture (x/y for taps are its pixels) | R0 |
+| phone_get_elements | Labels, roles, centres and flags from Android's accessibility tree | R0 |
+| phone_list_apps | Installed package names | R0 |
+| phone_tap, phone_long_press | By x/y or by label | R1–R3 by policy |
+| phone_swipe | By direction or points | R1–R3 |
+| phone_type | Into the focused field; a line break presses Enter | R1–R3 |
+| phone_key | back, home, recents, enter… | R1–R3 |
+| phone_launch_app | Opens an app by package | R2 (banking: asks even in Fluid) |
+| phone_task | A whole task through the user's own Manina (Android or iPhone) | judged by its goal |
+| phone_task_stop, phone_manina_status | Stop a Manina run; is Manina installed | R0 |
+
+`POINTHAND_PHONE=off` hides them. `POINTHAND_ADB` and `POINTHAND_MANINA` point to specific programs (`POINTHAND_MANINA=off` ignores Manina).
+
 ## Setting up an Android phone
 
 1. On the phone: Settings → About phone → tap *Build number* seven times; then Settings → Developer options → *USB

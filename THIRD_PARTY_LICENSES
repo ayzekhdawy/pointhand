@@ -55,3 +55,24 @@ zod-to-json-schema, ajv, ajv-formats, fast-deep-equal, fast-uri,
 json-schema-traverse; MIT, ISC and BSD-3-Clause). client/scripts/build-sea.mjs
 writes the exact list with each licence text to mcp/THIRD_PARTY_NOTICES.txt at
 build time.
+
+
+Programs PointHand works with but does not include
+==================================================
+
+These are never part of PointHand's source, installer or Store package. They
+are used only when the user installs them, under their own licences.
+
+Android SDK Platform-Tools (adb)
+--------------------------------
+Source: https://developer.android.com/tools/releases/platform-tools
+Licence: Google's Android Software Development Kit terms, accepted by the
+user before PointHand downloads it (direct-download edition only).
+
+Manina
+------
+Source: https://github.com/Manina-AI/manina
+Copyright (c) 2026 Manina AI. Business Source License 1.1 for versions later
+than 0.2.0 (native/airplay: GNU General Public License, version 3). PointHand
+starts the user's own "manina mcp" for phone_task; no Manina code is in
+PointHand.

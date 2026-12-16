@@ -110,6 +110,10 @@ POINTHAND_ALLOW = "mspaint.exe"
 
 Physical Escape still stops PointHand at any time. Full walkthrough: the Grok App docs once the companion PR lands, or the Quick start section above.
 
+## Phones
+
+PointHand can also see and use an Android phone over USB or Wireless debugging: screenshots, the phone's element list, tap, swipe, type, keys and opening apps, with the same safety rules as the desktop (money and permanent deletes always ask; password fields and the lock screen are never touched). Settings → Phones sets it up; adb is not bundled. Whole phone tasks on Android or iPhone (`phone_task`) work through [Manina](https://github.com/Manina-AI/manina) if you install it yourself. See [docs/phones.md](docs/phones.md).
+
 ## Visible control. A clear way to stop.
 
 - **Native feedback:** a click-through glass frame, activity label, cursor trail and click ripple show PointHand's activity. The overlay targets 60 FPS and is excluded from screenshots by default.

@@ -9,6 +9,7 @@ PointHand is a desktop assistant that operates other Windows apps on the user's 
 - **runFullTrust**: a Win32 desktop app (Tauri) that sends mouse and keyboard input through SendInput and reads UI Automation.
 - **graphicsCaptureProgrammatic / graphicsCaptureWithoutBorder**: it captures the screen so the model can see the app it is operating. Frames stay in memory and are never saved.
 - **microphone**: optional voice input (push-to-talk). Audio is processed in memory and never saved.
+- Phones (optional): Settings → Phones can control an Android phone through Google's adb, only if the user has installed Android SDK Platform-Tools themselves. The Store edition downloads no programs and needs no extra capability; without adb the phone tools explain how to install it. Whole phone tasks (phone_task) use Manina only if the user installed it separately; it is not part of the package.
 - **internetClient**: calls the AI provider the user chose, with the user's own key.
 - **unvirtualizedResources** (excludes only %APPDATA%\Claude): when the user clicks Connect for Claude Desktop, PointHand adds its MCP server entry to Claude's real config file. Nothing else is written outside the package.
 

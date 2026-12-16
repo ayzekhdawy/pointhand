@@ -34,5 +34,18 @@ speech models, Piper voices (each voice's licence is shown before it is
 downloaded), and models pulled through a separately installed Ollama. These
 are not part of the installer.
 
+Phone control (Settings → Phones and the phone_* MCP tools) uses Google's
+Android Debug Bridge (adb) from Android SDK Platform-Tools, which is not
+included in PointHand: it uses an adb already on the computer or, in the
+direct-download edition only, downloads platform-tools from Google after the
+user accepts Google's terms.
+
+Manina (https://github.com/Manina-AI/manina), Copyright (c) 2026 Manina AI,
+licensed under the Business Source License 1.1 (its AirPlay receiver under the
+GNU GPL, version 3), is an optional program the user installs separately.
+PointHand includes, copies and downloads none of Manina; phone_task only talks
+to the user's own installation through its public MCP interface. Manina is a
+name of Manina AI.
+
 The PointHand name and logo (the cursor-hand monogram in assets/brand) are
 Copyright 2026 ayzekhdawy.
