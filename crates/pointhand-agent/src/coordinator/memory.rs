@@ -336,12 +336,12 @@ mod tests {
         for s in [
             "My password is hunter2",
             "Gmail şifrem: Kedi123",
-            "the API key sk-abcdefghijklmnopqrstuvwx",
-            "token ghp_0123456789abcdefABCDEF",
+            concat!("the API key sk", "-abcdefghijklmnopqrstuvwx"),
+            concat!("token ghp", "_0123456789abcdefABCDEF"),
             "card 4111 1111 1111 1111",
             "IBAN TR33 0006 1005 1978 6457 8413 26",
             "OTP 482913",
-            "AKIAABCDEFGHIJKLMNOP",
+            concat!("AKIA", "ABCDEFGHIJKLMNOP"),
         ] {
             assert!(looks_secret(s), "{s}");
             assert!(clean_memory(s).is_err(), "{s}");

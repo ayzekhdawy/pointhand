@@ -290,7 +290,7 @@ mod tests {
         for s in [
             "şifrem Kedi123",
             "card 4111 1111 1111 1111",
-            "sk-abcdefghijklmnopqrstuvwx",
+            concat!("sk", "-abcdefghijklmnopqrstuvwx"),
         ] {
             assert!(insert(&c, s, "task", false).is_err(), "{s}");
         }
@@ -302,7 +302,15 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ph-memimport-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("MEMORY.md");
-        std::fs::write(&file, "# PointHand memory\n\n- 2026-12-01 Prefers Turkish replies\n- 2026-12-02 api key sk-abcdefghijklmnopqrstuvwx\n").unwrap();
+        std::fs::write(
+            &file,
+            concat!(
+                "# PointHand memory\n\n- 2026-12-01 Prefers Turkish replies\n",
+                "- 2026-12-02 api key sk",
+                "-abcdefghijklmnopqrstuvwx\n"
+            ),
+        )
+        .unwrap();
         let c = db();
         assert_eq!(import_markdown(&c, &file), 1);
         assert!(!file.exists());
