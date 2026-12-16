@@ -49,6 +49,7 @@ tauri-plugin-updater = { version = "2", optional = true }
 parking_lot = "0.12"
 toml = "0.9"
 toml_edit = "0.25"
+indexmap = { version = "2", features = ["serde"] }
 thiserror = "1"
 html-escape = "0.2"
 time = { version = "0.3", features = ["std"] }

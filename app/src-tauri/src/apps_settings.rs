@@ -70,6 +70,17 @@ impl AllowedApps {
         })
     }
 
+    /// The POINTHAND_ALLOW value for MCP clients ("only these apps" only).
+    pub fn allow_env(&self) -> Option<String> {
+        (self.mode == AppsMode::Only).then(|| {
+            self.apps
+                .iter()
+                .map(|a| format!("{a}.exe"))
+                .collect::<Vec<_>>()
+                .join(",")
+        })
+    }
+
     /// Puts the list into a policy context.
     pub fn apply(&self, ctx: &mut ActionContext) {
         match self.mode {
@@ -208,6 +219,7 @@ mod tests {
         off.apply(&mut ctx);
         assert_eq!(ctx.blocked_apps, Some(vec!["slack".to_string()]));
         assert_eq!(ctx.allow_list, None);
+        assert_eq!(off.allow_env(), None);
         let only = AllowedApps {
             mode: AppsMode::Only,
             apps: vec!["notepad".into(), "mspaint".into()],
@@ -218,6 +230,7 @@ mod tests {
             ctx.allow_list,
             Some(vec!["notepad".into(), "mspaint".into()])
         );
+        assert_eq!(only.allow_env().as_deref(), Some("notepad.exe,mspaint.exe"));
         AllowedApps::default().apply(&mut ctx);
         assert_eq!((ctx.allow_list, ctx.blocked_apps), (None, None));
     }

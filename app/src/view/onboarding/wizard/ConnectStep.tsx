@@ -5,6 +5,8 @@
 import { useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 
+import { IntegrationsList } from '../../../settings/components/IntegrationsList';
+
 export const TRY_IT_GOAL = 'Open Notepad and type: Hello from PointHand!';
 
 export function ConnectStep() {
@@ -42,8 +44,9 @@ export function ConnectStep() {
       <div className="flex flex-col gap-1">
         <strong>Use PointHand from your AI tools</strong>
         <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-          Claude, Cursor, VS Code and others can drive PointHand too. Connect them any time in Settings.
+          Claude, Cursor, VS Code and others can drive PointHand too. More options in Settings → Integrations.
         </span>
+        <IntegrationsList compact />
       </div>
     </div>
   );

@@ -87,6 +87,7 @@ export type SettingsTabId =
   | 'agent'
   | 'memory'
   | 'gateway'
+  | 'integrations'
   | 'shell'
   | 'fullaccess'
   | 'developer'

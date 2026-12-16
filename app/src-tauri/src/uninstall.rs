@@ -41,6 +41,7 @@ pub fn run_if_requested() -> bool {
     let failed = delete_secrets(store.as_ref());
     #[cfg(windows)]
     let _ = crate::autostart::disable_auto_start();
+    crate::integrations::remove_all();
     for name in failed {
         eprintln!("pointhand: could not remove the stored secret {name}");
     }

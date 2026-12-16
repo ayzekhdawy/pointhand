@@ -42,6 +42,7 @@ mod shell_settings;
 mod apps_settings;
 mod hotkeys;
 mod first_run;
+mod integrations;
 mod policy_file;
 mod dev_mode;
 mod autonomy_settings;
@@ -891,6 +892,11 @@ pub fn run() {
                     Ok(conn) => hotkeys::init(conn),
                     Err(e) => eprintln!("pointhand: shortcut settings unavailable: {e}"),
                 }
+                {
+                    // Point connected AI tools at this install's MCP server.
+                    let handle = app.handle().clone();
+                    std::thread::spawn(move || integrations::refresh_paths(&handle));
+                }
                 let max_workers = tasks::max_workers(
                     database::get_config(&db_conn, "agent_max_workers").ok().flatten(),
                 );
@@ -1098,6 +1104,10 @@ pub fn run() {
             first_run::ollama_status,
             first_run::local_model_advice,
             first_run::open_url,
+            integrations::integrations_status,
+            integrations::integration_connect,
+            integrations::integration_disconnect,
+            integrations::integration_snippet,
             dev_mode::get_dev_mode,
             dev_mode::set_dev_mode,
             autonomy_settings::get_autonomy,

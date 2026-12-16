@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Settings → Integrations: connect PointHand to Claude Desktop, Claude Code, Cursor, VS Code, Windsurf or Grok in one click, or copy the config for any other MCP client. PointHand checks its server first, keeps a backup of every config file it changes, and only changes or removes its own entry. Uninstalling removes it again.
 - First run: a five-step setup covers how PointHand thinks (Local with Ollama, Balanced or Fastest, with key testing), a microphone check, allowed apps, and a "Try it" in Notepad. Links in the tip bar and search sources now open in your browser.
 - Settings → Agent: choose which apps PointHand may use. It is every app except the ones you turn off, or only the apps you pick. Password managers and Windows sign-in prompts are always off. Also new: an optional extra shortcut (Win + Shift + Space, Ctrl + Shift + Space or Ctrl + Space) beside double-tap Ctrl.
 - Releases: a release workflow builds the installer, signed when the code-signing secrets are set, with an optional MSI and a signed update manifest, as a draft GitHub release. Uninstalling removes PointHand's saved API keys, its Full Access pairing and its start-with-Windows task, and keeps your history unless you choose to delete it.

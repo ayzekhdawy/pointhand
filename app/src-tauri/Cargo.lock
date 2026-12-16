@@ -3218,6 +3218,7 @@ dependencies = [
  "futures-util",
  "html-escape",
  "image",
+ "indexmap 2.13.0",
  "mockito",
  "parking_lot",
  "pointhand-agent",
