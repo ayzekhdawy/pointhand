@@ -63,5 +63,14 @@ try {
     process.exitCode = 2;
   }
 } finally {
-  await client.close();
+  // Through an MSIX app execution alias, closing can wait on the packaged
+  // process; do not let that hide a successful result.
+  const closed = await Promise.race([
+    client.close().then(() => true),
+    new Promise((done) => setTimeout(() => done(false), 5000).unref()),
+  ]);
+  if (!closed) {
+    console.error("mcp-smoke: the server did not close within 5 s");
+    process.exit(process.exitCode ?? 0);
+  }
 }
