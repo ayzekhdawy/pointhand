@@ -68,7 +68,7 @@ export function msixManifest({ name = PLACEHOLDER.name, publisher = PLACEHOLDER.
   <Applications>
     <Application Id="PointHand" Executable="PointHand.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="packagedClassicApp">
       <uap:VisualElements DisplayName="PointHand" Description="A desktop assistant that sees your screen, listens, and points and clicks for you." BackgroundColor="transparent" Square150x150Logo="Assets\\Square150x150Logo.png" Square44x44Logo="Assets\\Square44x44Logo.png">
-        <uap:DefaultTile Square310x310Logo="Assets\\Square310x310Logo.png" Square71x71Logo="Assets\\Square71x71Logo.png" />
+        <uap:DefaultTile Square71x71Logo="Assets\\Square71x71Logo.png" />
       </uap:VisualElements>
       <Extensions>
         <uap3:Extension Category="windows.appExecutionAlias">
