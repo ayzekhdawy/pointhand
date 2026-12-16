@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Microsoft Store packaging (MSIX): a Store build without the self-updater. CI test-installs it and checks it, and AI tools are connected through the pointhand-mcp.exe alias. See store/README.md for what is still needed from Partner Center.
 - Releases also attach winget manifests (ayzekhdawy.PointHand) ready to submit. NOTICE now lists the MCP server's bundled Node.js runtime and packages.
 - New logo: the cursor-hand monogram, a pointer that forms a "P" with a cyan live dot. It is used in the app, installer, Store tiles and README, with light, dark and high-contrast versions. The tray icon is now a monochrome glyph that matches a light or dark taskbar.
 - Settings → Integrations: connect PointHand to Claude Desktop, Claude Code, Cursor, VS Code, Windsurf or Grok in one click, or copy the config for any other MCP client. PointHand checks its server first, keeps a backup of every config file it changes, and only changes or removes its own entry. Uninstalling removes it again.

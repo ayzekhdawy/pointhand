@@ -665,6 +665,16 @@ pub fn handshake(exe: &Path, env: &Map<String, Value>) -> Result<usize, String> 
 /// The bundled pointhand-mcp.exe (installer resources/mcp).
 fn mcp_exe(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     use tauri::Manager;
+    // Store (MSIX): the app execution alias is a stable path across updates;
+    // the package folder changes with every version.
+    if crate::updater::channel() == "store" {
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            let alias = store_alias(Path::new(&local));
+            if alias.exists() {
+                return Ok(alias);
+            }
+        }
+    }
     let exe = app
         .path()
         .resource_dir()
@@ -679,6 +689,14 @@ fn mcp_exe(app: &tauri::AppHandle) -> Result<PathBuf, String> {
                 .into(),
         )
     }
+}
+
+/// The pointhand-mcp.exe app execution alias the MSIX package declares.
+pub fn store_alias(localappdata: &Path) -> PathBuf {
+    localappdata
+        .join("Microsoft")
+        .join("WindowsApps")
+        .join("pointhand-mcp.exe")
 }
 
 /// POINTHAND_ALLOW from Settings → Agent → Allowed apps ("only" mode).

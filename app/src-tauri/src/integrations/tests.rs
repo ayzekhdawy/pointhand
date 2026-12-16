@@ -300,3 +300,12 @@ fn skill_is_written_once_with_consent() {
     install_skill(ClientId::Cursor, &d).unwrap();
     let _ = std::fs::remove_dir_all(&d);
 }
+
+#[test]
+fn store_builds_point_clients_at_the_execution_alias() {
+    let p = store_alias(Path::new("C:\\Users\\me\\AppData\\Local"));
+    assert!(
+        p.ends_with("Microsoft/WindowsApps/pointhand-mcp.exe")
+            || p.ends_with("Microsoft\\WindowsApps\\pointhand-mcp.exe")
+    );
+}

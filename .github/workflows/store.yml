@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: Apache-2.0
+# Microsoft Store flavour: builds the MSIX (no updater, no CLIs), test-signs
+# it, installs it on the runner and checks the pointhand-mcp.exe alias
+# answers an MCP handshake. Runs when the Store packaging changes, or by hand.
+# A Store upload needs the real identity from Partner Center (MSIX_* secrets);
+# Microsoft signs the package after certification.
+name: store
+
+on:
+  workflow_dispatch:
+    inputs:
+      unvirtualized:
+        description: Include unvirtualizedResources (Claude Desktop config folder)
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - store/**
+      - scripts/msix/**
+      - .github/workflows/store.yml
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            app/src-tauri
+            .
+          cache-on-failure: true
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+          enable-cache: true
+          cache-dependency-glob: voice/uv.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Voice bundle
+        working-directory: voice
+        run: |
+          uv sync --locked
+          uv run --locked python scripts/build_bundle.py --out ../voice-bundle
+      - name: MCP bundle and host
+        shell: pwsh
+        run: |
+          Push-Location client; npm ci; npm run build; node scripts/build-sea.mjs ../mcp-bundle; Pop-Location
+          ./scripts/build-windows.ps1
+          Copy-Item bin/windows/x64/pointhand-computer-use.exe mcp-bundle/
+      - name: Store-flavour app (no updater)
+        working-directory: app
+        shell: pwsh
+        run: |
+          bun install --frozen-lockfile
+          bun run tauri build --no-bundle -- --no-default-features
+          if ($LASTEXITCODE) { throw "store build failed" }
+      - name: Pack, test-sign and install the MSIX
+        shell: pwsh
+        env:
+          MSIX_IDENTITY_NAME: ${{ secrets.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ secrets.MSIX_PUBLISHER }}
+        run: |
+          $flag = if ('${{ inputs.unvirtualized }}' -eq 'false') { '--no-unvirtualized' } else { '' }
+          node scripts/msix/layout.mjs msix-layout $flag
+          if ($LASTEXITCODE) { throw "layout failed" }
+          $kit = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          $signtool = Join-Path $kit.DirectoryName 'signtool.exe'
+          & $kit.FullName pack /o /d msix-layout /p PointHand.msix
+          if ($LASTEXITCODE) { throw "makeappx failed" }
+          [xml]$m = Get-Content msix-layout/AppxManifest.xml
+          $subject = $m.Package.Identity.Publisher
+          # Throwaway test certificate, trusted only on this runner.
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $subject -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          Export-Certificate -Cert $cert -FilePath test.cer | Out-Null
+          Import-Certificate -FilePath test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          & $signtool sign /fd SHA256 /sha1 $cert.Thumbprint PointHand.msix
+          if ($LASTEXITCODE) { throw "test signing failed" }
+          Add-AppxPackage -Path PointHand.msix
+          $pkg = Get-AppxPackage -Name $m.Package.Identity.Name
+          if (-not $pkg) { throw "the MSIX did not install" }
+          "installed {0} {1}" -f $pkg.Name, $pkg.Version
+      - name: The pointhand-mcp.exe alias answers
+        shell: pwsh
+        run: |
+          $alias = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\pointhand-mcp.exe'
+          if (-not (Test-Path $alias)) { throw "no app execution alias at $alias" }
+          $env:POINTHAND_OVERLAY = '0'
+          $env:POINTHAND_MCP_EXE = $alias
+          $tools = node scripts/mcp-smoke.mjs tools
+          if ($LASTEXITCODE -ne 0) { throw "the packaged MCP server did not answer" }
+          "packaged MCP server: {0} tools" -f $tools.Count
+      - name: Remove the test package
+        if: always()
+        shell: pwsh
+        run: |
+          [xml]$m = Get-Content msix-layout/AppxManifest.xml -ErrorAction SilentlyContinue
+          if ($m) { Get-AppxPackage -Name $m.Package.Identity.Name | Remove-AppxPackage }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pointhand-msix-test-signed
+          path: PointHand.msix
+          if-no-files-found: ignore
