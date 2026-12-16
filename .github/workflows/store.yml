@@ -91,12 +91,15 @@ jobs:
           "installed {0} {1}" -f $pkg.Name, $pkg.Version
       - name: The pointhand-mcp.exe alias answers
         shell: pwsh
+        timeout-minutes: 5
         run: |
           $alias = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\pointhand-mcp.exe'
           if (-not (Test-Path $alias)) { throw "no app execution alias at $alias" }
           $env:POINTHAND_OVERLAY = '0'
           $env:POINTHAND_MCP_EXE = $alias
+          $env:POINTHAND_SMOKE_TIMEOUT_MS = '90000'
           $tools = node scripts/mcp-smoke.mjs tools
+          $tools
           if ($LASTEXITCODE -ne 0) { throw "the packaged MCP server did not answer" }
           "packaged MCP server: {0} tools" -f $tools.Count
       - name: Remove the test package
