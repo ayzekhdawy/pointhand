@@ -65,7 +65,6 @@ export function ThinkStep({
   const [advice, setAdvice] = useState<ModelAdvice | null>(null);
 
   useEffect(() => {
-    setVerdict(null);
     if (!current.provider) return;
     let live = true;
     Promise.resolve()
@@ -117,7 +116,10 @@ export function ThinkStep({
             className="flex items-start gap-2 rounded p-2 cursor-pointer"
             style={{ border: '1px solid ' + (c.id === choice ? 'var(--ph-color-accent)' : 'rgb(var(--ph-rgb-fg) / 0.1)') }}
           >
-            <input type="radio" name="think" checked={c.id === choice} onChange={() => onChoice(c.id)} aria-label={c.title} />
+            <input type="radio" name="think" checked={c.id === choice} onChange={() => {
+                setVerdict(null);
+                onChoice(c.id);
+              }} aria-label={c.title} />
             <span className="flex flex-col">
               <strong>{c.title}</strong>
               <span style={muted}>{c.detail}</span>

@@ -24,9 +24,9 @@ type MicState = 'idle' | 'listening' | 'blocked' | 'missing';
 export function MicStep() {
   const [state, setState] = useState<MicState>('idle');
   const [level, setLevel] = useState(0);
-  const stop = useRef<() => void>(() => undefined);
+  const stopRef = useRef<() => void>(() => undefined);
 
-  useEffect(() => () => stop.current(), []);
+  useEffect(() => () => stopRef.current(), []);
 
   async function start() {
     const media = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
@@ -48,7 +48,7 @@ export function MicStep() {
         frame = requestAnimationFrame(tick);
       };
       tick();
-      stop.current = () => {
+      stopRef.current = () => {
         cancelAnimationFrame(frame);
         stream.getTracks().forEach((t) => t.stop());
         void ctx.close();
