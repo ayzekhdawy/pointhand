@@ -331,6 +331,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pointhand-shell-host"
+version = "0.2.0"
+dependencies = [
+ "base64",
+ "regex",
+ "serde",
+ "windows",
+]
+
+[[package]]
 name = "pointhand-stream"
 version = "0.2.0"
 dependencies = [

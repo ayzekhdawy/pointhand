@@ -35,8 +35,12 @@ struct Response {
 
 fn main() {
     if let Some(pid) = argument_pid("--stop-pid") {
-        if let Err(error) = pointhand_core::signal_stop(pid) {
-            eprintln!("{error}");
+        // MCP emergency_stop stops everything, like the app's Stop: this
+        // host, other MCP hosts, the app's tasks and running shell commands.
+        let own = pointhand_core::signal_stop(pid);
+        let shared = pointhand_core::broadcast_stop_and_wait();
+        if let (Err(a), Err(b)) = (&own, &shared) {
+            eprintln!("{a}; {b}");
             exit(1);
         }
         return;

@@ -158,6 +158,24 @@ pub fn broadcast_stop() {
     }
 }
 
+/// Like [`broadcast_stop`], for a short-lived process (the MCP
+/// emergency_stop helper): sets the shared event, waits until listeners have
+/// woken, then resets it before returning, so nothing stays stopped by a
+/// leftover signal.
+pub fn broadcast_stop_and_wait() -> Result<(), String> {
+    use windows::Win32::System::Threading::{CreateEventW, ResetEvent, SetEvent};
+    let name = shared_stop_name();
+    unsafe {
+        let handle = CreateEventW(None, true, false, windows::core::PCWSTR(name.as_ptr()))
+            .map_err(|e| e.to_string())?;
+        let set = SetEvent(handle).map_err(|e| e.to_string());
+        thread::sleep(Duration::from_millis(300));
+        let _ = ResetEvent(handle);
+        let _ = windows::Win32::Foundation::CloseHandle(handle);
+        set
+    }
+}
+
 /// Stop whenever another PointHand process broadcasts a stop. Runs forever
 /// on its own thread (the app; the MCP host uses [`watch_stop_event`]).
 pub fn watch_shared_stop() {

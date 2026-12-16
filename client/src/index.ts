@@ -74,7 +74,7 @@ server.registerTool("guard_status", {
 }, async () => run("guard_status", {}));
 
 server.registerTool("emergency_stop", {
-  description: "Stop PointHand immediately, including an active drawing or batch, and release injected inputs. Bypasses the input queue. Restart the MCP server to resume; guard_status remains available.",
+  description: "Stop PointHand immediately everywhere in this Windows session, like the app's Stop button and double Escape: this server (including an active drawing or batch, releasing injected inputs), other PointHand MCP servers, the desktop app's tasks and any running shell commands with their child processes. Bypasses the input queue. Restart the MCP server to resume; guard_status remains available.",
   inputSchema: {},
 }, async () => {
   try {

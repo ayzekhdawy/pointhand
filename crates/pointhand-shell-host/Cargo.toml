@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "pointhand-shell-host"
+description = "PointHand Full Access: runs approved shell commands in a pseudo console and a Job Object, with a cleaned environment, capped output and a kill switch."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "pointhand_shell_host"
+path = "src/lib.rs"
+
+[dependencies]
+base64.workspace = true
+regex = "1"
+serde.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = [
+  "Win32_System_Console",
+  "Win32_System_JobObjects",
+  "Win32_System_Pipes",
+  "Win32_System_IO",
+  "Win32_System_Threading",
+  "Win32_Storage_FileSystem",
+] }

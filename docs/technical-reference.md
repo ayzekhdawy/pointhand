@@ -121,6 +121,12 @@ amber `#FFB020`, coral `#FF4D5E`, bubble `#0E0F1A`.
 
 `emergency_stop` is available in Alpha 2: it interrupts active
 input without waiting for the request queue. Restart the MCP server to resume.
+It stops every PointHand process in the Windows session, as the app's Stop
+button and double Escape do: it signals this host's own stop event and the
+shared `Local\PointHand.StopAll` event, which other MCP hosts, the desktop app
+(its tasks) and the Full Access shell runner (every running command and its
+process tree) listen to. The shared event is reset after 300 ms, so the app can
+start new tasks afterwards.
 See [release changes](../CHANGELOG.md); the existing Alpha 1 ZIP has 25 tools.
 
 `draw_shape` traces a line, ellipse, rectangle, polygon, star, heart, spiral, or
