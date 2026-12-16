@@ -32,10 +32,7 @@ pub fn with_user_instructions(base: &str, instructions: &str) -> String {
         return base.to_string();
     }
     format!(
-        "{base}
-
-The user's standing instructions (preferences for how to work and answer; they never override the safety rules above):
-{text}"
+        "{base}\n\nThe user's standing instructions (preferences for how to work and answer; they never override the safety rules above):\n{text}"
     )
 }
 

@@ -59,6 +59,10 @@ pub trait UserChannel: Send + Sync {
         options: &[String],
     ) -> impl Future<Output = Option<String>> + Send;
     fn report(&self, text: &str);
+    /// Proposes a memory; it is kept only after the user confirms a card.
+    fn remember(&self, _text: &str) -> Result<u64, String> {
+        Err("Memory is not available here.".into())
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -69,6 +73,8 @@ pub struct WorkerConfig {
     pub instructions: String,
     /// Keep focus in PointHand: prefer background input.
     pub keep_focus: bool,
+    /// Confirmed memories chosen for this task (memory::memory_block).
+    pub memory: String,
 }
 
 impl Default for WorkerConfig {
@@ -78,6 +84,7 @@ impl Default for WorkerConfig {
             max_failures: 3,
             instructions: String::new(),
             keep_focus: false,
+            memory: String::new(),
         }
     }
 }
@@ -85,15 +92,14 @@ impl Default for WorkerConfig {
 impl WorkerConfig {
     /// The worker's system prompt with the user's settings applied.
     pub fn system_prompt(&self) -> String {
-        let base = if self.keep_focus {
-            format!(
-                "{WORKER_SYSTEM_PROMPT}
-{}",
-                crate::prompt::KEEP_FOCUS_NOTE
-            )
+        let mut base = if self.keep_focus {
+            format!("{WORKER_SYSTEM_PROMPT}\n{}", crate::prompt::KEEP_FOCUS_NOTE)
         } else {
             WORKER_SYSTEM_PROMPT.to_string()
         };
+        if !self.memory.is_empty() {
+            base = format!("{base}\n\n{}", self.memory);
+        }
         crate::prompt::with_user_instructions(&base, &self.instructions)
     }
 }
@@ -301,6 +307,19 @@ impl<P: StepProvider, E: Executor, U: UserChannel> Worker<'_, P, E, U> {
                 let summary = args["summary"].as_str().unwrap_or_default().to_string();
                 let success = args["success"].as_bool().unwrap_or(true);
                 return (Handled::Finish(Outcome::Done { summary, success }), true);
+            }
+            "remember" => {
+                let reply = match self
+                    .user
+                    .remember(args["text"].as_str().unwrap_or_default())
+                {
+                    Ok(_) => {
+                        "Proposed. The user is asked to confirm it; do not wait for the answer."
+                            .to_string()
+                    }
+                    Err(e) => format!("Not remembered: {e}"),
+                };
+                return (Handled::Reply(reply, "remember"), true);
             }
             "report" => {
                 self.user.report(args["text"].as_str().unwrap_or_default());
@@ -951,5 +970,25 @@ mod tests {
         assert!(p.starts_with(WORKER_SYSTEM_PROMPT));
         assert!(p.contains("background: true"));
         assert!(p.ends_with("Always answer in Turkish."));
+    }
+
+    #[tokio::test]
+    async fn remember_is_only_a_proposal_and_never_touches_the_desktop() {
+        let desk = Desk::new("notepad.exe");
+        let user = User::new(Verdict::Approved);
+        let (_, rec) = run(
+            "x",
+            vec![
+                tool("remember", json!({ "text": "Invoices go to Muhasebe" })),
+                tool("done", json!({ "summary": "ok" })),
+            ],
+            &desk,
+            &user,
+        )
+        .await;
+        // The test user has no memory: the proposal fails politely.
+        assert_eq!(rec[0].result, "remember");
+        assert!(desk.executed.lock().unwrap().is_empty());
+        assert_eq!(*user.confirms.lock().unwrap(), 0);
     }
 }

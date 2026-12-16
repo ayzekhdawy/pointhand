@@ -85,6 +85,16 @@ fn worker_tools() -> Vec<ToolSpec> {
             }),
         },
         ToolSpec {
+            name: "remember".into(),
+            description: "Propose one short lasting fact or preference about the user to remember for later tasks (e.g. where they keep invoices). The user confirms it. Never passwords, codes, keys or card numbers.".into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": { "text": { "type": "string", "maxLength": 300 } },
+                "required": ["text"],
+                "additionalProperties": false
+            }),
+        },
+        ToolSpec {
             name: "report".into(),
             description: "Tell the user about progress in one sentence. Does not end the task.".into(),
             input_schema: json!({
@@ -200,7 +210,7 @@ pub fn system_tools() -> Vec<ToolSpec> {
 }
 
 pub fn is_worker_tool(name: &str) -> bool {
-    matches!(name, "ask_user" | "report" | "done")
+    matches!(name, "ask_user" | "report" | "done" | "remember")
 }
 
 /// Read-only desktop tools.
@@ -249,7 +259,7 @@ mod tests {
         }
         assert_eq!(
             table().len(),
-            WORKER_DESKTOP_TOOLS.len() + 3 + crate::paths::SYSTEM_TOOLS.len()
+            WORKER_DESKTOP_TOOLS.len() + 4 + crate::paths::SYSTEM_TOOLS.len()
         );
     }
 

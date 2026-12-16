@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Memory: PointHand can propose a short fact to remember (from a task or by voice) and asks you on a card first. Only what you confirm is used in later tasks and voice sessions. Settings → Memory lists, edits, deletes and adds memories and can reset everything. Passwords, codes, keys and card numbers are never remembered.
 - Settings → Agent → Speed and behaviour: model speed (Fast, Balanced, Economy), mouse speed (Instant, Fast, Followable), "Keep focus in PointHand" (type and click in the background so you can keep typing), and custom instructions for the task model and the voice assistant (up to 4,000 characters, with a preview of the final prompt).
 - Voice ignores distant voices: a TV or people across the room are treated as silence, so they neither start a turn nor end up in dictated text (Settings → Sound → Voice → Ignore distant voices: Off, Normal, Strict).
 - You can always see when the microphone is on: a red dot on the tray icon (also with PointHand hidden), the state in its tooltip, and a red dot in the minibar.

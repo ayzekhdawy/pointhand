@@ -39,7 +39,9 @@ pub trait FrontHost: Send + Sync {
     /// The normal confirmation flow; true only when the user approved.
     fn confirm(&self, tool: String, args: Value, reason: String) -> BoxFut<bool>;
     /// Proposes a memory line; the user confirms it in Settings.
-    fn remember(&self, text: &str) -> u64;
+    /// Stores an unconfirmed memory and asks the user; Err when refused
+    /// (secrets) or unavailable.
+    fn remember(&self, text: &str) -> Result<u64, String>;
     /// Starts a background task with the worker provider from Settings.
     fn delegate(&self, goal: &str, title: Option<&str>) -> Result<u64, String>;
 }
@@ -202,7 +204,12 @@ impl FrontAgent {
                 if text.is_empty() {
                     return json!({ "error": "text is required" });
                 }
-                json!({ "proposed": self.host.remember(&text), "note": "The user confirms it in Settings." })
+                match self.host.remember(&text) {
+                    Ok(id) => {
+                        json!({ "proposed": id, "note": "The user is asked to confirm it on a card; it is kept only if they agree." })
+                    }
+                    Err(e) => json!({ "error": e }),
+                }
             }
             _ if self.tool_names.iter().any(|t| t == name) => self.action(name, args).await,
             _ => json!({ "error": format!("unknown tool {name}") }),

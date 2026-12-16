@@ -682,6 +682,7 @@ fn runner(configs: Arc<Mutex<std::collections::HashMap<u64, ProviderConfig>>>) -
                 config: WorkerConfig {
                     instructions: behavior.custom_instructions,
                     keep_focus: behavior.keep_focus,
+                    memory: crate::memories::prompt_block(&h.goal),
                     ..WorkerConfig::default()
                 },
             };

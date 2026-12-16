@@ -3,7 +3,7 @@
 /**
  * Top-level component for the Settings window.
  *
- * 7 tabs: AI, Web, Display, Agent, Gateway, Sound, About.
+ * Tabs: AI, Web, Display, Agent, Memory, Full access, Developer, Shell, Gateway, Sound, About.
  * Uses Ctrl+, and Ctrl+W keyboard shortcuts (Windows convention).
  */
 
@@ -25,6 +25,7 @@ import { ModelTab } from './tabs/ModelTab';
 import { SearchTab } from './tabs/SearchTab';
 import { DisplayTab } from './tabs/DisplayTab';
 import { AgentTab } from './tabs/AgentTab';
+import { MemoryTab } from './tabs/MemoryTab';
 import { GatewayTab } from './tabs/GatewayTab';
 import { SoundTab } from './tabs/SoundTab';
 import { ShellTab } from './tabs/ShellTab';
@@ -112,6 +113,24 @@ const TABS: ReadonlyArray<{
       >
         <path d="M12 2a5 5 0 0 1 5 5v1a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5z" />
         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+      </svg>
+    ),
+  },
+  {
+    id: 'memory',
+    label: 'Memory',
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <path d="M9 3a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3z" />
+        <path d="M15 3a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3 3 3 0 0 1-3-3" />
       </svg>
     ),
   },
@@ -483,6 +502,7 @@ export function SettingsWindow() {
                 onSaved={handleSaved}
               />
             ) : null}
+            {activeTab === 'memory' ? <MemoryTab /> : null}
             {activeTab === 'fullaccess' ? <FullAccessTab onOpenTab={setActiveTab} /> : null}
             {activeTab === 'developer' ? <DeveloperTab /> : null}
             {activeTab === 'shell' ? <ShellTab /> : null}

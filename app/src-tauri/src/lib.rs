@@ -52,6 +52,8 @@ mod voice;
 #[cfg(target_os = "windows")]
 mod tray_status;
 #[cfg(target_os = "windows")]
+mod memories;
+#[cfg(target_os = "windows")]
 mod live_stream;
 #[cfg(target_os = "windows")]
 mod autostart;
@@ -882,6 +884,18 @@ pub fn run() {
                     Ok(conn) => voice::init(conn, app.handle().clone()),
                     Err(e) => eprintln!("pointhand: voice settings unavailable: {e}"),
                 }
+                match database::open_database(&app_data_dir) {
+                    Ok(conn) => {
+                        let rt = app.state::<Arc<tasks::TaskRuntime>>();
+                        memories::init(
+                            conn,
+                            app.handle().clone(),
+                            &app_data_dir.join("memory").join("memory"),
+                            &rt.coordinator,
+                        );
+                    }
+                    Err(e) => eprintln!("pointhand: memory unavailable: {e}"),
+                }
             }
             app.manage(history::Database(std::sync::Mutex::new(db_conn)));
 
@@ -1030,6 +1044,16 @@ pub fn run() {
             voice::voice_ack_disclosure,
             #[cfg(target_os = "windows")]
             voice::voice_status,
+            #[cfg(target_os = "windows")]
+            memories::memory_list,
+            #[cfg(target_os = "windows")]
+            memories::memory_add,
+            #[cfg(target_os = "windows")]
+            memories::memory_update,
+            #[cfg(target_os = "windows")]
+            memories::memory_delete,
+            #[cfg(target_os = "windows")]
+            memories::memory_reset,
             #[cfg(target_os = "windows")]
             voice::voice_start,
             #[cfg(target_os = "windows")]

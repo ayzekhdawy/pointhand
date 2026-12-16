@@ -13,7 +13,6 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use pointhand_agent::confirm::Verdict;
-use pointhand_agent::coordinator::memory::SharedMemory;
 use pointhand_agent::coordinator::Coordinator;
 use pointhand_agent::policy::ActionContext;
 use pointhand_agent::voice::front::BoxFut;
@@ -385,7 +384,6 @@ struct VoiceHost {
     coordinator: Coordinator,
     runtime: Arc<TaskRuntime>,
     agent: Arc<crate::agent::AgentState>,
-    memory: Option<SharedMemory>,
     cancel: CancellationToken,
 }
 
@@ -416,8 +414,8 @@ impl FrontHost for VoiceHost {
         })
     }
 
-    fn remember(&self, text: &str) -> u64 {
-        self.memory.as_ref().map(|m| m.remember(text)).unwrap_or(0)
+    fn remember(&self, text: &str) -> Result<u64, String> {
+        crate::memories::propose(&self.coordinator, text, "voice")
     }
 
     fn delegate(&self, goal: &str, _title: Option<&str>) -> Result<u64, String> {
@@ -425,6 +423,20 @@ impl FrontHost for VoiceHost {
             crate::role_providers::background(self.agent.get_provider_config().unwrap_or_default());
         self.runtime.delegate(goal, config)
     }
+}
+
+/// The voice prompt with confirmed memories and the user's instructions.
+fn voice_prompt() -> String {
+    let memory = crate::memories::prompt_block("");
+    let base = if memory.is_empty() {
+        FRONT_PROMPT.to_string()
+    } else {
+        format!("{FRONT_PROMPT}\n\n{memory}")
+    };
+    pointhand_agent::prompt::with_user_instructions(
+        &base,
+        &crate::behavior::current().custom_instructions,
+    )
 }
 
 fn session_config(
@@ -439,10 +451,7 @@ fn session_config(
     let mut config = json!({
         "provider": settings.provider,
         "api_key": api_key,
-        "system_prompt": pointhand_agent::prompt::with_user_instructions(
-            FRONT_PROMPT,
-            &crate::behavior::current().custom_instructions,
-        ),
+        "system_prompt": voice_prompt(),
         "tools": tools,
         "max_fps": settings.max_fps,
         "input_device": settings.input_device,
@@ -531,17 +540,11 @@ pub async fn voice_start(
     let launch = launch(&app).ok_or("not_installed")?;
     let runtime = runtime.inner().clone();
     let cancel = CancellationToken::new();
-    let memory = app
-        .path()
-        .app_data_dir()
-        .ok()
-        .map(|d| SharedMemory::new(&d.join("memory")));
     let host = Arc::new(VoiceHost {
         exec: Arc::new(HostExecutor::default()),
         coordinator: runtime.coordinator.clone(),
         runtime: runtime.clone(),
         agent: agent.inner().clone(),
-        memory,
         cancel: cancel.clone(),
     });
     let front = Arc::new(FrontAgent::new(

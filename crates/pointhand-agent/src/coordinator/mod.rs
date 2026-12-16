@@ -131,7 +131,12 @@ struct Inner {
     ids: AtomicU64,
     auto_resume: AtomicBool,
     resume_after_ms: AtomicU64,
+    memory: Mutex<Option<MemoryHook>>,
 }
+
+/// Stores a proposed memory (text, source) and asks the user; set by the
+/// app. Returns the memory id.
+pub type MemoryHook = Arc<dyn Fn(&str, &str) -> Result<u64, String> + Send + Sync>;
 
 impl Inner {
     fn set_state(
@@ -183,6 +188,19 @@ pub struct Coordinator {
 }
 
 impl Coordinator {
+    /// Where workers' and the voice assistant's memory proposals go.
+    pub fn set_memory_hook(&self, hook: MemoryHook) {
+        *self.inner.memory.lock().unwrap() = Some(hook);
+    }
+
+    /// Proposes a memory through the app (stored unconfirmed, the user is
+    /// asked). Fails when the app set no hook.
+    pub fn propose_memory(&self, text: &str, source: &str) -> Result<u64, String> {
+        let hook = self.inner.memory.lock().unwrap().clone();
+        hook.ok_or_else(|| "Memory is not available here.".to_string())
+            .and_then(|h| h(text, source))
+    }
+
     pub fn new(store: Arc<dyn TaskStore>, max_parallel_workers: usize, runner: Runner) -> Self {
         let start = store
             .list()
@@ -204,6 +222,7 @@ impl Coordinator {
                 ids: AtomicU64::new(start),
                 auto_resume: AtomicBool::new(true),
                 resume_after_ms: AtomicU64::new(DEFAULT_RESUME_AFTER_MS),
+                memory: Mutex::new(None),
             }),
             runner,
         }
@@ -679,6 +698,12 @@ impl UserChannel for TaskHandle {
             task_id: self.id,
             text: text.into(),
         });
+    }
+
+    fn remember(&self, text: &str) -> Result<u64, String> {
+        let hook = self.inner.memory.lock().unwrap().clone();
+        hook.ok_or_else(|| "Memory is not available here.".to_string())
+            .and_then(|h| h(text, "task"))
     }
 }
 

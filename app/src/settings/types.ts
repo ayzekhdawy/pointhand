@@ -85,6 +85,7 @@ export type SettingsTabId =
   | 'search'
   | 'display'
   | 'agent'
+  | 'memory'
   | 'gateway'
   | 'shell'
   | 'fullaccess'

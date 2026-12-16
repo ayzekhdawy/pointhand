@@ -45,8 +45,8 @@ impl FrontHost for FakeHost {
         let ok = self.approve.load(Ordering::SeqCst);
         Box::pin(async move { ok })
     }
-    fn remember(&self, _text: &str) -> u64 {
-        7
+    fn remember(&self, _text: &str) -> Result<u64, String> {
+        Ok(7)
     }
     fn delegate(&self, goal: &str, title: Option<&str>) -> Result<u64, String> {
         let c = self
