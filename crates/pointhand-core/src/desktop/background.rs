@@ -40,10 +40,21 @@ const MAX_BACKGROUND_TEXT: usize = 20_000;
 
 /// `background: true` on the call, or `POINTHAND_BACKGROUND=1` as the default.
 /// An explicit `background: false` always wins.
+static DEFAULT_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// "Keep focus in PointHand": calls that do not say otherwise run in
+/// background mode where the tool supports it.
+pub(crate) fn set_default(on: bool) {
+    DEFAULT_ON.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 pub(crate) fn wants_background(params: &Value) -> bool {
     match params.get("background").and_then(|v| v.as_bool()) {
         Some(explicit) => explicit,
-        None => default_on(std::env::var("POINTHAND_BACKGROUND").ok().as_deref()),
+        None => {
+            DEFAULT_ON.load(std::sync::atomic::Ordering::Relaxed)
+                || default_on(std::env::var("POINTHAND_BACKGROUND").ok().as_deref())
+        }
     }
 }
 

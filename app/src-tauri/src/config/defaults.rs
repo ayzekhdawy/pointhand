@@ -269,12 +269,25 @@ pub const ALLOWED_FIELDS: &[(&str, &str)] = &[
     ("agent", "provider"),
     ("agent", "model"),
     ("agent", "base_url"),
+    ("agent", "speed"),
+    ("agent", "mouse_speed"),
+    ("agent", "custom_instructions"),
+    ("agent", "keep_focus"),
 ];
 
 /// Authoritative allowlist of section names accepted by `reset_config`.
 /// Mirrors the top-level structure of `AppConfig`.
-pub const ALLOWED_SECTIONS: &[&str] =
-    &["inference", "prompt", "window", "quote", "search", "debug", "gateway", "tts", "agent"];
+pub const ALLOWED_SECTIONS: &[&str] = &[
+    "inference",
+    "prompt",
+    "window",
+    "quote",
+    "search",
+    "debug",
+    "gateway",
+    "tts",
+    "agent",
+];
 
 // Special turn-boundary tokens used by the major Ollama-served model families.
 // Ollama normally parses these out of `/api/chat` responses, but some fine-tunes
@@ -311,6 +324,13 @@ pub const BOUNDS_TTS_PITCH: (i32, i32) = (-100, 100);
 pub const DEFAULT_AGENT_PROVIDER: &str = "ollama";
 pub const DEFAULT_AGENT_MODEL: &str = "";
 pub const DEFAULT_AGENT_BASE_URL: &str = "";
+/// Model speed: "fast", "balanced" or "economy".
+pub const DEFAULT_AGENT_SPEED: &str = "balanced";
+/// Mouse speed: "instant", "fast" or "followable".
+pub const DEFAULT_AGENT_MOUSE_SPEED: &str = "fast";
+pub const DEFAULT_AGENT_KEEP_FOCUS: bool = false;
+/// Longest custom instruction text kept (characters).
+pub const MAX_CUSTOM_INSTRUCTIONS: usize = 4000;
 
 pub const STRIP_PATTERNS: &[&str] = &[
     "<|im_start|>",

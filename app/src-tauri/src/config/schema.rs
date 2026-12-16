@@ -16,17 +16,17 @@
 use serde::{Deserialize, Serialize};
 
 use super::defaults::{
-    DEFAULT_DEBUG_SEARCH_TRACE_ENABLED, DEFAULT_JUDGE_TIMEOUT_S,
-    DEFAULT_KEEP_WARM_INACTIVITY_MINUTES, DEFAULT_MAX_CHAT_HEIGHT, DEFAULT_MAX_IMAGES,
-    DEFAULT_MAX_ITERATIONS, DEFAULT_NUM_CTX, DEFAULT_OLLAMA_URL, DEFAULT_OVERLAY_WIDTH,
-    DEFAULT_PIPELINE_WALL_CLOCK_BUDGET_S, DEFAULT_QUOTE_MAX_CONTEXT_LENGTH,
+    DEFAULT_AGENT_BASE_URL, DEFAULT_AGENT_KEEP_FOCUS, DEFAULT_AGENT_MODEL,
+    DEFAULT_AGENT_MOUSE_SPEED, DEFAULT_AGENT_PROVIDER, DEFAULT_AGENT_SPEED,
+    DEFAULT_DEBUG_SEARCH_TRACE_ENABLED, DEFAULT_GATEWAY_ENABLED, DEFAULT_GATEWAY_PORT,
+    DEFAULT_JUDGE_TIMEOUT_S, DEFAULT_KEEP_WARM_INACTIVITY_MINUTES, DEFAULT_MAX_CHAT_HEIGHT,
+    DEFAULT_MAX_IMAGES, DEFAULT_MAX_ITERATIONS, DEFAULT_NUM_CTX, DEFAULT_OLLAMA_URL,
+    DEFAULT_OVERLAY_WIDTH, DEFAULT_PIPELINE_WALL_CLOCK_BUDGET_S, DEFAULT_QUOTE_MAX_CONTEXT_LENGTH,
     DEFAULT_QUOTE_MAX_DISPLAY_CHARS, DEFAULT_QUOTE_MAX_DISPLAY_LINES,
     DEFAULT_READER_BATCH_TIMEOUT_S, DEFAULT_READER_PER_URL_TIMEOUT_S, DEFAULT_READER_URL,
     DEFAULT_ROUTER_TIMEOUT_S, DEFAULT_SEARCH_TIMEOUT_S, DEFAULT_SEARXNG_MAX_RESULTS,
-    DEFAULT_SEARXNG_URL, DEFAULT_TOP_K_URLS,
-    DEFAULT_GATEWAY_ENABLED, DEFAULT_GATEWAY_PORT,
-    DEFAULT_TTS_VOICE, DEFAULT_TTS_RATE, DEFAULT_TTS_PITCH,
-    DEFAULT_AGENT_PROVIDER, DEFAULT_AGENT_MODEL, DEFAULT_AGENT_BASE_URL,
+    DEFAULT_SEARXNG_URL, DEFAULT_TOP_K_URLS, DEFAULT_TTS_PITCH, DEFAULT_TTS_RATE,
+    DEFAULT_TTS_VOICE,
 };
 
 /// Static, user-tunable inference daemon configuration.
@@ -287,6 +287,17 @@ pub struct AgentSection {
     pub model: String,
     /// Base URL for the agent provider API. Empty means use the provider's default.
     pub base_url: String,
+    /// Model speed: "fast", "balanced" or "economy" (image size, frame rate,
+    /// reasoning effort). Applied when a task or voice session starts.
+    pub speed: String,
+    /// Mouse speed: "instant", "fast" or "followable".
+    pub mouse_speed: String,
+    /// The user's standing instructions for the task worker and the voice
+    /// assistant (at most 4,000 characters).
+    pub custom_instructions: String,
+    /// Keep the keyboard focus in PointHand: input runs in background mode
+    /// where the target allows it.
+    pub keep_focus: bool,
 }
 
 impl Default for AgentSection {
@@ -295,6 +306,10 @@ impl Default for AgentSection {
             provider: DEFAULT_AGENT_PROVIDER.to_string(),
             model: DEFAULT_AGENT_MODEL.to_string(),
             base_url: DEFAULT_AGENT_BASE_URL.to_string(),
+            speed: DEFAULT_AGENT_SPEED.to_string(),
+            mouse_speed: DEFAULT_AGENT_MOUSE_SPEED.to_string(),
+            custom_instructions: String::new(),
+            keep_focus: DEFAULT_AGENT_KEEP_FOCUS,
         }
     }
 }

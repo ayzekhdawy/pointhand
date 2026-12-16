@@ -439,7 +439,10 @@ fn session_config(
     let mut config = json!({
         "provider": settings.provider,
         "api_key": api_key,
-        "system_prompt": FRONT_PROMPT,
+        "system_prompt": pointhand_agent::prompt::with_user_instructions(
+            FRONT_PROMPT,
+            &crate::behavior::current().custom_instructions,
+        ),
         "tools": tools,
         "max_fps": settings.max_fps,
         "input_device": settings.input_device,

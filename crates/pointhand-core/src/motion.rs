@@ -1,11 +1,48 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Predictable, endpoint-exact pointer motion with gentle acceleration.
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::{Duration, Instant};
 use windows::Win32::{Foundation::POINT, UI::WindowsAndMessaging::GetCursorPos};
 
 pub fn ease(t: f64) -> f64 {
     let t = t.clamp(0.0, 1.0);
     t * t * t * (10.0 + t * (-15.0 + 6.0 * t))
+}
+
+/// How fast the pointer travels (Settings → Agent → Mouse speed). A tool
+/// call asking for "instant" motion is always instant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MotionSpeed {
+    /// No animation: the pointer jumps.
+    Instant,
+    /// Short eased glide (the default).
+    Fast,
+    /// Slow enough for the eye to follow.
+    Followable,
+}
+
+static SPEED: AtomicU8 = AtomicU8::new(1);
+
+pub fn set_speed(speed: MotionSpeed) {
+    SPEED.store(speed as u8, Ordering::Relaxed);
+}
+
+pub fn speed() -> MotionSpeed {
+    match SPEED.load(Ordering::Relaxed) {
+        0 => MotionSpeed::Instant,
+        2 => MotionSpeed::Followable,
+        _ => MotionSpeed::Fast,
+    }
+}
+
+/// Glide time in milliseconds for a move of distance pixels.
+pub fn duration_ms(distance: f64, speed: MotionSpeed) -> f64 {
+    let d = distance.max(0.0).sqrt();
+    match speed {
+        MotionSpeed::Instant => 0.0,
+        MotionSpeed::Fast => (60.0 + d * 12.0).min(450.0),
+        MotionSpeed::Followable => (250.0 + d * 22.0).min(1100.0),
+    }
 }
 
 pub fn move_pointer(x: i32, y: i32, instant: bool) -> Result<(), String> {
@@ -17,7 +54,7 @@ pub fn move_pointer(x: i32, y: i32, instant: bool) -> Result<(), String> {
     let duration = if instant {
         0.0
     } else {
-        (60.0 + distance.sqrt() * 12.0).min(450.0)
+        duration_ms(distance, speed())
     };
     let steps = (duration / 8.0).ceil().max(1.0) as u32;
     let began = Instant::now();
@@ -51,5 +88,21 @@ mod tests {
         assert!((ease(0.5) - 0.5).abs() < 1e-10);
         assert!(ease(0.1) < 0.1);
         assert!(ease(0.9) > 0.9);
+    }
+
+    #[test]
+    fn speeds_are_ordered_and_bounded() {
+        for d in [0.0, 10.0, 400.0, 3000.0, 20000.0] {
+            let i = duration_ms(d, MotionSpeed::Instant);
+            let f = duration_ms(d, MotionSpeed::Fast);
+            let s = duration_ms(d, MotionSpeed::Followable);
+            assert_eq!(i, 0.0);
+            assert!(f > 0.0 && f <= 450.0);
+            assert!(s > f && s <= 1100.0, "followable must be slower ({d})");
+        }
+        set_speed(MotionSpeed::Followable);
+        assert_eq!(speed(), MotionSpeed::Followable);
+        set_speed(MotionSpeed::Fast);
+        assert_eq!(speed(), MotionSpeed::Fast);
     }
 }

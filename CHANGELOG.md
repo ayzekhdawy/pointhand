@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Settings → Agent → Speed and behaviour: model speed (Fast, Balanced, Economy), mouse speed (Instant, Fast, Followable), "Keep focus in PointHand" (type and click in the background so you can keep typing), and custom instructions for the task model and the voice assistant (up to 4,000 characters, with a preview of the final prompt).
 - Voice ignores distant voices: a TV or people across the room are treated as silence, so they neither start a turn nor end up in dictated text (Settings → Sound → Voice → Ignore distant voices: Off, Normal, Strict).
 - You can always see when the microphone is on: a red dot on the tray icon (also with PointHand hidden), the state in its tooltip, and a red dot in the minibar.
 - Dictation: press the pen next to the mic and PointHand types what you say into the field you are in. It runs on this PC with the local Whisper model (no internet, no key), tidies the text first (drops "um"/"ııı", understands "virgül", "soru işareti", "yeni satır", "comma", "new line" and so on, adds capitals), never types into password fields, and asks before a line break in a chat. What you dictate never answers a confirmation card.

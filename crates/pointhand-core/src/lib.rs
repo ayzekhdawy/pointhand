@@ -39,8 +39,9 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-pub use desktop::Session;
+pub use desktop::{set_background_default, Session};
 pub use guard::{InputGuard, InputLock};
+pub use motion::{set_speed as set_motion_speed, MotionSpeed};
 pub use overlay::Overlay;
 
 static STOPPED: AtomicBool = AtomicBool::new(false);

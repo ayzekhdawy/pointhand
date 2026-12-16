@@ -65,6 +65,10 @@ pub trait UserChannel: Send + Sync {
 pub struct WorkerConfig {
     pub max_steps: usize,
     pub max_failures: usize,
+    /// The user's custom instructions (Settings → Agent), capped.
+    pub instructions: String,
+    /// Keep focus in PointHand: prefer background input.
+    pub keep_focus: bool,
 }
 
 impl Default for WorkerConfig {
@@ -72,7 +76,25 @@ impl Default for WorkerConfig {
         Self {
             max_steps: 40,
             max_failures: 3,
+            instructions: String::new(),
+            keep_focus: false,
         }
+    }
+}
+
+impl WorkerConfig {
+    /// The worker's system prompt with the user's settings applied.
+    pub fn system_prompt(&self) -> String {
+        let base = if self.keep_focus {
+            format!(
+                "{WORKER_SYSTEM_PROMPT}
+{}",
+                crate::prompt::KEEP_FOCUS_NOTE
+            )
+        } else {
+            WORKER_SYSTEM_PROMPT.to_string()
+        };
+        crate::prompt::with_user_instructions(&base, &self.instructions)
     }
 }
 
@@ -149,6 +171,7 @@ impl<P: StepProvider, E: Executor, U: UserChannel> Worker<'_, P, E, U> {
     pub async fn run(&self, cancel: &CancellationToken) -> (Outcome, Vec<StepRecord>) {
         let mut records = Vec::new();
         let mut turns: Vec<Turn> = Vec::new();
+        let system = self.config.system_prompt();
         let mut failures = 0usize;
         let table = tools::table();
         let mut pending_result: Option<Part> = None;
@@ -187,7 +210,7 @@ impl<P: StepProvider, E: Executor, U: UserChannel> Worker<'_, P, E, U> {
             });
 
             let req = StepRequest {
-                system: WORKER_SYSTEM_PROMPT.into(),
+                system: system.clone(),
                 tools: table.clone(),
                 turns: turns.clone(),
             };
@@ -873,6 +896,7 @@ mod tests {
             config: WorkerConfig {
                 max_steps: 3,
                 max_failures: 3,
+                ..WorkerConfig::default()
             },
         };
         assert_eq!(w.run(&CancellationToken::new()).await.0, Outcome::StepLimit);
@@ -912,5 +936,20 @@ mod tests {
         assert_eq!(base64_encode(b"f"), "Zg==");
         assert_eq!(base64_encode(b"fo"), "Zm8=");
         assert_eq!(base64_encode(b"foobar"), "Zm9vYmFy");
+    }
+
+    #[test]
+    fn system_prompt_carries_custom_instructions_and_focus_note() {
+        let plain = WorkerConfig::default().system_prompt();
+        assert_eq!(plain, WORKER_SYSTEM_PROMPT);
+        let c = WorkerConfig {
+            instructions: "Always answer in Turkish.".into(),
+            keep_focus: true,
+            ..WorkerConfig::default()
+        };
+        let p = c.system_prompt();
+        assert!(p.starts_with(WORKER_SYSTEM_PROMPT));
+        assert!(p.contains("background: true"));
+        assert!(p.ends_with("Always answer in Turkish."));
     }
 }

@@ -43,6 +43,7 @@ mod policy_file;
 mod dev_mode;
 mod autonomy_settings;
 mod role_providers;
+mod behavior;
 mod action_log;
 #[cfg(target_os = "windows")]
 mod tasks;
@@ -772,6 +773,7 @@ pub fn run() {
                 Ok(cfg) => cfg,
                 Err(e) => config::show_fatal_dialog_and_exit(&e),
             };
+            behavior::apply(&app_config.agent);
             app.manage(parking_lot::RwLock::new(app_config));
 
             // ── Model picker state (active model in SQLite, not TOML) ─
@@ -1046,6 +1048,7 @@ pub fn run() {
             tasks::answer_worker,
             role_providers::get_role_providers,
             role_providers::set_role_providers,
+            behavior::preview_system_prompts,
             keys::set_api_key,
             keys::has_api_key,
             keys::clear_api_key,

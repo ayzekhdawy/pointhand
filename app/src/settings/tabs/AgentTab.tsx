@@ -8,6 +8,7 @@ import { useState, useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { AutonomySection } from './AutonomySection';
 import { RolesSection } from './RolesSection';
+import { BehaviorSection } from './BehaviorSection';
 
 import { Section, TextField, Dropdown, Toggle } from '../components';
 import { SaveField } from '../components/SaveField';
@@ -250,6 +251,8 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
       </Section>
 
       <RolesSection />
+      <BehaviorSection config={config} resyncToken={resyncToken} onSaved={onSaved} />
+
       <Section heading="Tasks">
         <div className="flex flex-col gap-2">
           <label htmlFor="agent-max-workers" className="text-xs font-medium" style={{ color: 'var(--ph-color-text-secondary)' }}>

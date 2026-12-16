@@ -336,21 +336,27 @@ pub(crate) fn tree_text(state: &Value) -> String {
 }
 
 /// PNG data URL from the host → JPEG bytes, long edge at most 1280.
+#[cfg(test)]
 pub fn png_url_to_jpeg(url: &str) -> Option<Vec<u8>> {
+    png_url_to_jpeg_sized(url, MAX_IMAGE_EDGE, 80)
+}
+
+/// The same with the long edge and JPEG quality of the model speed.
+pub fn png_url_to_jpeg_sized(url: &str, edge: u32, quality: u8) -> Option<Vec<u8>> {
     let b64 = url.split_once("base64,")?.1;
     let png = base64::engine::general_purpose::STANDARD.decode(b64).ok()?;
     let img = image::load_from_memory(&png).ok()?;
-    let (w, h) = fit_long_edge(img.width(), img.height(), MAX_IMAGE_EDGE);
+    let (w, h) = fit_long_edge(img.width(), img.height(), edge.clamp(320, 2560));
     let img = if (w, h) == (img.width(), img.height()) {
         img
     } else {
         img.resize_exact(w, h, image::imageops::FilterType::Triangle)
     };
-    let mut out = std::io::Cursor::new(Vec::new());
-    img.to_rgb8()
-        .write_to(&mut out, image::ImageFormat::Jpeg)
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality.clamp(30, 95))
+        .encode_image(&img.to_rgb8())
         .ok()?;
-    Some(out.into_inner())
+    Some(out)
 }
 
 /// Removes images and raw text from a tool result before the model sees it.
@@ -376,6 +382,24 @@ pub struct HostExecutor {
     /// The policy context of the action about to run (for its caption and
     /// log line).
     last: Mutex<Option<ActionContext>>,
+    /// Screenshot long edge and JPEG quality for the model (0 = defaults).
+    image: Mutex<(u32, u8)>,
+}
+
+impl HostExecutor {
+    /// Screenshots for this task follow the model speed.
+    pub fn with_speed(profile: &pointhand_agent::speed::SpeedProfile) -> Self {
+        let exec = Self::default();
+        *exec.image.lock().unwrap() = (profile.image_edge, profile.jpeg_quality);
+        exec
+    }
+
+    fn image_size(&self) -> (u32, u8) {
+        match *self.image.lock().unwrap() {
+            (0, _) => (MAX_IMAGE_EDGE, 80),
+            other => other,
+        }
+    }
 }
 
 impl HostExecutor {
@@ -463,10 +487,13 @@ impl Executor for HostExecutor {
             .and_then(Value::as_str)
             .map(str::to_string);
         let jpeg = match url {
-            Some(u) => tokio::task::spawn_blocking(move || png_url_to_jpeg(&u))
-                .await
-                .ok()
-                .flatten(),
+            Some(u) => {
+                let (edge, quality) = self.image_size();
+                tokio::task::spawn_blocking(move || png_url_to_jpeg_sized(&u, edge, quality))
+                    .await
+                    .ok()
+                    .flatten()
+            }
             None => None,
         };
         let generation = self.generation.fetch_add(1, Ordering::Relaxed) + 1;
@@ -627,17 +654,21 @@ fn runner(configs: Arc<Mutex<std::collections::HashMap<u64, ProviderConfig>>>) -
                     "No API key saved for this provider. Add one in Settings → Agent.".into(),
                 );
             }
+            let kind = kind_of(&config.provider);
+            let speed = crate::behavior::speed_profile(kind, &config.model);
+            let behavior = crate::behavior::current();
             let provider = HttpStepProvider {
-                kind: kind_of(&config.provider),
+                kind,
                 base_url: config.base_url,
                 model: config.model,
                 api_key,
                 transport: ReqwestTransport::new(),
                 stream: true,
                 on_text: text_sink(h.id),
+                reasoning_effort: speed.reasoning_effort.map(str::to_string),
             };
             let exec = ScheduledExecutor {
-                inner: HostExecutor::default(),
+                inner: HostExecutor::with_speed(&speed),
                 task: h.clone(),
                 priority: Priority::Worker,
             };
@@ -648,7 +679,11 @@ fn runner(configs: Arc<Mutex<std::collections::HashMap<u64, ProviderConfig>>>) -
                 exec: &exec,
                 user: &h,
                 policy: &policy,
-                config: WorkerConfig::default(),
+                config: WorkerConfig {
+                    instructions: behavior.custom_instructions,
+                    keep_focus: behavior.keep_focus,
+                    ..WorkerConfig::default()
+                },
             };
             worker.run(&h.cancel).await.0
         })
@@ -1185,6 +1220,9 @@ mod tests {
         let back = image::load_from_memory(&jpeg).unwrap();
         assert_eq!((back.width(), back.height()), (1280, 640));
         assert!(png_url_to_jpeg("data:image/png;base64,!!").is_none());
+        let small = png_url_to_jpeg_sized(&url, 960, 65).unwrap();
+        let back = image::load_from_memory(&small).unwrap();
+        assert_eq!(back.width(), 960);
     }
 
     #[test]

@@ -1097,3 +1097,34 @@ fn toml_without_debug_section_deserializes_to_defaults() {
         "missing [debug] section must deserialize to defaults via #[serde(default)]"
     );
 }
+
+#[test]
+fn agent_speed_focus_and_instructions_round_trip_and_are_checked() {
+    let dir = fresh_temp_dir();
+    let path = config_path_in(&dir);
+    std::fs::write(
+        &path,
+        "[agent]\nspeed = \"economy\"\nmouse_speed = \"followable\"\nkeep_focus = true\ncustom_instructions = \"Always answer in Turkish.\"\n",
+    )
+    .unwrap();
+    let loaded = load_from_path(&path).unwrap();
+    assert_eq!(loaded.agent.speed, "economy");
+    assert_eq!(loaded.agent.mouse_speed, "followable");
+    assert!(loaded.agent.keep_focus);
+    assert_eq!(
+        loaded.agent.custom_instructions,
+        "Always answer in Turkish."
+    );
+
+    let long = "y".repeat(5000);
+    std::fs::write(
+        &path,
+        format!("[agent]\nspeed = \"warp\"\nmouse_speed = \"teleport\"\ncustom_instructions = \"{long}\"\n"),
+    )
+    .unwrap();
+    let loaded = load_from_path(&path).unwrap();
+    assert_eq!(loaded.agent.speed, "balanced");
+    assert_eq!(loaded.agent.mouse_speed, "fast");
+    assert!(!loaded.agent.keep_focus);
+    assert_eq!(loaded.agent.custom_instructions.chars().count(), 4000);
+}

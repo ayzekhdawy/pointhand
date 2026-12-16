@@ -75,7 +75,17 @@ fn allowed_fields_count_matches_schema_field_count() {
 fn allowed_sections_match_app_config_top_level_keys() {
     assert_eq!(
         ALLOWED_SECTIONS,
-        &["inference", "prompt", "window", "quote", "search", "debug", "gateway", "tts", "agent"]
+        &[
+            "inference",
+            "prompt",
+            "window",
+            "quote",
+            "search",
+            "debug",
+            "gateway",
+            "tts",
+            "agent"
+        ]
     );
 }
 

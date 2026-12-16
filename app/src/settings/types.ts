@@ -52,6 +52,12 @@ export interface RawAppConfig {
     provider: string;
     model: string;
     base_url: string;
+    /** "fast" | "balanced" | "economy" */
+    speed?: string;
+    /** "instant" | "fast" | "followable" */
+    mouse_speed?: string;
+    custom_instructions?: string;
+    keep_focus?: boolean;
   };
   debug: {
     search_trace_enabled: boolean;

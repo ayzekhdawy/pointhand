@@ -403,6 +403,18 @@ Providers (chosen in Settings → Sound → Voice; profiles Balanced = `gemini_l
 
 Rust side (`crates/pointhand-agent/src/voice/`): `protocol` (same messages, version 1, constant-time token check, `new_token`), `bridge::PipecatBridge` (server on 127.0.0.1:0, `rotate_token` per process, hello within 10 s, config, tool calls to the front agent, events to the lease and `VoiceState` = off/connecting/listening/thinking/acting/paused/error, `send_frame`, `mute`, `stop_speaking`, `notify`, `shutdown`), `supervisor` (`Spawner` trait, `ProcessSpawner` with a cleaned environment and no window, restarts 1/2/4 s, max 3 in a row, healthy after 60 s), `front` (`FrontAgent`, `gate`: R0/R1 run, R2 waits for the turn end and confirms, R3 refused; 5 direct actions per turn; barge-in generation; `Notes` voiced at pauses), and the `RealtimeProvider` trait that `PipecatBridge` implements. Prompt: `crates/pointhand-agent/prompts/front.md`.
 
+### Speed and behaviour settings
+
+Stored in `config.toml` under `[agent]` (`speed`, `mouse_speed`, `keep_focus`, `custom_instructions`); the loader resets unknown values to the defaults (balanced, fast, off) and cuts instructions to 4,000 characters. `behavior.rs` installs them at start-up and after every settings write.
+
+| Model speed | Screenshot long edge (cloud / Ollama) | JPEG quality | reasoning_effort (OpenAI o-series and GPT-5 only) |
+|---|---|---|---|
+| Fast | 1024 / 896 | 70 | low |
+| Balanced | 1280 / 1024 | 80 | medium |
+| Economy | 960 / 768 | 65 | low |
+
+The model is never switched: the one the user picked stays. Mouse speed sets the pointer glide in `pointhand-core` (Instant: no glide; Fast: up to 450 ms; Followable: 250–1100 ms); a tool call asking for instant motion is always instant. Keep focus makes background mode the default for input calls that do not choose (an explicit `background: false` still takes the foreground) and tells the worker to prefer it. Custom instructions are appended to the worker and voice prompts after the safety rules, marked as preferences that never override them; `preview_system_prompts` returns both final prompts.
+
 ### Dictation
 
 Started with `voice_start({ mode: "dictation" })`. The sidecar runs mic → mic gate → Silero VAD → local Whisper (the Whisper model from "Local voice mode"; no Piper, no Ollama, no tools, no speaker output) and only emits transcript events. The bridge routes final transcripts in a dictation session to a queue that types them in order through `FrontAgent::dictate`: `type_text` under the normal policy (password fields refused, a line break in a messaging app or text in a terminal asks first). Dictated words never answer a confirmation card. Before typing, `voice::dictation::cleanup` tidies the text on this PC: hesitation sounds are dropped (real words such as "şey" or "like" stay), spoken punctuation is turned into marks (tr: virgül, soru işareti, ünlem işareti, iki nokta üst üste, yeni satır, yeni paragraf, and "nokta" at the end; en: comma, full stop, question mark, exclamation mark/point, new line, new paragraph, and "period" at the end), sentences start with a capital (Turkish dotted İ), and outputs Whisper invents from silence ("Altyazı M.K.", "[BLANK_AUDIO]") are dropped. Text that was not typed raises `pointhand://voice-notice` with the reason code only. Dictation does not start the live screen.

@@ -133,6 +133,8 @@ pub struct HttpStepProvider<T: Transport> {
     pub stream: bool,
     /// Called with text as it streams in. Never typed text from the user.
     pub on_text: Option<TextSink>,
+    /// OpenAI reasoning models only (see speed::takes_reasoning_effort).
+    pub reasoning_effort: Option<String>,
 }
 
 impl<T: Transport> HttpStepProvider<T> {
@@ -162,7 +164,15 @@ impl<T: Transport> HttpStepProvider<T> {
     pub fn body(&self, req: &StepRequest) -> Value {
         match self.kind {
             ProviderKind::Anthropic => anthropic_body(&self.model, req),
-            ProviderKind::OpenAi => openai_body(&self.model, req),
+            ProviderKind::OpenAi => {
+                let mut body = openai_body(&self.model, req);
+                if let Some(effort) = &self.reasoning_effort {
+                    if crate::speed::takes_reasoning_effort(self.kind, &self.model) {
+                        body["reasoning_effort"] = Value::String(effort.clone());
+                    }
+                }
+                body
+            }
             ProviderKind::Ollama => ollama_body(&self.model, req),
         }
     }
@@ -527,6 +537,7 @@ mod tests {
             transport: t,
             stream: false,
             on_text: None,
+            reasoning_effort: None,
         }
     }
 
@@ -609,6 +620,17 @@ mod tests {
             .unwrap();
         assert_eq!(step, Step::Text("ok".into()));
         assert_eq!(p.transport.seen.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn reasoning_effort_only_for_models_that_take_it() {
+        let mut p = provider(ProviderKind::OpenAi, "https://x", Never);
+        p.reasoning_effort = Some("low".into());
+        assert!(p.body(&req()).get("reasoning_effort").is_none(), "model m");
+        p.model = "gpt-5-mini".into();
+        assert_eq!(p.body(&req())["reasoning_effort"], "low");
+        p.kind = ProviderKind::Anthropic;
+        assert!(p.body(&req()).get("reasoning_effort").is_none());
     }
 
     #[test]

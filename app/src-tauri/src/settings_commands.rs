@@ -128,6 +128,7 @@ pub fn set_config_field(
         let mut guard = state.write();
         let resolved = write_field_to_disk(&path, &section, &key, value)?;
         *guard = resolved.clone();
+        crate::behavior::apply(&resolved.agent);
         resolved
     };
     emit_config_updated(&app);
@@ -191,6 +192,7 @@ pub fn reset_config(
         let mut guard = state.write();
         let resolved = reset_section_on_disk(&path, section.as_deref())?;
         *guard = resolved.clone();
+        crate::behavior::apply(&resolved.agent);
         resolved
     };
     emit_config_updated(&app);
@@ -262,6 +264,7 @@ pub fn reload_config_from_disk(
         let mut guard = state.write();
         let resolved = config::load_from_path(&path)?;
         *guard = resolved.clone();
+        crate::behavior::apply(&resolved.agent);
         resolved
     };
     emit_config_updated(&app);

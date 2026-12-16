@@ -46,6 +46,12 @@ mod elements;
 mod windows_ops;
 
 pub(crate) use background::wants_background;
+
+/// Background mode by default for calls that do not choose (Keep focus in
+/// PointHand). An explicit "background": false still takes the foreground.
+pub fn set_background_default(on: bool) {
+    background::set_default(on);
+}
 pub(crate) use windows_ops::is_protected_process;
 
 const MAX_NODES: usize = 400;
