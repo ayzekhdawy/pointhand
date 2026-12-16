@@ -21,6 +21,7 @@ from pipecat.processors.aggregators.llm_response_universal import (
 
 from pipecat.workers.runner import WorkerRunner
 
+from .keywords import KeywordConfig, KeywordSpotter, WhisperKeywords
 from .bridge import Bridge, BridgeRejected, websocket_connector
 from .config import VoiceConfig, parse_config
 from .processors import (
@@ -86,9 +87,28 @@ class Session:
     gate: AudioGate
     llm: Any
     parts: list[Any] = field(default_factory=list)
+    # The wake word / spoken stop was asked for but could not start.
+    keywords_unavailable: bool = False
 
 
 DictationFactory = Callable[..., list[Any]]
+# Builds the wake word / spoken stop spotter, or raises when its model is unusable.
+KeywordFactory = Callable[[KeywordConfig, Any], Any]
+
+
+def whisper_spotter(kw: KeywordConfig, emit: Any) -> KeywordSpotter:
+    from pipecat.audio.vad.vad_analyzer import VADParams
+
+    reader = WhisperKeywords(kw)
+    reader.warm_up()
+    return KeywordSpotter(
+        vad=SileroVADAnalyzer(params=VADParams(stop_secs=0.3, start_secs=0.1)),
+        transcribe=reader,
+        emit=emit,
+        wake=kw.wake,
+        stop=kw.stop,
+        idle_secs=kw.idle_secs,
+    )
 
 
 def speaker_filter(cfg: VoiceConfig) -> list[Any]:
@@ -136,8 +156,10 @@ def build_session(
     service_factory: ServiceFactory | None = None,
     stack_factory: StackFactory | None = None,
     vad: Any | None = None,
+    keyword_factory: KeywordFactory = whisper_spotter,
+    spotter: Any | None = None,
 ) -> Session:
-    """mic -> mic gate -> frames -> [provider pre] -> user turn -> model ->
+    """mic -> mic gate -> [speaker filter] -> [wake word / stop] -> frames -> [provider pre] -> user turn -> model ->
     [provider post] -> audio gate -> speaker.
 
     Realtime providers: the model hears audio itself and VAD runs in the user
@@ -166,10 +188,18 @@ def build_session(
     injector = FrameInjector(FrameRateLimiter(rate if rate > 0 else 1.0))
     gate = AudioGate()
     screen = [ScreenToContext(context)] if stack.screen_to_context else []
+    keywords_unavailable = False
+    if spotter is None and cfg.keywords is not None:
+        try:
+            spotter = keyword_factory(cfg.keywords, bridge.send_event)
+        except Exception as exc:  # noqa: BLE001 - the session still runs without it
+            logger.warning("wake word / spoken stop unavailable: {}", type(exc).__name__)
+            keywords_unavailable = True
     parts = [
         transport.input(),
         mic,
         *speaker_filter(cfg),
+        *([spotter] if spotter is not None else []),
         injector,
         *stack.pre,
         *screen,
@@ -190,7 +220,9 @@ def build_session(
         # session; run_sessions then starts a fresh one.
         processor_unusable_policy=ProcessorUnusablePolicy.CANCEL,
     )
-    return Session(cfg, task, observer, injector, mic, gate, llm, parts)
+    return Session(
+        cfg, task, observer, injector, mic, gate, llm, parts, keywords_unavailable
+    )
 
 
 class Controller:
@@ -302,6 +334,13 @@ async def run_sessions(
             stack_factory=stack_factory,
         )
         controller.session = session
+        if session.keywords_unavailable:
+            await bridge.send_event(
+                "error",
+                message="The wake word and spoken stop could not start.",
+                code="keywords_unavailable",
+                fatal=False,
+            )
         await bridge.send_event("listening_started")
         runner = WorkerRunner(handle_sigint=False)
         await runner.add_workers(session.task)

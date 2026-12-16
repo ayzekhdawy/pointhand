@@ -790,3 +790,80 @@ async fn dictation_into_a_password_field_is_refused() {
     assert_eq!(outcome["refused"], true);
     assert!(host.typed.lock().unwrap().is_empty());
 }
+
+#[test]
+fn wake_word_and_spoken_stop_events_are_parsed() {
+    for (name, want) in [
+        ("wake", VoiceEvent::Wake),
+        ("sleeping", VoiceEvent::Sleeping),
+        ("stop_requested", VoiceEvent::StopRequested),
+        ("user_command", VoiceEvent::UserCommand),
+    ] {
+        let raw = json!({"type": "event", "v": 1, "name": name, "data": {}}).to_string();
+        match protocol::parse(&raw) {
+            Ok(protocol::FromSidecar::Event(ev)) => assert_eq!(ev, want),
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+}
+
+async fn send_event(ws: &mut Ws, name: &str) {
+    ws.send(Message::text(
+        json!({"type": "event", "v": 1, "name": name, "data": {}}).to_string(),
+    ))
+    .await
+    .unwrap();
+}
+
+async fn wait_for_state(bridge: &PipecatBridge, want: VoiceState) {
+    let mut state = bridge.state();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while *state.borrow_and_update() != want {
+            state.changed().await.unwrap();
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("state never became {want:?}"));
+}
+
+#[tokio::test]
+async fn sleeping_until_hey_point_shows_on_the_minibar() {
+    let (bridge, _, _, token) = bridge().await;
+    let mut ws = connect(bridge.port()).await;
+    ws.send(hello(&token)).await.unwrap();
+    let _config = next_json(&mut ws).await;
+    send_event(&mut ws, "sleeping").await;
+    wait_for_state(&bridge, VoiceState::Sleeping).await;
+    send_event(&mut ws, "wake").await;
+    wait_for_state(&bridge, VoiceState::Listening).await;
+}
+
+#[tokio::test]
+async fn a_spoken_stop_cancels_actions_waiting_for_the_turn() {
+    let (bridge, host, front, token) = bridge().await;
+    host.approve.store(true, Ordering::SeqCst);
+    let mut ws = connect(bridge.port()).await;
+    ws.send(hello(&token)).await.unwrap();
+    let _config = next_json(&mut ws).await;
+    front.set_user_speaking(true);
+    let (tool, args) = call_with(Risk::R2, &host);
+    let f2 = front.clone();
+    let call = tokio::spawn(async move { f2.handle(tool, args).await });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let mut events = bridge.subscribe();
+    send_event(&mut ws, "stop_requested").await;
+    // The app sees the event too (it stops the action in flight and every task).
+    let seen = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            if let Ok(VoiceEvent::StopRequested) = events.recv().await {
+                break;
+            }
+        }
+    })
+    .await;
+    assert!(seen.is_ok());
+    front.set_user_speaking(false);
+    let out = call.await.unwrap();
+    assert_eq!(out["cancelled"], true, "{out}");
+    assert!(host.executed.lock().unwrap().is_empty());
+}

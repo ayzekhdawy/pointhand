@@ -110,6 +110,7 @@ export const en = {
   'voice.error.ollama_url': 'Local voice only talks to Ollama on this PC.',
   'voice.error.usage_cap': 'The monthly voice cap is reached. Raise it in Settings → Sound → Voice → Usage, or use the Local voice.',
   'voice.state.connecting': 'Connecting',
+  'voice.state.sleeping': 'Say "Hey Point"',
   'voice.state.listening': 'Listening',
   'voice.state.thinking': 'Thinking',
   'voice.state.acting': 'Acting',

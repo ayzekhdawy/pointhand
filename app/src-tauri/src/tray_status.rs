@@ -33,6 +33,7 @@ pub fn tooltip(state: &VoiceState, dictation: bool) -> Option<String> {
         VoiceState::Error { .. } => return Some("PointHand — voice stopped (error)".into()),
         VoiceState::Paused => "microphone paused",
         VoiceState::Connecting => "starting the microphone",
+        VoiceState::Sleeping => "waiting for \"Hey Point\" (microphone on)",
         _ if dictation => "dictating (microphone on)",
         VoiceState::Listening => "listening (microphone on)",
         VoiceState::Thinking => "thinking (microphone on)",

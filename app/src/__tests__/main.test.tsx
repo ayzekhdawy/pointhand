@@ -18,5 +18,7 @@ describe('main.tsx', () => {
       await expect(import('../main')).resolves.toBeDefined();
     });
     expect(root.childNodes.length).toBeGreaterThan(0);
-  });
+    // The first import compiles the whole app; on a slow or busy PC this
+    // takes longer than the 5 s default.
+  }, 30_000);
 });

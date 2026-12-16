@@ -32,6 +32,10 @@ export interface VoiceSettings {
   local: LocalVoiceSettings;
   /** Ignore distant voices: "off", "normal" (default) or "strict". */
   speaker_filter: string;
+  /** Sleep until "Hey Point" is heard (off by default). */
+  wake_word?: boolean;
+  /** Saying "dur" / "stop" stops every action at once (on by default). */
+  spoken_stop?: boolean;
 }
 
 export interface LocalModel {
@@ -86,6 +90,8 @@ const DEFAULTS: VoiceSettings = {
   disclosure_version: 0,
   local: LOCAL_DEFAULTS,
   speaker_filter: 'normal',
+  wake_word: false,
+  spoken_stop: true,
 };
 
 function withDefaults(s: Partial<VoiceSettings> | null | undefined): VoiceSettings {
@@ -453,6 +459,37 @@ export function VoiceSection() {
           Only your voice at the PC is heard; a TV or people across the room are treated as silence. If PointHand misses
           what you say, choose Off or move closer to the microphone.
         </span>
+        <div className="flex flex-col gap-1 pt-2" aria-label="Hands-free">
+          <span className="font-medium">Hands-free</span>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              aria-label="Wake word"
+              checked={settings.wake_word === true}
+              onChange={(e) => void save({ ...settings, wake_word: e.target.checked })}
+            />
+            <span>Wake with &quot;Hey Point&quot;</span>
+          </label>
+          <span style={{ color: 'var(--ph-color-text-secondary)' }}>
+            The microphone stays on but nothing leaves this PC until you say &quot;Hey Point&quot;. It goes back to sleep
+            after a few quiet seconds.
+          </span>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              aria-label="Spoken stop"
+              checked={settings.spoken_stop !== false}
+              onChange={(e) => void save({ ...settings, spoken_stop: e.target.checked })}
+            />
+            <span>Stop when I say &quot;dur&quot; or &quot;stop&quot;</span>
+          </label>
+          <span style={{ color: 'var(--ph-color-text-secondary)' }}>
+            Every action stops at once, even mid-sentence; then give the next command.
+          </span>
+          <span style={{ color: 'var(--ph-color-text-secondary)' }}>
+            Both listen on this PC with a Whisper model (the dictation model is enough).
+          </span>
+        </div>
         <div className="flex flex-col gap-1 pt-2" aria-label="Dictation">
           <span className="font-medium">Dictation</span>
           <span style={{ color: 'var(--ph-color-text-secondary)' }}>

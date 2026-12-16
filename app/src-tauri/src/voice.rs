@@ -138,6 +138,12 @@ pub struct VoiceSettings {
     pub local: LocalVoiceSettings,
     /// Ignore distant voices: "off", "normal" or "strict".
     pub speaker_filter: String,
+    /// "Hey Point": the model hears nothing until the wake word, read on
+    /// this PC with the local Whisper model. Off by default.
+    pub wake_word: bool,
+    /// Saying "dur" / "stop" stops the action in flight at once, read on
+    /// this PC. On by default; needs a local Whisper model.
+    pub spoken_stop: bool,
 }
 
 impl Default for VoiceSettings {
@@ -150,6 +156,8 @@ impl Default for VoiceSettings {
             disclosure_version: 0,
             local: LocalVoiceSettings::default(),
             speaker_filter: "normal".into(),
+            wake_word: false,
+            spoken_stop: true,
         }
     }
 }
@@ -210,6 +218,15 @@ pub fn model_installed(dir: &std::path::Path, id: &str) -> bool {
     dir.join(id).join(".verified").is_file()
 }
 
+/// The Whisper model the wake word and spoken stop use: base (faster) when
+/// downloaded, else small. None when neither is on this PC.
+pub fn keywords_model(dir: Option<&std::path::Path>) -> Option<&'static str> {
+    let dir = dir?;
+    ["whisper-base", "whisper-small"]
+        .into_iter()
+        .find(|id| model_installed(dir, id))
+}
+
 fn missing_models(dir: Option<&std::path::Path>, local: &LocalVoiceSettings) -> Vec<String> {
     local
         .required()
@@ -266,6 +283,8 @@ pub struct VoiceStatus {
     pub mode: String,
     /// The Whisper model dictation needs is downloaded.
     pub dictation_ready: bool,
+    /// A Whisper model for "Hey Point" and spoken stop is downloaded.
+    pub keywords_ready: bool,
 }
 
 fn status_now() -> VoiceStatus {
@@ -302,6 +321,7 @@ fn status_now() -> VoiceStatus {
         } else {
             Vec::new()
         },
+        keywords_ready: keywords_model(models.as_deref()).is_some(),
         dictation_ready: models
             .as_deref()
             .is_some_and(|d| model_installed(d, &s.local.stt_model)),
@@ -471,6 +491,17 @@ fn session_config(
             "vision_model": if l.vision_model.is_empty() { Value::Null } else { json!(l.vision_model) },
         });
     }
+    if settings.wake_word || settings.spoken_stop {
+        if let Some(model) = keywords_model(models) {
+            config["keywords"] = json!({
+                "wake": settings.wake_word,
+                "stop": settings.spoken_stop,
+                "models_dir": models.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
+                "stt_model": model,
+                "language": settings.local.language,
+            });
+        }
+    }
     config
 }
 
@@ -570,6 +601,7 @@ pub async fn voice_start(
     );
     let forwarder = {
         let app = app.clone();
+        let tasks = runtime.clone();
         let mut events = bridge.subscribe();
         let mut state = bridge.state();
         tauri::async_runtime::spawn(async move {
@@ -589,6 +621,15 @@ pub async fn voice_start(
                         Ok(VoiceEvent::TranscriptFinal(text)) => {
                             let _ = app.emit(TRANSCRIPT_EVENT, json!({ "text": text, "final": true }));
                         }
+                        // "Dur" / "stop", heard on this PC: the same as the
+                        // Stop button, without waiting for the model.
+                        Ok(VoiceEvent::StopRequested) => {
+                            tasks.stop_all();
+                            let _ = app.emit(NOTICE_EVENT, json!({ "code": "voice_stop" }));
+                        }
+                        // A new spoken request after a stop: like a new /do,
+                        // it clears the stop so the next actions can run.
+                        Ok(VoiceEvent::UserCommand) => crate::pointhand_bridge::begin_run(),
                         // Dictated text that was not typed (password field,
                         // declined card). The reason only, never the text.
                         Ok(VoiceEvent::Error { fatal: false, code: Some(code), .. })
@@ -828,6 +869,52 @@ mod tests {
         let tools = c["tools"].as_array().unwrap();
         assert!(tools.iter().any(|t| t["name"] == "delegate_task"));
         assert!(tools.iter().all(|t| t["parameters"].is_object()));
+    }
+
+    #[test]
+    fn wake_word_is_off_and_spoken_stop_on_by_default() {
+        let s = VoiceSettings::default();
+        assert!(!s.wake_word);
+        assert!(s.spoken_stop);
+        let old = VoiceSettings::parse(Some(r#"{"provider":"gemini_live"}"#));
+        assert!(
+            !old.wake_word && old.spoken_stop,
+            "older saved settings get the defaults"
+        );
+    }
+
+    #[test]
+    fn keywords_go_to_the_sidecar_only_with_a_whisper_model() {
+        let dir = std::env::temp_dir().join(format!("ph-kw-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let s = VoiceSettings {
+            wake_word: true,
+            ..Default::default()
+        };
+        let c = session_config(&s, "k".into(), Some(&dir));
+        assert!(c.get("keywords").is_none(), "no model, no keywords");
+        assert_eq!(keywords_model(Some(&dir)), None);
+
+        std::fs::create_dir_all(dir.join("whisper-small")).unwrap();
+        std::fs::write(dir.join("whisper-small").join(".verified"), "").unwrap();
+        let c = session_config(&s, "k".into(), Some(&dir));
+        assert_eq!(c["keywords"]["wake"], true);
+        assert_eq!(c["keywords"]["stop"], true);
+        assert_eq!(c["keywords"]["stt_model"], "whisper-small");
+
+        std::fs::create_dir_all(dir.join("whisper-base")).unwrap();
+        std::fs::write(dir.join("whisper-base").join(".verified"), "").unwrap();
+        assert_eq!(keywords_model(Some(&dir)), Some("whisper-base"));
+
+        let off = VoiceSettings {
+            wake_word: false,
+            spoken_stop: false,
+            ..Default::default()
+        };
+        assert!(session_config(&off, "k".into(), Some(&dir))
+            .get("keywords")
+            .is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

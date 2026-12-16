@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from .keywords import KeywordConfig
 from .local import DEFAULT_OLLAMA_MODEL, DEFAULT_OLLAMA_URL, LocalConfig
 from .protocol import ProtocolError
 
@@ -50,6 +51,8 @@ class VoiceConfig:
     mode: str = "assistant"
     # Ignore distant voices: "off", "normal" or "strict" (see SpeakerGate).
     speaker_filter: str = "off"
+    # Wake word and spoken stop, read on this PC (see keywords.py). None: off.
+    keywords: KeywordConfig | None = None
 
 
 LOCAL_STT = ("whisper-base", "whisper-small")
@@ -75,6 +78,37 @@ def parse_local(raw: Any) -> LocalConfig:
         ollama_url=_opt_str(raw, "ollama_url") or DEFAULT_OLLAMA_URL,
         ollama_model=_opt_str(raw, "ollama_model") or DEFAULT_OLLAMA_MODEL,
         vision_model=_opt_str(raw, "vision_model"),
+    )
+
+
+def parse_keywords(raw: Any) -> KeywordConfig | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ProtocolError("keywords must be an object")
+    wake = raw.get("wake", False)
+    stop = raw.get("stop", False)
+    if not isinstance(wake, bool) or not isinstance(stop, bool):
+        raise ProtocolError("keywords.wake and keywords.stop must be booleans")
+    if not wake and not stop:
+        return None
+    models_dir = raw.get("models_dir")
+    if not isinstance(models_dir, str) or not models_dir:
+        raise ProtocolError("keywords.models_dir missing")
+    stt = _opt_str(raw, "stt_model") or "whisper-base"
+    language = _opt_str(raw, "language")
+    if stt not in LOCAL_STT or language not in (None, "tr", "en"):
+        raise ProtocolError("unsupported keywords model")
+    idle = raw.get("idle_secs", 12)
+    if not isinstance(idle, (int, float)) or isinstance(idle, bool) or not 3 <= idle <= 300:
+        raise ProtocolError("keywords.idle_secs must be 3-300")
+    return KeywordConfig(
+        wake=wake,
+        stop=stop,
+        models_dir=models_dir,
+        stt_model=stt,
+        language=language,
+        idle_secs=float(idle),
     )
 
 
@@ -154,4 +188,5 @@ def parse_config(msg: dict[str, Any]) -> VoiceConfig:
         local=parse_local(session["local"]) if provider == "local" else None,
         mode=mode,
         speaker_filter=speaker_filter,
+        keywords=None if mode == "dictation" else parse_keywords(session.get("keywords")),
     )

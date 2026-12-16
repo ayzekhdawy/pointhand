@@ -31,6 +31,10 @@ EVENTS = frozenset(
         "session_expiring",
         "error",
         "usage",
+        "wake",
+        "sleeping",
+        "stop_requested",
+        "user_command",
     }
 )
 CONTROLS = frozenset({"mute", "unmute", "stop_speaking", "shutdown", "notify"})

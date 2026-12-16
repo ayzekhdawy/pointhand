@@ -41,6 +41,8 @@ pub enum VoiceState {
     Thinking,
     Acting,
     Paused,
+    /// Wake word on: waiting for "Hey Point".
+    Sleeping,
     Error {
         message: String,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -60,6 +62,8 @@ struct Inner {
     state: watch::Sender<VoiceState>,
     assistant_speaking: AtomicBool,
     muted: AtomicBool,
+    /// Wake word on and not addressed: the model hears silence.
+    asleep: AtomicBool,
     active_tools: AtomicUsize,
     /// Open confirmation cards and when they were shown, newest last.
     asked: Mutex<Vec<(u64, tokio::time::Instant)>>,
@@ -92,6 +96,7 @@ impl PipecatBridge {
             state: watch::channel(VoiceState::Off).0,
             assistant_speaking: AtomicBool::new(false),
             muted: AtomicBool::new(false),
+            asleep: AtomicBool::new(false),
             active_tools: AtomicUsize::new(0),
             asked: Mutex::new(Vec::new()),
             dictation: dictation_tx,
@@ -210,6 +215,10 @@ fn update_state(inner: &Inner) {
         VoiceState::Paused
     } else if inner.active_tools.load(Ordering::SeqCst) > 0 {
         VoiceState::Acting
+    } else if inner.asleep.load(Ordering::SeqCst)
+        && !inner.assistant_speaking.load(Ordering::SeqCst)
+    {
+        VoiceState::Sleeping
     } else if inner.front.user_speaking() || inner.assistant_speaking.load(Ordering::SeqCst) {
         VoiceState::Listening
     } else if matches!(*inner.state.borrow(), VoiceState::Thinking) {
@@ -481,6 +490,13 @@ fn on_event(inner: &Inner, event: VoiceEvent) {
             }
         }
         VoiceEvent::Interrupted => inner.front.interrupted(),
+        // Spoken stop: actions still waiting for the turn end are dropped here;
+        // the app stops the action in flight and every task.
+        VoiceEvent::StopRequested => inner.front.interrupted(),
+        VoiceEvent::Wake | VoiceEvent::ListeningStopped => {
+            inner.asleep.store(false, Ordering::SeqCst)
+        }
+        VoiceEvent::Sleeping => inner.asleep.store(true, Ordering::SeqCst),
         // While dictating, words are text to type, never an answer to a card.
         VoiceEvent::TranscriptFinal(text) if dictating(inner) => {
             let _ = inner.dictation.send(text.clone());

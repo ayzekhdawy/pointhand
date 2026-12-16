@@ -23,6 +23,7 @@ const DICTATION_NOTICES: DictationNotice[] = ['dictation_refused', 'dictation_de
 export type VoiceStateName =
   | 'off'
   | 'connecting'
+  | 'sleeping'
   | 'listening'
   | 'thinking'
   | 'acting'
@@ -53,7 +54,7 @@ export interface VoiceStatus {
   dictation_ready?: boolean;
 }
 
-const NAMES: VoiceStateName[] = ['off', 'connecting', 'listening', 'thinking', 'acting', 'paused', 'error'];
+const NAMES: VoiceStateName[] = ['off', 'connecting', 'sleeping', 'listening', 'thinking', 'acting', 'paused', 'error'];
 
 export function toVoiceState(v: unknown): VoiceState {
   const o = (v && typeof v === 'object' ? v : {}) as { state?: unknown; message?: unknown; code?: unknown };

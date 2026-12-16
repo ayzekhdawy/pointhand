@@ -57,6 +57,16 @@ pub enum VoiceEvent {
     TranscriptFinal(String),
     AssistantSpeaking(bool),
     Interrupted,
+    /// "Hey Point" was heard on this PC; the model hears the user again.
+    Wake,
+    /// The wake word is on and nobody has addressed PointHand for a while:
+    /// the model hears silence until the next "Hey Point".
+    Sleeping,
+    /// A short stop phrase ("dur", "tamam dur", "stop") was heard on this PC.
+    /// PointHand stops the action in flight at once, without the model.
+    StopRequested,
+    /// A new spoken request (not a stop phrase) finished.
+    UserCommand,
     SessionExpiring,
     /// code: a short machine-readable reason (e.g. "ollama_not_running")
     /// the UI can translate; message is the English text.
@@ -142,6 +152,10 @@ fn event(name: &str, data: &Value) -> Result<VoiceEvent, ProtocolError> {
         "transcript_final" => VoiceEvent::TranscriptFinal(s("text")),
         "assistant_speaking" => VoiceEvent::AssistantSpeaking(flag()),
         "interrupted" => VoiceEvent::Interrupted,
+        "wake" => VoiceEvent::Wake,
+        "sleeping" => VoiceEvent::Sleeping,
+        "stop_requested" => VoiceEvent::StopRequested,
+        "user_command" => VoiceEvent::UserCommand,
         "session_expiring" => VoiceEvent::SessionExpiring,
         "error" => VoiceEvent::Error {
             message: s("message"),

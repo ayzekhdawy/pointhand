@@ -112,6 +112,7 @@ export const tr: Record<MessageKey, string> = {
   'voice.error.ollama_url': 'Yerel ses yalnızca bu bilgisayardaki Ollama ile konuşur.',
   'voice.error.usage_cap': 'Aylık ses sınırına ulaşıldı. Sınırı Ayarlar → Sound → Voice → Usage bölümünden yükseltin ya da yerel sesi kullanın.',
   'voice.state.connecting': 'Bağlanıyor',
+  'voice.state.sleeping': '"Hey Point" de',
   'voice.state.listening': 'Dinliyor',
   'voice.state.thinking': 'Düşünüyor',
   'voice.state.acting': 'Çalışıyor',

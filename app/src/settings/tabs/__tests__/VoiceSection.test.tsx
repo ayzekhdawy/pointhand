@@ -129,6 +129,20 @@ describe('VoiceSection', () => {
     );
   });
 
+  it('wake word is off and spoken stop on by default, and both are saved', async () => {
+    render(<VoiceSection />);
+    const wake = (await screen.findByLabelText('Wake word')) as HTMLInputElement;
+    const stop = screen.getByLabelText('Spoken stop') as HTMLInputElement;
+    expect(wake.checked).toBe(false);
+    expect(stop.checked).toBe(true);
+    fireEvent.click(wake);
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith('set_voice_settings', {
+        settings: expect.objectContaining({ wake_word: true, spoken_stop: true }),
+      }),
+    );
+  });
+
   it('cloud profiles still offer the Whisper model dictation needs', async () => {
     render(<VoiceSection />);
     const block = await screen.findByLabelText('Dictation model');
