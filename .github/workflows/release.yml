@@ -112,6 +112,9 @@ jobs:
             Copy-Item "$($setup.FullName).sig" (Join-Path $out 'PointHand-Setup-x64.exe.sig')
             node scripts/update-manifest.mjs $version $tag (Join-Path $out 'PointHand-Setup-x64.exe') (Join-Path $out 'PointHand-Setup-x64.exe.sig') (Join-Path $out 'latest.json')
           }
+          node scripts/winget-manifest.mjs $version $tag (Join-Path $out 'PointHand-Setup-x64.exe') winget-out
+          if ($LASTEXITCODE) { throw "winget manifests failed" }
+          Compress-Archive -Path winget-out/manifests -DestinationPath (Join-Path $out 'winget-manifests.zip') -Force
           Get-ChildItem app/src-tauri/target/release/bundle/msi/*.msi -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName (Join-Path $out 'PointHand-x64.msi') }
           Get-ChildItem $out -File | Where-Object Name -ne 'SHA256SUMS.txt' | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content (Join-Path $out 'SHA256SUMS.txt')
           "RELEASE_TAG=$tag" | Out-File -Append $env:GITHUB_ENV

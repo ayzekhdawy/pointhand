@@ -21,3 +21,18 @@ and Pipecat (https://github.com/pipecat-ai/pipecat), Copyright (c) 2024-2026
 Daily, licensed under the BSD 2-Clause License, together with the other Python
 packages listed with their licences in voice/THIRD_PARTY_LICENSES.txt inside
 the installation folder.
+
+The Windows installer also includes pointhand-mcp.exe, PointHand's MCP server
+as a Node.js single executable application. It bundles the Node.js runtime
+(MIT License, with the third-party licences Node.js lists) and the npm
+packages the MCP client uses, including the Model Context Protocol TypeScript
+SDK (MIT License) and esbuild-bundled dependencies; their licences are in
+mcp/THIRD_PARTY_NOTICES.txt inside the installation folder.
+
+Optional downloads, fetched only when you choose them in Settings: Whisper
+speech models, Piper voices (each voice's licence is shown before it is
+downloaded), and models pulled through a separately installed Ollama. These
+are not part of the installer.
+
+The PointHand name and logo (the cursor-hand monogram in assets/brand) are
+Copyright 2026 ayzekhdawy.
