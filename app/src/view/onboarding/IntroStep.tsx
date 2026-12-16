@@ -7,10 +7,16 @@ import { isWindows } from '../../utils/platform';
 
 interface Props {
   onComplete: () => void;
+  /** In the first-run wizard: go to the next step instead of finishing. */
+  onNext?: () => void;
 }
 
-export function IntroStep({ onComplete }: Props) {
+export function IntroStep({ onComplete, onNext }: Props) {
   const handleGetStarted = async () => {
+    if (onNext) {
+      onNext();
+      return;
+    }
     await invoke('finish_onboarding');
     onComplete();
   };

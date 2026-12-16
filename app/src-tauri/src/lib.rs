@@ -41,6 +41,7 @@ mod full_access;
 mod shell_settings;
 mod apps_settings;
 mod hotkeys;
+mod first_run;
 mod policy_file;
 mod dev_mode;
 mod autonomy_settings;
@@ -1093,6 +1094,10 @@ pub fn run() {
             apps_settings::list_open_apps,
             hotkeys::get_hotkeys,
             hotkeys::set_hotkeys,
+            first_run::test_api_key,
+            first_run::ollama_status,
+            first_run::local_model_advice,
+            first_run::open_url,
             dev_mode::get_dev_mode,
             dev_mode::set_dev_mode,
             autonomy_settings::get_autonomy,

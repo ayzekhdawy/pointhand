@@ -49,7 +49,7 @@ export interface ProfileState {
   ollamaModel: string;
 }
 
-interface VoiceSettingsLike {
+export interface VoiceSettingsLike {
   provider?: string;
   max_fps?: number;
   local?: { ollama_model?: string };
@@ -98,6 +98,42 @@ function speedOf(config: RawAppConfig): string {
   return typeof v === 'string' && v ? v : 'balanced';
 }
 
+export interface ProfileApplied {
+  voice: VoiceSettingsLike;
+  roles: RoleSettings;
+  /** The new app config when an agent field changed. */
+  config: RawAppConfig | null;
+}
+
+function setAgentField(key: string, value: unknown): Promise<RawAppConfig> {
+  return invoke<RawAppConfig>('set_config_field', { section: 'agent', key, value });
+}
+
+/** Applies a profile; shared by Settings and the first-run wizard. */
+export async function applyProfile(id: 'fast' | 'balanced' | 'local', voice: VoiceSettingsLike, state: ProfileState): Promise<ProfileApplied> {
+  let config: RawAppConfig | null = null;
+  if (id === 'local') {
+    const model = state.ollamaModel;
+    const savedVoice = await invoke<VoiceSettingsLike>('set_voice_settings', { settings: { ...voice, provider: 'local' } });
+    const roles = await invoke<RoleSettings>('set_role_providers', {
+      settings: { background: { provider: 'ollama', model, base_url: OLLAMA_URL } },
+    });
+    if (state.agentProvider !== 'ollama') {
+      await setAgentField('provider', 'ollama');
+      await setAgentField('model', model);
+      config = await setAgentField('base_url', OLLAMA_URL);
+    }
+    return { voice: savedVoice ?? { ...voice, provider: 'local' }, roles, config };
+  }
+  const c = CLOUD[id];
+  const savedVoice = await invoke<VoiceSettingsLike>('set_voice_settings', {
+    settings: { ...voice, provider: c.voice, max_fps: c.fps },
+  });
+  const roles = await invoke<RoleSettings>('set_role_providers', { settings: { background: SAME } });
+  if (state.speed !== c.speed) config = await setAgentField('speed', c.speed);
+  return { voice: savedVoice ?? { ...voice, provider: c.voice, max_fps: c.fps }, roles, config };
+}
+
 export function ProfilesSection({
   config,
   onSaved,
@@ -141,39 +177,15 @@ export function ProfilesSection({
   const shown = pending ?? current;
   const changes = pending ? profileChanges(pending, state) : [];
 
-  async function setField(key: string, value: unknown): Promise<RawAppConfig> {
-    return invoke<RawAppConfig>('set_config_field', { section: 'agent', key, value });
-  }
-
   async function apply(id: ProfileId) {
     if (id === 'custom' || !voice) return;
     setBusy(true);
     setError(null);
     try {
-      let next: RawAppConfig | null = null;
-      if (id === 'local') {
-        const model = state.ollamaModel;
-        const savedVoice = await invoke<VoiceSettingsLike>('set_voice_settings', { settings: { ...voice, provider: 'local' } });
-        setVoice(savedVoice ?? { ...voice, provider: 'local' });
-        const r = await invoke<RoleSettings>('set_role_providers', {
-          settings: { background: { provider: 'ollama', model, base_url: OLLAMA_URL } },
-        });
-        setRoles(toRoles(r));
-        if (state.agentProvider !== 'ollama') {
-          await setField('provider', 'ollama');
-          await setField('model', model);
-          next = await setField('base_url', OLLAMA_URL);
-        }
-      } else {
-        const c = CLOUD[id];
-        const savedVoice = await invoke<VoiceSettingsLike>('set_voice_settings', {
-          settings: { ...voice, provider: c.voice, max_fps: c.fps },
-        });
-        setVoice(savedVoice ?? { ...voice, provider: c.voice, max_fps: c.fps });
-        const r = await invoke<RoleSettings>('set_role_providers', { settings: { background: SAME } });
-        setRoles(toRoles(r));
-        if (state.speed !== c.speed) next = await setField('speed', c.speed);
-      }
+      const r = await applyProfile(id, voice, state);
+      setVoice(r.voice);
+      setRoles(toRoles(r.roles));
+      const next = r.config;
       if (next) onSaved(next);
       setPending(null);
       setDone(PROFILES.find((p) => p.id === id)?.title + ' profile applied.');
