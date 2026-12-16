@@ -38,7 +38,7 @@ New-Item -ItemType Directory -Path (Join-Path $packageRoot "scripts/lib") -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot "lib/paint-ui.mjs") -Destination (Join-Path $packageRoot "scripts/lib")
 $publicAssets = Join-Path $packageRoot "assets"
 New-Item -ItemType Directory -Path $publicAssets -Force | Out-Null
-foreach ($entry in @("logo.png", "logo-black.png", "logo-sheet.png", "glass-preview.png")) {
+foreach ($entry in @("logo.png", "logo-black.png", "glass-preview.png")) {
     Copy-Item -LiteralPath (Join-Path $projectRoot "assets/$entry") -Destination $publicAssets
 }
 $zipPath = "$packageRoot.zip"
