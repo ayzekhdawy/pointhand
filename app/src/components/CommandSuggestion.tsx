@@ -10,6 +10,7 @@
 
 import type React from 'react';
 import type { Command } from '../config/commands';
+import { useI18n } from '../i18n';
 
 /** Hoisted static screen-capture SVG icon. */
 const SCREEN_ICON = (
@@ -292,22 +293,23 @@ export function CommandSuggestion({
   highlightedIndex,
   onSelect,
 }: CommandSuggestionProps) {
+  const { t } = useI18n();
   return (
     <div
       className="mb-1 rounded-lg border border-surface-border bg-surface-base overflow-hidden"
       role="listbox"
-      aria-label="Command suggestions"
+      aria-label={t('cmd.aria')}
     >
       {/* Header */}
       <div className="px-3 pt-2 pb-1">
         <span className="text-[10px] font-semibold tracking-widest text-text-secondary uppercase">
-          Commands
+          {t('cmd.heading')}
         </span>
       </div>
 
       {commands.length === 0 ? (
         <div className="px-3 pb-2 text-sm text-text-secondary italic">
-          No commands found
+          {t('cmd.none')}
         </div>
       ) : (
         <ul className="pb-1 max-h-[112px] overflow-y-auto" role="presentation">

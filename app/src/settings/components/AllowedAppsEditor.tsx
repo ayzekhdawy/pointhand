@@ -9,6 +9,7 @@
 
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { useI18n } from '../../i18n';
 
 export type AppsMode = 'all_except' | 'only';
 
@@ -33,6 +34,7 @@ export function appName(raw: string): string {
 const muted = { color: 'var(--ph-color-text-secondary)' };
 
 export function AllowedAppsEditor({ onSaved }: { onSaved?: (next: AllowedApps) => void }) {
+  const { t } = useI18n();
   const [value, setValue] = useState<AllowedApps>(DEFAULT_ALLOWED_APPS);
   const [alwaysOff, setAlwaysOff] = useState<string[]>([]);
   const [open, setOpen] = useState<string[]>([]);
@@ -76,7 +78,7 @@ export function AllowedAppsEditor({ onSaved }: { onSaved?: (next: AllowedApps) =
     const name = appName(raw);
     if (!name) return;
     if (alwaysOff.includes(name)) {
-      setError(name + ' is always off: PointHand never works in password managers or sign-in prompts.');
+      setError(t('apps.alwaysOffError', { name }));
       return;
     }
     setDraft('');
@@ -87,7 +89,7 @@ export function AllowedAppsEditor({ onSaved }: { onSaved?: (next: AllowedApps) =
   /** Switching to "only" starts from the apps open now; you trim it. */
   function chooseOnly() {
     if (open.length === 0) {
-      setError('Open the apps you want PointHand to use, then choose this again.');
+      setError(t('apps.openFirst'));
       return;
     }
     void save({ mode: 'only', apps: open });
@@ -102,7 +104,7 @@ export function AllowedAppsEditor({ onSaved }: { onSaved?: (next: AllowedApps) =
 
   return (
     <div className="flex flex-col gap-2 text-xs">
-      <div role="radiogroup" aria-label="Which apps PointHand may use" className="flex flex-col gap-1">
+      <div role="radiogroup" aria-label={t('apps.group')} className="flex flex-col gap-1">
         <label className="flex items-center gap-2">
           <input
             type="radio"
@@ -110,7 +112,7 @@ export function AllowedAppsEditor({ onSaved }: { onSaved?: (next: AllowedApps) =
             checked={!only}
             onChange={() => void save({ mode: 'all_except', apps: [] })}
           />
-          Every app, except the ones I turn off (recommended)
+          {t('apps.modeAll')}
         </label>
         <label className="flex items-center gap-2">
           <input
@@ -119,20 +121,20 @@ export function AllowedAppsEditor({ onSaved }: { onSaved?: (next: AllowedApps) =
             checked={only}
             onChange={() => chooseOnly()}
           />
-          Only the apps I choose
+          {t('apps.modeOnly')}
         </label>
       </div>
 
-      <div aria-label={only ? 'Allowed apps' : 'Apps turned off'}>
-        <div style={muted}>{only ? 'PointHand may work only in:' : 'PointHand stays out of:'}</div>
+      <div aria-label={only ? t('apps.allowedList') : t('apps.offList')}>
+        <div style={muted}>{only ? t('apps.onlyIn') : t('apps.staysOut')}</div>
         {value.apps.length === 0 ? (
-          <div style={muted}>{only ? 'No apps yet.' : 'Nothing turned off.'}</div>
+          <div style={muted}>{only ? t('apps.noneYet') : t('apps.noneOff')}</div>
         ) : (
           <ul className="flex flex-wrap gap-1">
             {value.apps.map((name) => (
               <li key={name} className="flex items-center gap-1 rounded px-2 py-0.5" style={{ border: '1px solid var(--ph-color-border)' }}>
                 {name}
-                <button type="button" aria-label={'Remove ' + name} onClick={() => remove(name)}>
+                <button type="button" aria-label={t('apps.remove', { name })} onClick={() => remove(name)}>
                   ×
                 </button>
               </li>
@@ -149,22 +151,22 @@ export function AllowedAppsEditor({ onSaved }: { onSaved?: (next: AllowedApps) =
         }}
       >
         <input
-          aria-label={only ? 'Add an allowed app' : 'Add an app to turn off'}
-          placeholder="App name, for example slack or notepad.exe"
+          aria-label={only ? t('apps.addAllowed') : t('apps.addOff')}
+          placeholder={t('apps.placeholder')}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           className="flex-1 rounded px-2 py-1"
         />
         <button type="submit" disabled={!appName(draft)}>
-          {only ? 'Allow' : 'Turn off'}
+          {only ? t('apps.allow') : t('apps.turnOff')}
         </button>
       </form>
 
       {suggestions.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1">
-          <span style={muted}>Open now:</span>
+          <span style={muted}>{t('apps.openNow')}</span>
           {suggestions.map((name) => (
-            <button key={name} type="button" onClick={() => add(name)} aria-label={(only ? 'Allow ' : 'Turn off ') + name}>
+            <button key={name} type="button" onClick={() => add(name)} aria-label={only ? t('apps.allowName', { name }) : t('apps.turnOffName', { name })}>
               {name}
             </button>
           ))}
@@ -172,7 +174,9 @@ export function AllowedAppsEditor({ onSaved }: { onSaved?: (next: AllowedApps) =
       ) : null}
 
       <div style={muted}>
-        Always off, whatever you choose: password managers{alwaysOff.length ? ' (' + alwaysOff.slice(0, 4).join(', ') + '…)' : ''}, Windows sign-in and security prompts, and windows running as administrator.
+        {t('apps.alwaysOff', {
+          list: alwaysOff.length ? ' (' + alwaysOff.slice(0, 4).join(', ') + '…)' : '',
+        })}
       </div>
 
       {error ? (

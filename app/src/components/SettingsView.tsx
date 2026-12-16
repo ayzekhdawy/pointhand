@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { useI18n } from '../i18n';
 
 /** Provider type for agent mode. */
 type AgentProvider = 'ollama' | 'openai' | 'anthropic';
@@ -47,6 +48,7 @@ function Toggle({ value, onChange }: { value: boolean; onChange: () => void }) {
 }
 
 export function SettingsView({ modelConfig, onClose, isStandalone }: SettingsViewProps) {
+  const { t } = useI18n();
   const [selectedModel, setSelectedModel] = useState(modelConfig?.active ?? '');
   const [ollamaUrl, setOllamaUrl] = useState('http://127.0.0.1:11434');
   const [autoStart, setAutoStart] = useState(false);
@@ -152,14 +154,14 @@ export function SettingsView({ modelConfig, onClose, isStandalone }: SettingsVie
       await invoke('set_setting', { key: 'tts_rate', value: String(ttsRate) });
       await invoke('set_setting', { key: 'tts_pitch', value: String(ttsPitch) });
       localStorage.setItem('tts_voice', ttsVoice);
-      setSuccess('Settings saved');
+      setSuccess(t('sv.saved'));
       setTimeout(() => setSuccess(null), 2000);
     } catch (e) {
       setError(String(e));
     } finally {
       setSaving(false);
     }
-  }, [selectedModel, ollamaUrl, autoStart, gatewayEnabled, gatewayPort, modelConfig, agentProvider, agentModel, agentBaseUrl, agentApiKey, notificationSound, ttsVoice, ttsRate, ttsPitch]);
+  }, [selectedModel, ollamaUrl, autoStart, gatewayEnabled, gatewayPort, modelConfig, agentProvider, agentModel, agentBaseUrl, agentApiKey, notificationSound, ttsVoice, ttsRate, ttsPitch, t]);
 
   const handleClose = useCallback(() => {
     if (onClose) { onClose(); return; }
@@ -182,7 +184,7 @@ export function SettingsView({ modelConfig, onClose, isStandalone }: SettingsVie
     <div className="w-full h-full bg-surface-base text-text-primary flex flex-col min-h-0">
       {/* Header */}
       <div className="flex items-center justify-between px-5 py-3 border-b border-surface-border shrink-0" data-tauri-drag-region>
-        <h2 className="text-sm font-semibold text-text-primary">Settings</h2>
+        <h2 className="text-sm font-semibold text-text-primary">{t('sv.title')}</h2>
         {isStandalone && (
           <button onClick={handleClose} className="text-text-secondary hover:text-text-primary transition-colors rounded-md hover:bg-surface-elevated p-1">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4 4L12 12M12 4L4 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
@@ -194,16 +196,16 @@ export function SettingsView({ modelConfig, onClose, isStandalone }: SettingsVie
       <div className="px-5 py-4 space-y-5 overflow-y-auto flex-1 min-h-0">
         {/* ── Model ── */}
         <section>
-          <h3 className={sectionTitleCls}>Model</h3>
+          <h3 className={sectionTitleCls}>{t('sv.model')}</h3>
           <div className="space-y-3">
             <div>
-              <label className={labelCls}>Chat Model</label>
+              <label className={labelCls}>{t('sv.chatModel')}</label>
               <input
                 type="text"
                 list="model-list"
                 value={selectedModel}
                 onChange={(e) => setSelectedModel(e.target.value)}
-                placeholder="Select or type a model name"
+                placeholder={t('sv.modelPlaceholder')}
                 className={inputCls}
               />
               <datalist id="model-list">
@@ -223,7 +225,7 @@ export function SettingsView({ modelConfig, onClose, isStandalone }: SettingsVie
               </datalist>
             </div>
             <div>
-              <label className={labelCls}>Ollama URL</label>
+              <label className={labelCls}>{t('model.ollamaUrl')}</label>
               <input type="text" value={ollamaUrl} onChange={(e) => setOllamaUrl(e.target.value)} placeholder="http://127.0.0.1:11434" className={inputCls} />
             </div>
           </div>
@@ -231,18 +233,18 @@ export function SettingsView({ modelConfig, onClose, isStandalone }: SettingsVie
 
         {/* ── Sound ── */}
         <section>
-          <h3 className={sectionTitleCls}>Sound</h3>
+          <h3 className={sectionTitleCls}>{t('settings.tab.sound')}</h3>
           <div className="space-y-3">
             <div>
-              <label className={labelCls}>Notification Sound</label>
+              <label className={labelCls}>{t('sv.notifySound')}</label>
               <select value={notificationSound} onChange={(e) => setNotificationSound(e.target.value as NotificationSound)} className={inputCls}>
-                <option value="system">System Default</option>
-                <option value="custom">Custom Sound</option>
-                <option value="none">Silent</option>
+                <option value="system">{t('sound.notify.system')}</option>
+                <option value="custom">{t('sound.notify.custom')}</option>
+                <option value="none">{t('sound.notify.none')}</option>
               </select>
             </div>
             <div>
-              <label className={labelCls}>TTS Voice</label>
+              <label className={labelCls}>{t('sv.ttsVoice')}</label>
               <select value={ttsVoice} onChange={(e) => setTtsVoice(e.target.value)} className={inputCls}>
                 {sortedLocales.length > 0 ? sortedLocales.map((locale) => (
                   <optgroup key={locale} label={locale}>
@@ -252,19 +254,19 @@ export function SettingsView({ modelConfig, onClose, isStandalone }: SettingsVie
               </select>
             </div>
             <div>
-              <label className={labelCls}>TTS Speed</label>
+              <label className={labelCls}>{t('sv.ttsSpeed')}</label>
               <div className="flex items-center gap-3">
-                <span className="text-[10px] text-text-secondary w-8">Slow</span>
+                <span className="text-[10px] text-text-secondary w-8">{t('sv.slow')}</span>
                 <input type="range" min="-50" max="50" value={ttsRate} onChange={(e) => setTtsRate(Number(e.target.value))} className="flex-1 accent-primary" />
-                <span className="text-[10px] text-text-secondary w-8 text-right">Fast</span>
+                <span className="text-[10px] text-text-secondary w-8 text-right">{t('sv.fast')}</span>
               </div>
             </div>
             <div>
-              <label className={labelCls}>TTS Pitch</label>
+              <label className={labelCls}>{t('sv.ttsPitch')}</label>
               <div className="flex items-center gap-3">
-                <span className="text-[10px] text-text-secondary w-8">Low</span>
+                <span className="text-[10px] text-text-secondary w-8">{t('sv.low')}</span>
                 <input type="range" min="-50" max="50" value={ttsPitch} onChange={(e) => setTtsPitch(Number(e.target.value))} className="flex-1 accent-primary" />
-                <span className="text-[10px] text-text-secondary w-8 text-right">High</span>
+                <span className="text-[10px] text-text-secondary w-8 text-right">{t('sv.high')}</span>
               </div>
             </div>
           </div>
@@ -272,30 +274,30 @@ export function SettingsView({ modelConfig, onClose, isStandalone }: SettingsVie
 
         {/* ── Agent Mode ── */}
         <section>
-          <h3 className={sectionTitleCls}>Agent Mode</h3>
+          <h3 className={sectionTitleCls}>{t('sv.agentMode')}</h3>
           <div className="space-y-3">
             <div>
-              <label className={labelCls}>Provider</label>
+              <label className={labelCls}>{t('agent.provider')}</label>
               <select value={agentProvider} onChange={(e) => setAgentProvider(e.target.value as AgentProvider)} className={inputCls}>
-                <option value="ollama">Ollama (Local)</option>
+                <option value="ollama">{t('sv.ollamaLocal')}</option>
                 <option value="openai">OpenAI</option>
                 <option value="anthropic">Anthropic</option>
               </select>
             </div>
             <div>
-              <label className={labelCls}>Agent Model</label>
+              <label className={labelCls}>{t('sv.agentModel')}</label>
               <select value={agentModel} onChange={(e) => setAgentModel(e.target.value)} className={inputCls}>
                 {PROVIDER_MODELS[agentProvider].map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
             </div>
             {agentProvider !== 'ollama' && (
               <div>
-                <label className={labelCls}>API Key</label>
-                <input type="password" value={agentApiKey} onChange={(e) => setAgentApiKey(e.target.value)} placeholder={agentHasKey ? 'Saved in Credential Manager. Type to replace.' : agentProvider === 'openai' ? 'sk-...' : 'sk-ant-...'} className={inputCls} />
+                <label className={labelCls}>{t('agent.apiKey')}</label>
+                <input type="password" value={agentApiKey} onChange={(e) => setAgentApiKey(e.target.value)} placeholder={agentHasKey ? t('sv.keySaved') : agentProvider === 'openai' ? 'sk-...' : 'sk-ant-...'} className={inputCls} />
               </div>
             )}
             <div>
-              <label className={labelCls}>Base URL</label>
+              <label className={labelCls}>{t('agent.baseUrl')}</label>
               <input type="text" value={agentBaseUrl} onChange={(e) => setAgentBaseUrl(e.target.value)} className={inputCls} />
             </div>
           </div>
@@ -303,15 +305,15 @@ export function SettingsView({ modelConfig, onClose, isStandalone }: SettingsVie
 
         {/* ── System ── */}
         <section>
-          <h3 className={sectionTitleCls}>System</h3>
+          <h3 className={sectionTitleCls}>{t('sv.system')}</h3>
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-text-secondary">Start on Boot</label>
+              <label className="text-xs font-medium text-text-secondary">{t('sv.startOnBoot')}</label>
               <Toggle value={autoStart} onChange={() => setAutoStart(!autoStart)} />
             </div>
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-medium text-text-secondary">Local Gateway</label>
+                <label className="text-xs font-medium text-text-secondary">{t('sv.gateway')}</label>
                 <Toggle value={gatewayEnabled} onChange={() => setGatewayEnabled(!gatewayEnabled)} />
               </div>
               {gatewayEnabled && (
@@ -328,7 +330,7 @@ export function SettingsView({ modelConfig, onClose, isStandalone }: SettingsVie
         {success && <span className="text-xs text-[var(--ph-color-success)]">{success}</span>}
         {!error && !success && <span />}
         <button onClick={handleSave} disabled={saving} className="px-5 py-1.5 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary/90 disabled:opacity-50 transition-colors">
-          {saving ? 'Saving...' : 'Save'}
+          {saving ? t('sv.saving') : t('sv.save')}
         </button>
       </div>
     </div>

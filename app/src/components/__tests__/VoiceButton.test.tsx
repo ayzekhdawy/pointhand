@@ -2,7 +2,7 @@
 // Copyright 2026 ayzekhdawy. PointHand.
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { VoiceButton } from '../VoiceButton';
+import { VoiceButton, VoiceNoticeSlotContext } from '../VoiceButton';
 import type { VoiceStatus } from '../../hooks/useVoice';
 
 const status: VoiceStatus = {
@@ -28,6 +28,22 @@ describe('VoiceButton', () => {
     await waitFor(() => expect(start).toHaveBeenCalledTimes(2));
     expect(accept).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('shows its notice inside the ask bar slot, not above the bar', async () => {
+    const slot = document.createElement('div');
+    document.body.appendChild(slot);
+    const start = vi.fn().mockResolvedValue('disclosure');
+    render(
+      <VoiceNoticeSlotContext value={slot}>
+        <VoiceButton status={status} state={{ state: 'off' }} start={start} stop={vi.fn()} acceptDisclosure={vi.fn()} />
+      </VoiceNoticeSlotContext>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /talk to pointhand/i }));
+    const dialog = await screen.findByRole('dialog');
+    expect(slot.contains(dialog)).toBe(true);
+    expect(dialog.className).not.toContain('absolute');
+    slot.remove();
   });
 
   it('cancel does not start', async () => {

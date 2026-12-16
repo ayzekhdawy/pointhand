@@ -9,6 +9,8 @@
 
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { useI18n } from '../../i18n';
+import { currentT, type Translate } from '../translate';
 
 export interface IntegrationStatus {
   id: string;
@@ -30,13 +32,15 @@ interface Connected {
 const muted = { color: 'var(--ph-color-text-secondary)' };
 const box = { border: '1px solid rgb(var(--ph-rgb-fg) / 0.1)' };
 
-export function methodText(s: IntegrationStatus): string {
-  if (s.method === 'cli') return 'Uses its own command line tool.';
-  if (s.method === 'file') return 'Adds PointHand to ' + (s.path ?? 'its config file') + ' (a backup is kept).';
-  return 'Copy the config and paste it into its MCP settings.';
+export function methodText(s: IntegrationStatus, t: Translate = currentT): string {
+  if (s.method === 'cli') return t('integrations.method.cli');
+  if (s.method === 'file')
+    return t('integrations.method.file', { path: s.path ?? t('integrations.method.fileFallback') });
+  return t('integrations.method.copy');
 }
 
 export function IntegrationsList({ compact = false }: { compact?: boolean }) {
+  const { t } = useI18n();
   const [list, setList] = useState<IntegrationStatus[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [skill, setSkill] = useState<Record<string, boolean>>({});
@@ -68,7 +72,14 @@ export function IntegrationsList({ compact = false }: { compact?: boolean }) {
     setBusy(s.id);
     try {
       const r = await invoke<Connected>('integration_connect', { id: s.id, skill: Boolean(skill[s.id]) });
-      say(s.id, true, 'Connected: PointHand answered with ' + r.tools + ' tools. ' + r.restart_hint + (r.backup ? ' Backup: ' + r.backup : ''));
+      say(
+        s.id,
+        true,
+        t('integrations.connected', { n: r.tools }) +
+          ' ' +
+          r.restart_hint +
+          (r.backup ? ' ' + t('integrations.backup', { path: r.backup }) : ''),
+      );
       load();
     } catch (e) {
       say(s.id, false, String(e));
@@ -81,7 +92,7 @@ export function IntegrationsList({ compact = false }: { compact?: boolean }) {
     setBusy(s.id);
     try {
       await invoke('integration_disconnect', { id: s.id });
-      say(s.id, true, 'Disconnected. ' + s.name + ' no longer starts PointHand.');
+      say(s.id, true, t('integrations.disconnected', { name: s.name }));
       load();
     } catch (e) {
       say(s.id, false, String(e));
@@ -94,55 +105,59 @@ export function IntegrationsList({ compact = false }: { compact?: boolean }) {
     try {
       const text = await invoke<string>('integration_snippet', { id });
       await navigator.clipboard.writeText(text);
-      say(key, true, 'Config copied. Paste it into the MCP settings of your tool.');
+      say(key, true, t('integrations.copied'));
     } catch (e) {
       say(key, false, String(e));
     }
   }
 
-  if (list === null) return <div className="text-xs" style={muted}>Looking for your AI tools…</div>;
+  if (list === null) return <div className="text-xs" style={muted}>{t('integrations.looking')}</div>;
 
   const shown = compact ? list.filter((s) => s.installed || s.connected) : list;
 
   return (
     <div className="flex flex-col gap-2 text-xs">
-      {shown.length === 0 ? <div style={muted}>No AI tools found on this PC. You can connect them later in Settings → Integrations.</div> : null}
+      {shown.length === 0 ? <div style={muted}>{t('integrations.none')}</div> : null}
       {shown.map((s) => (
         <div key={s.id} className="flex flex-col gap-1 rounded p-2" style={box}>
           <div className="flex items-center justify-between gap-2">
             <strong>{s.name}</strong>
-            <span style={muted}>{s.connected ? 'Connected' : s.installed ? 'Not connected' : 'Not found'}</span>
+            <span style={muted}>{s.connected
+                ? t('integrations.status.connected')
+                : s.installed
+                  ? t('integrations.status.notConnected')
+                  : t('integrations.status.notFound')}</span>
           </div>
-          {!compact ? <span style={muted}>{methodText(s)}</span> : null}
+          {!compact ? <span style={muted}>{methodText(s, t)}</span> : null}
           {s.skill && !s.connected && s.method !== 'copy' ? (
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
                 checked={Boolean(skill[s.id])}
                 onChange={(e) => setSkill((k) => ({ ...k, [s.id]: e.target.checked }))}
-                aria-label={'Also install the PointHand skill for ' + s.name}
+                aria-label={t('integrations.skillFor', { name: s.name })}
               />
-              Also install the PointHand skill (teaches it the look → act → check routine)
+              {t('integrations.skill')}
             </label>
           ) : null}
           <div className="flex gap-2">
             {s.method !== 'copy' ? (
               s.connected ? (
-                <button type="button" disabled={busy !== null} onClick={() => void disconnect(s)} aria-label={'Disconnect ' + s.name}>
-                  Disconnect
+                <button type="button" disabled={busy !== null} onClick={() => void disconnect(s)} aria-label={t('integrations.disconnectName', { name: s.name })}>
+                  {t('integrations.disconnect')}
                 </button>
               ) : (
-                <button type="button" disabled={busy !== null} onClick={() => void connect(s)} aria-label={'Connect ' + s.name}>
-                  {busy === s.id ? 'Checking…' : 'Connect'}
+                <button type="button" disabled={busy !== null} onClick={() => void connect(s)} aria-label={t('integrations.connectName', { name: s.name })}>
+                  {busy === s.id ? t('integrations.checking') : t('integrations.connect')}
                 </button>
               )
             ) : null}
-            <button type="button" onClick={() => void copy(s.id, s.id)} aria-label={'Copy config for ' + s.name}>
-              Copy config
+            <button type="button" onClick={() => void copy(s.id, s.id)} aria-label={t('integrations.copyFor', { name: s.name })}>
+              {t('integrations.copy')}
             </button>
             {!compact ? (
-              <button type="button" onClick={() => void invoke('open_url', { url: s.docs })} aria-label={'Help for ' + s.name}>
-                Help
+              <button type="button" onClick={() => void invoke('open_url', { url: s.docs })} aria-label={t('integrations.helpFor', { name: s.name })}>
+                {t('integrations.help')}
               </button>
             ) : null}
           </div>
@@ -155,11 +170,11 @@ export function IntegrationsList({ compact = false }: { compact?: boolean }) {
       ))}
       {!compact ? (
         <div className="flex flex-col gap-1 rounded p-2" style={box}>
-          <strong>Other MCP clients</strong>
-          <span style={muted}>Any tool that runs MCP servers over stdio can run PointHand.</span>
+          <strong>{t('integrations.other')}</strong>
+          <span style={muted}>{t('integrations.otherHelp')}</span>
           <div>
-            <button type="button" onClick={() => void copy('other', 'claude_desktop')} aria-label="Copy config for other clients">
-              Copy config
+            <button type="button" onClick={() => void copy('other', 'claude_desktop')} aria-label={t('integrations.copyOther')}>
+              {t('integrations.copy')}
             </button>
           </div>
           {note.other ? (

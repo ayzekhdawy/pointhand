@@ -6,28 +6,29 @@ import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 
 import { OllamaModels } from '../../../settings/tabs/OllamaModels';
+import { type MessageKey, useI18n } from '../../../i18n';
 
 export type ThinkChoice = 'local' | 'balanced' | 'fast';
 
-export const THINK_CHOICES: { id: ThinkChoice; title: string; detail: string; provider: string; keyUrl: string }[] = [
+export const THINK_CHOICES: { id: ThinkChoice; title: MessageKey; detail: MessageKey; provider: string; keyUrl: string }[] = [
   {
     id: 'local',
-    title: 'Local',
-    detail: 'Private and free. Everything runs on this PC with Ollama. Slower than the cloud.',
+    title: 'think.local',
+    detail: 'think.localDetail',
     provider: '',
     keyUrl: '',
   },
   {
     id: 'balanced',
-    title: 'Balanced (recommended)',
-    detail: 'Gemini Live from Google. Accurate and quick. Needs a free Gemini API key.',
+    title: 'think.balanced',
+    detail: 'think.balancedDetail',
     provider: 'google',
     keyUrl: 'https://aistudio.google.com/apikey',
   },
   {
     id: 'fast',
-    title: 'Fastest',
-    detail: 'OpenAI Realtime. The quickest replies. Needs an OpenAI API key (paid).',
+    title: 'think.fast',
+    detail: 'think.fastDetail',
     provider: 'openai',
     keyUrl: 'https://platform.openai.com/api-keys',
   },
@@ -57,6 +58,7 @@ export function ThinkStep({
   keyDraft: string;
   onKeyDraft: (k: string) => void;
 }) {
+  const { t } = useI18n();
   const current = THINK_CHOICES.find((c) => c.id === choice) ?? THINK_CHOICES[1];
   const [hasKey, setHasKey] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -97,7 +99,7 @@ export function ThinkStep({
     setVerdict(null);
     try {
       const text = await invoke<string>('test_api_key', { provider: current.provider, key: keyDraft || null });
-      setVerdict({ ok: true, text: text ?? 'The key works.' });
+      setVerdict({ ok: true, text: text ?? t('think.keyWorks') });
     } catch (e) {
       setVerdict({ ok: false, text: String(e) });
     } finally {
@@ -109,7 +111,7 @@ export function ThinkStep({
 
   return (
     <div className="flex flex-col gap-3 text-xs">
-      <div role="radiogroup" aria-label="How PointHand thinks" className="flex flex-col gap-2">
+      <div role="radiogroup" aria-label={t('think.aria')} className="flex flex-col gap-2">
         {THINK_CHOICES.map((c) => (
           <label
             key={c.id}
@@ -119,10 +121,10 @@ export function ThinkStep({
             <input type="radio" name="think" checked={c.id === choice} onChange={() => {
                 setVerdict(null);
                 onChoice(c.id);
-              }} aria-label={c.title} />
+              }} aria-label={t(c.title)} />
             <span className="flex flex-col">
-              <strong>{c.title}</strong>
-              <span style={muted}>{c.detail}</span>
+              <strong>{t(c.title)}</strong>
+              <span style={muted}>{t(c.detail)}</span>
             </span>
           </label>
         ))}
@@ -131,12 +133,12 @@ export function ThinkStep({
       {current.provider ? (
         <div className="flex flex-col gap-1">
           <label className="flex flex-col gap-1">
-            {current.provider === 'google' ? 'Gemini API key' : 'OpenAI API key'}
+            {t('voiceTab.apiKey', { provider: current.provider === 'google' ? 'Gemini' : 'OpenAI' })}
             <input
               type="password"
               autoComplete="off"
-              aria-label="API key"
-              placeholder={hasKey ? 'A key is saved. Paste a new one to replace it.' : 'Paste your key'}
+              aria-label={t('think.apiKey')}
+              placeholder={hasKey ? t('think.keySaved') : t('think.pasteKey')}
               value={keyDraft}
               onChange={(e) => onKeyDraft(e.target.value)}
               className="rounded px-2 py-1"
@@ -144,10 +146,10 @@ export function ThinkStep({
           </label>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => void invoke('open_url', { url: current.keyUrl })}>
-              Get a key
+              {t('think.getKey')}
             </button>
             <button type="button" disabled={testing || (!keyDraft && !hasKey)} onClick={() => void test()}>
-              {testing ? 'Testing…' : 'Test'}
+              {testing ? t('think.testing') : t('think.test')}
             </button>
           </div>
           {verdict ? (
@@ -155,32 +157,35 @@ export function ThinkStep({
               {verdict.text}
             </span>
           ) : null}
-          <span style={muted}>Your key is kept in Windows Credential Manager, never in a file.</span>
+          <span style={muted}>{t('think.keyNote')}</span>
         </div>
       ) : (
         <div className="flex flex-col gap-1">
           {ollama === null ? (
-            <span style={muted}>Looking for Ollama…</span>
+            <span style={muted}>{t('think.looking')}</span>
           ) : ollama.running ? (
             <>
-              <span role="status">Ollama is running{ollama.version ? ' (' + ollama.version + ')' : ''}.</span>
+              <span role="status">
+                {ollama.version ? t('think.runningVersion', { version: ollama.version }) : t('think.running')}
+              </span>
               {advice?.memory_gb ? (
                 <span style={muted}>
-                  This PC has {advice.memory_gb} GB of memory: {advice.recommended} suits it
-                  {advice.larger ? '; ' + advice.larger + ' is smarter if you have the space' : ''}.
+                  {advice.larger
+                    ? t('think.adviceLarger', { gb: advice.memory_gb, model: advice.recommended, larger: advice.larger })
+                    : t('think.advice', { gb: advice.memory_gb, model: advice.recommended })}
                 </span>
               ) : null}
               {models.length ? <OllamaModels names={models} /> : null}
             </>
           ) : (
             <>
-              <span>Ollama is not running. It is free and runs the model on this PC.</span>
+              <span>{t('think.notRunning')}</span>
               <div className="flex gap-2">
                 <button type="button" onClick={() => void invoke('open_url', { url: 'https://ollama.com/download' })}>
-                  Install Ollama
+                  {t('think.install')}
                 </button>
                 <button type="button" onClick={checkOllama}>
-                  Check again
+                  {t('think.checkAgain')}
                 </button>
               </div>
             </>

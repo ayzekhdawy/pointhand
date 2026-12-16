@@ -13,14 +13,15 @@ import { configHelp } from '../configHelpers';
 import styles from '../../styles/settings.module.css';
 import type { RawAppConfig } from '../types';
 import { VoiceSection } from './VoiceSection';
+import { type MessageKey, useI18n } from '../../i18n';
 
 type NotificationSound = 'system' | 'custom' | 'none';
 
 const NOTIFICATION_OPTIONS: NotificationSound[] = ['system', 'custom', 'none'];
-const NOTIFICATION_LABELS: Record<NotificationSound, string> = {
-  system: 'System Default',
-  custom: 'Custom Sound',
-  none: 'Silent',
+const NOTIFICATION_LABELS: Record<NotificationSound, MessageKey> = {
+  system: 'sound.notify.system',
+  custom: 'sound.notify.custom',
+  none: 'sound.notify.none',
 };
 
 interface SoundTabProps {
@@ -30,6 +31,7 @@ interface SoundTabProps {
 }
 
 export function SoundTab({ config, resyncToken, onSaved }: SoundTabProps) {
+  const { t } = useI18n();
   const [ttsVoices, setTtsVoices] = useState<
     { name: string; ShortName: string; Locale: string; gender: string }[]
   >([]);
@@ -86,23 +88,23 @@ export function SoundTab({ config, resyncToken, onSaved }: SoundTabProps) {
 
   return (
     <>
-      <Section heading="Notifications">
+      <Section heading={t('sound.notifications')}>
         <div className={styles.row}>
           <div className={styles.rowLabelGroup}>
-            <span className={styles.rowLabel}>Notification sound</span>
+            <span className={styles.rowLabel}>{t('sound.notifySound')}</span>
           </div>
           <div className={styles.rowControl}>
             <select
               className={styles.dropdown}
               value={notificationSound}
-              aria-label="Notification sound"
+              aria-label={t('sound.notifySound')}
               onChange={(e) =>
                 saveNotificationSound(e.target.value as NotificationSound)
               }
             >
               {NOTIFICATION_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
-                  {NOTIFICATION_LABELS[opt]}
+                  {t(NOTIFICATION_LABELS[opt])}
                 </option>
               ))}
             </select>
@@ -110,12 +112,12 @@ export function SoundTab({ config, resyncToken, onSaved }: SoundTabProps) {
         </div>
       </Section>
 
-      <Section heading="Text-to-Speech">
+      <Section heading={t('sound.tts')}>
         <SaveField
           section="tts"
           fieldKey="voice"
-          label="Voice"
-          helper={configHelp('tts', 'voice')}
+          label={t('sound.voice')}
+          helper={t(configHelp('tts', 'voice'))}
           initialValue={config.tts.voice}
           resyncToken={resyncToken}
           onSaved={onSaved}
@@ -124,7 +126,7 @@ export function SoundTab({ config, resyncToken, onSaved }: SoundTabProps) {
               <select
                 className={styles.dropdown}
                 value={value}
-                aria-label="TTS voice"
+                aria-label={t('sound.ttsVoice')}
                 onChange={(e) => setValue(e.target.value)}
               >
                 {sortedLocales.map((locale) => (
@@ -143,7 +145,7 @@ export function SoundTab({ config, resyncToken, onSaved }: SoundTabProps) {
                 className={`${styles.input} ${errored ? styles.inputError : ''}`}
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
-                aria-label="TTS voice"
+                aria-label={t('sound.ttsVoice')}
                 spellCheck={false}
               />
             )
@@ -152,8 +154,8 @@ export function SoundTab({ config, resyncToken, onSaved }: SoundTabProps) {
         <SaveField
           section="tts"
           fieldKey="rate"
-          label="Speed"
-          helper={configHelp('tts', 'rate')}
+          label={t('sound.speed')}
+          helper={t(configHelp('tts', 'rate'))}
           initialValue={config.tts.rate}
           resyncToken={resyncToken}
           onSaved={onSaved}
@@ -164,15 +166,15 @@ export function SoundTab({ config, resyncToken, onSaved }: SoundTabProps) {
               max={50}
               unit=""
               onChange={setValue}
-              ariaLabel="TTS speed"
+              ariaLabel={t('sound.ttsSpeed')}
             />
           )}
         />
         <SaveField
           section="tts"
           fieldKey="pitch"
-          label="Pitch"
-          helper={configHelp('tts', 'pitch')}
+          label={t('sound.pitch')}
+          helper={t(configHelp('tts', 'pitch'))}
           initialValue={config.tts.pitch}
           resyncToken={resyncToken}
           onSaved={onSaved}
@@ -183,7 +185,7 @@ export function SoundTab({ config, resyncToken, onSaved }: SoundTabProps) {
               max={50}
               unit=""
               onChange={setValue}
-              ariaLabel="TTS pitch"
+              ariaLabel={t('sound.ttsPitch')}
             />
           )}
         />

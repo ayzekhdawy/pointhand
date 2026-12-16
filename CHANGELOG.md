@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Ask bar: the window around the bar is fully transparent now (no grey frame, no coloured border); the bar has rounded corners and a soft shadow.
+- Settings opens every time, also when its window was minimized; opening Settings or another PointHand window no longer shrinks the ask bar to the round minibar.
+- Voice notices (consent, missing key or models) open inside the ask bar instead of above it, where they were cut off.
+- Screenshot thumbnails and chat images show again on Windows (the page's security rule now allows the local image address Windows uses).
+- Turkish everywhere: Settings, the first-run wizard, the ask bar and the tray menu follow the chosen language (the tray follows the Windows display language).
 - Hands-free voice: say "Hey Point" to wake PointHand (Settings → Sound → Voice → Hands-free, off by default). Until then the microphone is read only on this PC and nothing reaches the voice provider; a request said in one breath ("Hey Point, open Notepad") is kept whole. It goes back to sleep after a few quiet seconds, and the minibar shows "Say \"Hey Point\"".
 - Spoken stop: saying "dur", "tamam dur", "stop" or "bekle" stops every action at once, the same as the Stop button, without waiting for the model; the next request runs normally (on by default). Both use the local Whisper model dictation uses.
 - Phones (Android): PointHand can see and use an Android phone connected over USB debugging or Wireless debugging. New MCP tools phone_list_devices, phone_screenshot, phone_get_elements, phone_list_apps, phone_tap (by point or label), phone_long_press, phone_swipe, phone_type, phone_key and phone_launch_app follow the same rules as the desktop: a tap on a send/delete/confirm button, Enter or a line break in a messaging app, or opening an app asks in Careful and runs with a caption in Fluid; money, banking and payment apps and permanent deletes ask in both; password fields, the lock screen, password managers and Android permission prompts are refused. New Settings → Phones tab: adb status (and, outside the Store edition, Google's platform-tools download after you accept Google's terms), connected phones, Wireless debugging pairing, a read-only live view, and apps PointHand must not touch on the phone. adb is not bundled. Turkish letters and emoji need the free ADB Keyboard app on the phone.

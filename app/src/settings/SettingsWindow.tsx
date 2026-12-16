@@ -36,17 +36,17 @@ import { DeveloperTab } from './tabs/DeveloperTab';
 import { AboutTab } from './tabs/AboutTab';
 import { SavedPill } from './components';
 import styles from '../styles/settings.module.css';
-import { useI18n } from '../i18n';
+import { type MessageKey, useI18n } from '../i18n';
 import type { CorruptMarker, RawAppConfig, SettingsTabId } from './types';
 
 const TABS: ReadonlyArray<{
   id: SettingsTabId;
-  label: string;
+  labelKey: MessageKey;
   icon: ReactNode;
 }> = [
   {
     id: 'general',
-    label: 'AI',
+    labelKey: 'settings.tab.ai',
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -64,7 +64,7 @@ const TABS: ReadonlyArray<{
   },
   {
     id: 'search',
-    label: 'Web',
+    labelKey: 'settings.tab.web',
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -83,7 +83,7 @@ const TABS: ReadonlyArray<{
   },
   {
     id: 'display',
-    label: 'Display',
+    labelKey: 'settings.tab.display',
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -102,7 +102,7 @@ const TABS: ReadonlyArray<{
   },
   {
     id: 'agent',
-    label: 'Agent',
+    labelKey: 'settings.tab.agent',
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -120,7 +120,7 @@ const TABS: ReadonlyArray<{
   },
   {
     id: 'memory',
-    label: 'Memory',
+    labelKey: 'settings.tab.memory',
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -138,7 +138,7 @@ const TABS: ReadonlyArray<{
   },
   {
     id: 'integrations',
-    label: 'Integrations',
+    labelKey: 'settings.tab.integrations',
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -155,7 +155,7 @@ const TABS: ReadonlyArray<{
   },
   {
     id: 'fullaccess',
-    label: 'Full access',
+    labelKey: 'settings.tab.fullaccess',
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -173,7 +173,7 @@ const TABS: ReadonlyArray<{
   },
   {
     id: 'phones',
-    label: 'Phones',
+    labelKey: 'settings.tab.phones',
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -191,7 +191,7 @@ const TABS: ReadonlyArray<{
   },
   {
     id: 'developer',
-    label: 'Developer',
+    labelKey: 'settings.tab.developer',
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -209,7 +209,7 @@ const TABS: ReadonlyArray<{
   },
   {
     id: 'shell',
-    label: 'Shell',
+    labelKey: 'settings.tab.shell',
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -227,7 +227,7 @@ const TABS: ReadonlyArray<{
   },
   {
     id: 'gateway',
-    label: 'Gateway',
+    labelKey: 'settings.tab.gateway',
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -247,7 +247,7 @@ const TABS: ReadonlyArray<{
   },
   {
     id: 'sound',
-    label: 'Sound',
+    labelKey: 'settings.tab.sound',
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -266,7 +266,7 @@ const TABS: ReadonlyArray<{
   },
   {
     id: 'about',
-    label: 'About',
+    labelKey: 'settings.tab.about',
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -419,7 +419,7 @@ export function SettingsWindow() {
             justifyContent: 'center',
             fontSize: 14,
           }}
-          aria-label="Close settings"
+          aria-label={t('settings.close')}
         >
           <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
             <path
@@ -438,9 +438,17 @@ export function SettingsWindow() {
             !
           </span>
           <span className={styles.bannerText}>
-            Your previous <code>config.toml</code> had a syntax error and was
-            saved as <code>{baseName(marker.path)}</code>. Defaults are now
-            active.
+            {t('settings.corrupt.banner')
+              .split(/(\{file\}|\{backup\})/)
+              .map((part) =>
+                part === '{file}' ? (
+                  <code key={part}>config.toml</code>
+                ) : part === '{backup}' ? (
+                  <code key={part}>{baseName(marker.path)}</code>
+                ) : (
+                  part
+                ),
+              )}
           </span>
           <span className={styles.bannerActions}>
             <button
@@ -448,14 +456,14 @@ export function SettingsWindow() {
               className={`${styles.button} ${styles.buttonGhost}`}
               onClick={() => void invoke('reveal_config_in_explorer')}
             >
-              Reveal
+              {t('settings.corrupt.reveal')}
             </button>
             <button
               type="button"
               className={`${styles.button} ${styles.buttonGhost}`}
               onClick={() => setMarkerDismissed(true)}
             >
-              Dismiss
+              {t('settings.corrupt.dismiss')}
             </button>
           </span>
         </div>
@@ -498,7 +506,7 @@ export function SettingsWindow() {
                   <span className={styles.tabIcon} aria-hidden>
                     {tab.icon}
                   </span>
-                  <span className={styles.tabLabel}>{tab.label}</span>
+                  <span className={styles.tabLabel}>{t(tab.labelKey)}</span>
                 </button>
               );
             })}

@@ -13,9 +13,13 @@ import { PointHandThemeProvider } from './theme';
  *
  * Mounts the root App component into the DOM container with ID 'root'.
  */
+// The ask bar floats over the desktop: the window itself stays fully
+// transparent (no backdrop, no frame) and only the bar paints.
+document.documentElement.dataset.window = 'overlay';
+
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
-    <PointHandThemeProvider material="acrylic">
+    <PointHandThemeProvider>
       <I18nProvider>
         <MotionConfig reducedMotion="user">
           <ConfigProvider>

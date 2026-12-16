@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { ConversationItem } from './ConversationItem';
 import { SwitchConfirmation } from './SwitchConfirmation';
 import type { ConversationSummary } from '../types/history';
+import { type MessageKey, useI18n } from '../i18n';
 
 /** Debounce delay in ms before firing a search query. */
 const SEARCH_DEBOUNCE_MS = 200;
@@ -14,23 +15,23 @@ const SEARCH_DEBOUNCE_MS = 200;
  */
 function groupByDate(
   conversations: ConversationSummary[],
-): [string, ConversationSummary[]][] {
+): [MessageKey, ConversationSummary[]][] {
   const nowMs = Date.now();
   const DAY = 86_400_000;
 
   const todayStart = nowMs - (nowMs % DAY);
   const yesterdayStart = todayStart - DAY;
 
-  const buckets = new Map<string, ConversationSummary[]>();
+  const buckets = new Map<MessageKey, ConversationSummary[]>();
 
   for (const conv of conversations) {
-    let label: string;
+    let label: MessageKey;
     if (conv.updated_at >= todayStart) {
-      label = 'Today';
+      label = 'history.today';
     } else if (conv.updated_at >= yesterdayStart) {
-      label = 'Yesterday';
+      label = 'history.yesterday';
     } else {
-      label = 'Earlier';
+      label = 'history.earlier';
     }
 
     const existing = buckets.get(label);
@@ -118,6 +119,7 @@ export function HistoryPanel({
   onJustNew,
   onCancelNew,
 }: HistoryPanelProps) {
+  const { t } = useI18n();
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [search, setSearch] = useState('');
   const [loadError, setLoadError] = useState(false);
@@ -246,7 +248,7 @@ export function HistoryPanel({
             type="text"
             value={search}
             onChange={handleSearchChange}
-            placeholder="Search past chats…"
+            placeholder={t('history.search')}
             autoFocus
             className="w-full bg-transparent text-xs text-text-primary placeholder:text-text-secondary outline-none"
           />
@@ -271,20 +273,20 @@ export function HistoryPanel({
         <div className="overflow-y-auto py-1 max-h-[280px]">
           {loadError && (
             <p className="px-3 py-4 text-xs text-text-secondary text-center">
-              Couldn&apos;t load history — try again.
+              {t('history.loadError')}
             </p>
           )}
 
           {isEmpty && !loadError && (
             <p className="px-3 py-4 text-xs text-text-secondary text-center">
-              No conversations yet.
+              {t('history.empty')}
             </p>
           )}
 
           {groups.map(([label, items]) => (
             <div key={label}>
               <p className="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wider text-text-secondary select-none">
-                {label}
+                {t(label)}
               </p>
               {items.map((conv) => (
                 <ConversationItem
@@ -306,10 +308,10 @@ export function HistoryPanel({
           <button
             type="button"
             onClick={onNewConversation}
-            aria-label="New conversation"
+            aria-label={t('wc.new')}
             className="w-full text-left px-3 py-2 text-xs text-primary hover:bg-primary/5 transition-colors duration-150 cursor-pointer rounded-b-lg"
           >
-            + New conversation
+            + {t('wc.new')}
           </button>
         </div>
       )}

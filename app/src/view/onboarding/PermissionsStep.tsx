@@ -6,6 +6,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import pointhandLogo from '../../../src-tauri/icons/128x128.png';
 import { isWindows } from '../../utils/platform';
+import { useI18n } from '../../i18n';
 
 /** How often to poll for permission grants after the user requests them. */
 const POLL_INTERVAL_MS = 500;
@@ -114,13 +115,13 @@ const ScreenIcon = ({ active }: { active: boolean }) => (
 );
 
 /** Minimal animated spinner. */
-const Spinner = () => (
+const Spinner = ({ label }: { label: string }) => (
   <svg
     width="16"
     height="16"
     viewBox="0 0 16 16"
     fill="none"
-    aria-label="Checking..."
+    aria-label={label}
     style={{ animation: 'spin 0.8s linear infinite' }}
   >
     <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
@@ -154,6 +155,7 @@ const Spinner = () => (
  * against the desktop.
  */
 export function PermissionsStep() {
+  const { t } = useI18n();
   const [accessibilityStatus, setAccessibilityStatus] =
     useState<AccessibilityStatus>(isWindows() ? 'granted' : 'pending');
   const [screenRecordingStatus, setScreenRecordingStatus] =
@@ -342,7 +344,7 @@ export function PermissionsStep() {
             margin: '0 0 20px',
           }}
         >
-          {"Let's get PointHand set up"}
+          {t('perm.title')}
         </h1>
 
         {/* Steps */}
@@ -382,17 +384,17 @@ export function PermissionsStep() {
                   marginBottom: 2,
                 }}
               >
-                Accessibility
+                {t('perm.ax')}
               </div>
               <div style={{ fontSize: 12, color: 'var(--ph-color-text-secondary)', lineHeight: 1.5 }}>
-                Lets PointHand respond to activator key (
+                {t('perm.axDesc')} (
                 <KeyChip label={isWindows() ? 'Ctrl' : '⌃'} />
                 <KeyChip label={isWindows() ? 'Ctrl' : '⌃'} />)
               </div>
             </div>
             {accessibilityGranted && (
               <div style={{ flexShrink: 0 }}>
-                <Badge color="green">Granted</Badge>
+                <Badge color="green">{t('perm.granted')}</Badge>
               </div>
             )}
           </StepCard>
@@ -425,10 +427,10 @@ export function PermissionsStep() {
                   marginBottom: 2,
                 }}
               >
-                Screen Recording
+                {t('perm.screen')}
               </div>
               <div style={{ fontSize: 12, color: 'var(--ph-color-text-secondary)', lineHeight: 1.35 }}>
-                Needed for /screen to capture your entire screen
+                {t('perm.screenDesc')}
               </div>
             </div>
           </StepCard>
@@ -440,11 +442,11 @@ export function PermissionsStep() {
             onClick={handleGrantAccessibility}
             disabled={isAxRequesting}
             aria-label={
-              isAxRequesting ? 'Checking...' : 'Grant Accessibility Access'
+              isAxRequesting ? t('perm.checking') : t('perm.grantAx')
             }
             loading={isAxRequesting}
           >
-            {isAxRequesting ? 'Checking...' : 'Grant Accessibility Access'}
+            {isAxRequesting ? t('perm.checking') : t('perm.grantAx')}
           </CTAButton>
         )}
 
@@ -459,23 +461,23 @@ export function PermissionsStep() {
                 disabled={isScreenPolling}
                 aria-label={
                   isScreenPolling
-                    ? 'Checking...'
-                    : 'Open Screen Recording Settings'
+                    ? t('perm.checking')
+                    : t('perm.openScreen')
                 }
                 loading={isScreenPolling}
               >
                 {isScreenPolling
-                  ? 'Checking...'
-                  : 'Open Screen Recording Settings'}
+                  ? t('perm.checking')
+                  : t('perm.openScreen')}
               </CTAButton>
             )}
             {screenGranted && (
               <>
                 <CTAButton
                   onClick={handleQuitAndRelaunch}
-                  aria-label="Quit and Reopen PointHand"
+                  aria-label={t('perm.quitAria')}
                 >
-                  Quit & Reopen PointHand
+                  {t('perm.quit')}
                 </CTAButton>
                 <p
                   style={{
@@ -487,8 +489,8 @@ export function PermissionsStep() {
                   }}
                 >
                   {isWindows()
-                    ? 'Permissions are ready — restarting to complete setup'
-                    : 'A restart is required for Screen Recording to take effect'}
+                    ? t('perm.readyWin')
+                    : t('perm.restartMac')}
                 </p>
               </>
             )}
@@ -517,6 +519,7 @@ function CTAButton({
   loading,
   children,
 }: CTAButtonProps) {
+  const { t } = useI18n();
   const [hovered, setHovered] = useState(false);
 
   const isDisabled = disabled || loading;
@@ -554,7 +557,7 @@ function CTAButton({
         transition: 'filter 0.15s ease',
       }}
     >
-      {loading && <Spinner />}
+      {loading && <Spinner label={t('perm.checking')} />}
       {children}
     </button>
   );

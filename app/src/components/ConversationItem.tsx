@@ -3,6 +3,7 @@
 import { memo } from 'react';
 import type { ConversationSummary } from '../types/history';
 import { formatRelativeTime } from '../utils/formatRelativeTime';
+import { useI18n } from '../i18n';
 
 /** Hoisted static delete icon — avoids re-allocation on every render. */
 const DELETE_ICON = (
@@ -46,7 +47,8 @@ export const ConversationItem = memo(function ConversationItem({
   onDelete,
   isActive = false,
 }: ConversationItemProps) {
-  const title = conversation.title ?? 'Untitled';
+  const { t } = useI18n();
+  const title = conversation.title ?? t('history.untitled');
 
   return (
     <div className="history-item group flex items-center gap-2 w-full">
@@ -74,7 +76,7 @@ export const ConversationItem = memo(function ConversationItem({
       <button
         type="button"
         onClick={() => onDelete(conversation.id)}
-        aria-label="Delete conversation"
+        aria-label={t('history.delete')}
         className="shrink-0 mr-2 p-1 rounded text-text-secondary opacity-0 group-hover:opacity-100 hover:text-[var(--ph-color-danger)] hover:bg-[rgb(var(--ph-rgb-danger)/0.1)] transition-colors duration-150 cursor-pointer"
       >
         {DELETE_ICON}

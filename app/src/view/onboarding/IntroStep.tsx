@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { invoke } from '@tauri-apps/api/core';
 import pointhandLogo from '../../../src-tauri/icons/128x128.png';
 import { isWindows } from '../../utils/platform';
+import { useI18n } from '../../i18n';
 
 interface Props {
   onComplete: () => void;
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function IntroStep({ onComplete, onNext }: Props) {
+  const { t } = useI18n();
   const handleGetStarted = async () => {
     if (onNext) {
       onNext();
@@ -73,7 +75,7 @@ export function IntroStep({ onComplete, onNext }: Props) {
               margin: '0 0 6px',
             }}
           >
-            Before you dive in
+            {t('intro.title')}
           </h1>
           <p
             style={{
@@ -83,7 +85,7 @@ export function IntroStep({ onComplete, onNext }: Props) {
               margin: 0,
             }}
           >
-            {"You'll get the hang of it quickly."}
+            {t('intro.subtitle')}
           </p>
         </div>
 
@@ -93,46 +95,46 @@ export function IntroStep({ onComplete, onNext }: Props) {
             icon={<KeyboardIcon />}
             title={
               <>
-                <span>Double-tap</span>{' '}
+                <span>{t('intro.doubleTap')}</span>{' '}
                 <KeyChip>{isWindows() ? 'Ctrl' : '⌃'}</KeyChip>{' '}
-                <span>to summon</span>
+                <span>{t('intro.toSummon')}</span>
               </>
             }
             desc={
               isWindows()
-                ? 'Press Ctrl twice from any app, any time'
-                : 'Press Control twice from any app, any time'
+                ? t('intro.summonDescWin')
+                : t('intro.summonDescMac')
             }
           />
           <Fact
             icon={<SelectionIcon />}
             title={
               <>
-                <span>Select text, then double-tap</span>{' '}
+                <span>{t('intro.selectTap')}</span>{' '}
                 <KeyChip>{isWindows() ? 'Ctrl' : '⌃'}</KeyChip>
               </>
             }
-            desc="It opens with your selection already quoted as context"
+            desc={t('intro.selectDesc')}
           />
           <Fact
             icon={<ImageIcon />}
-            title="Drop in any image"
-            desc="Paste, drag, or clip a screenshot straight into the conversation."
+            title={t('intro.image')}
+            desc={t('intro.imageDesc')}
           />
           <Fact
             icon={<ScreenIcon />}
             title={
               <>
-                <span>Type</span> <MonoChip>/screen</MonoChip>{' '}
-                <span>for context</span>
+                <span>{t('intro.type')}</span> <MonoChip>/screen</MonoChip>{' '}
+                <span>{t('intro.forContext')}</span>
               </>
             }
-            desc="Captures your display so PointHand can see what you see"
+            desc={t('intro.screenDesc')}
           />
           <Fact
             icon={<FloatIcon />}
-            title="Floats above everything"
-            desc="No app switching, no broken flow. Summon it, use it, toss the chat and get straight back to work."
+            title={t('intro.float')}
+            desc={t('intro.floatDesc')}
             last
           />
         </div>
@@ -149,7 +151,7 @@ export function IntroStep({ onComplete, onNext }: Props) {
         {/* CTA */}
         <button
           onClick={() => void handleGetStarted()}
-          aria-label="Get Started"
+          aria-label={t('intro.start')}
           style={{
             display: 'block',
             width: '100%',
@@ -166,7 +168,7 @@ export function IntroStep({ onComplete, onNext }: Props) {
             textAlign: 'center',
           }}
         >
-          Get Started
+          {t('intro.start')}
         </button>
 
         {/* Footer */}
@@ -179,7 +181,7 @@ export function IntroStep({ onComplete, onNext }: Props) {
             lineHeight: 1.5,
           }}
         >
-          Private by default &middot; All inference runs on your machine
+          {t('intro.footer')}
         </p>
       </motion.div>
     </div>

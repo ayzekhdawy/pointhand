@@ -20,6 +20,7 @@ import { HelpSection } from './HelpSection';
 import { BorderlessCaptureSection } from './BorderlessCaptureSection';
 import styles from '../../styles/settings.module.css';
 import type { RawAppConfig } from '../types';
+import { useI18n } from '../../i18n';
 
 interface AboutTabProps {
   onSaved: (next: RawAppConfig) => void;
@@ -27,6 +28,7 @@ interface AboutTabProps {
 }
 
 export function AboutTab({ onSaved, onReload }: AboutTabProps) {
+  const { t } = useI18n();
   const sha = import.meta.env.VITE_GIT_COMMIT_SHA?.slice(0, 7);
   const APP_VERSION = sha ? `${pkg.version}+nightly.${sha}` : pkg.version;
   const releaseUrl = `https://github.com/ayzekhdawy/pointhand/releases/tag/v${pkg.version}`;
@@ -45,27 +47,27 @@ export function AboutTab({ onSaved, onReload }: AboutTabProps) {
         <button
           type="button"
           className={styles.aboutHeroVersion}
-          aria-label={`View v${APP_VERSION} release notes on GitHub`}
+          aria-label={t('about.releaseNotes', { version: APP_VERSION })}
           onClick={() => void invoke('open_url', { url: releaseUrl })}
         >
           v{APP_VERSION}
         </button>
         <div className={styles.aboutHeroTagline}>
-          A Windows desktop agent that sees your screen, points and acts.
+          {t('about.tagline')}
           <br />
           <span className={styles.aboutHeroMantra}>
-            You stay in control: Escape stops it at any time.
+            {t('about.control')}
           </span>
           <br />
           <span className={styles.aboutHeroMantra}>
-            Includes code by Logan Nguyen (Apache-2.0).
+            {t('about.credit')}
           </span>
         </div>
         <div className={styles.aboutHeroActions}>
           <button
             type="button"
             className={styles.iconLinkBtn}
-            aria-label="View PointHand on GitHub"
+            aria-label={t('about.github')}
             onClick={() =>
               void invoke('open_url', {
                 url: 'https://github.com/ayzekhdawy/pointhand',
@@ -77,7 +79,7 @@ export function AboutTab({ onSaved, onReload }: AboutTabProps) {
           <button
             type="button"
             className={styles.iconLinkBtn}
-            aria-label="Open an issue or share feedback on GitHub"
+            aria-label={t('about.feedback')}
             onClick={() =>
               void invoke('open_url', {
                 url: 'https://github.com/ayzekhdawy/pointhand/issues',
@@ -93,37 +95,37 @@ export function AboutTab({ onSaved, onReload }: AboutTabProps) {
       <StartupSection />
       <BorderlessCaptureSection />
       <HelpSection />
-      <Section heading="File">
+      <Section heading={t('about.file')}>
         <div className={styles.aboutLinkRow}>
           <button
             type="button"
             className={`${styles.button} ${styles.buttonGhost}`}
             onClick={() => void invoke('reveal_config_in_explorer')}
           >
-            Reveal PointHand app data
+            {t('about.revealData')}
           </button>
           <button
             type="button"
             className={`${styles.button} ${styles.buttonGhost}`}
             onClick={() => void onReload()}
           >
-            Refresh config.toml
+            {t('about.refresh')}
           </button>
           <button
             type="button"
             className={`${styles.button} ${styles.buttonDestructive}`}
             onClick={() => setConfirmResetAll(true)}
           >
-            Reset all to defaults...
+            {t('about.resetAll')}
           </button>
         </div>
       </Section>
 
       <ConfirmDialog
         open={confirmResetAll}
-        title="Reset all settings to defaults?"
-        message="Your entire config.toml will be replaced with the defaults. This cannot be undone."
-        confirmLabel="Reset all"
+        title={t('about.resetTitle')}
+        message={t('about.resetMessage')}
+        confirmLabel={t('about.resetConfirm')}
         destructive
         onConfirm={() => {
           setConfirmResetAll(false);

@@ -15,6 +15,7 @@
 
 import { memo } from 'react';
 import { Tooltip } from './Tooltip';
+import { useI18n } from '../i18n';
 
 /** Hoisted bookmark icon — save/saved state toggled via fill class. */
 const BOOKMARK_ICON_EMPTY = (
@@ -126,6 +127,7 @@ export const WindowControls = memo(function WindowControls({
   onHistoryOpen,
   onNewConversation,
 }: WindowControlsProps) {
+  const { t } = useI18n();
   const saveDisabled = !isSaved && !canSave;
 
   return (
@@ -135,14 +137,14 @@ export const WindowControls = memo(function WindowControls({
         <div className="flex items-center gap-1">
           {onSave !== undefined && (
             <Tooltip
-              label={isSaved ? 'Remove from history (Ctrl+S)' : 'Save conversation (Ctrl+S)'}
+              label={isSaved ? t('wc.unsaveTip') : t('wc.saveTip')}
             >
               <button
                 type="button"
                 onClick={onSave}
                 disabled={saveDisabled}
                 aria-label={
-                  isSaved ? 'Remove from history' : 'Save conversation'
+                  isSaved ? t('wc.unsave') : t('wc.save')
                 }
                 className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors duration-150 cursor-pointer disabled:cursor-default ${
                   isSaved
@@ -158,11 +160,11 @@ export const WindowControls = memo(function WindowControls({
           )}
 
           {onNewConversation !== undefined && (
-            <Tooltip label="New conversation (Ctrl+N)">
+            <Tooltip label={t('wc.newTip')}>
               <button
                 type="button"
                 onClick={onNewConversation}
-                aria-label="New conversation"
+                aria-label={t('wc.new')}
                 data-history-toggle
                 className="w-7 h-7 flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/5 transition-colors duration-150 cursor-pointer"
               >
@@ -172,11 +174,11 @@ export const WindowControls = memo(function WindowControls({
           )}
 
           {onHistoryOpen !== undefined && (
-            <Tooltip label="Conversation history (Ctrl+H)">
+            <Tooltip label={t('wc.historyTip')}>
               <button
                 type="button"
                 onClick={onHistoryOpen}
-                aria-label="Open history"
+                aria-label={t('wc.history')}
                 data-history-toggle
                 className="w-7 h-7 flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/5 transition-colors duration-150 cursor-pointer"
               >
@@ -192,7 +194,7 @@ export const WindowControls = memo(function WindowControls({
             type="button"
             onClick={onMinimize}
             className="win-title-btn win-title-btn-minimize"
-            aria-label="Minimize"
+            aria-label={t('wc.minimize')}
           >
             <svg width="10" height="1" viewBox="0 0 10 1">
               <path d="M0 0.5h10" stroke="currentColor" strokeWidth="1" />
@@ -202,7 +204,7 @@ export const WindowControls = memo(function WindowControls({
             type="button"
             onClick={onClose}
             className="win-title-btn win-title-btn-close"
-            aria-label="Close window"
+            aria-label={t('wc.close')}
           >
             <svg width="10" height="10" viewBox="0 0 10 10">
               <path

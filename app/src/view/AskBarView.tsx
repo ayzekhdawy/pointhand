@@ -8,6 +8,7 @@ import { quote } from '../config';
 import { ImageThumbnails } from '../components/ImageThumbnails';
 import { CommandSuggestion } from '../components/CommandSuggestion';
 import { Tooltip } from '../components/Tooltip';
+import { VoiceNoticeSlotContext } from '../components/VoiceButton';
 import type { AttachedImage } from '../types/image';
 import { MAX_IMAGE_SIZE_BYTES } from '../types/image';
 import { useI18n } from '../i18n';
@@ -275,6 +276,7 @@ export function AskBarView({
   transcript = null,
 }: AskBarViewProps) {
   const { t } = useI18n();
+  const [noticeSlot, setNoticeSlot] = useState<HTMLDivElement | null>(null);
   /** Ref to the mirror div behind the textarea for command highlighting. */
   const mirrorRef = useRef<HTMLDivElement>(null);
 
@@ -609,7 +611,7 @@ export function AskBarView({
             <button
               type="button"
               onClick={onHistoryOpen}
-              aria-label="Open history"
+              aria-label={t('ask.history')}
               className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/8 transition-colors duration-150 cursor-pointer outline-none"
             >
               {HISTORY_ICON}
@@ -621,7 +623,7 @@ export function AskBarView({
             <button
               type="button"
               onClick={onSettingsOpen}
-              aria-label="Open settings"
+              aria-label={t('ask.settings')}
               className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/8 transition-colors duration-150 cursor-pointer outline-none"
             >
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -667,27 +669,27 @@ export function AskBarView({
             ) : null}
           </div>
 
-          {voiceSlot}
+          <VoiceNoticeSlotContext value={noticeSlot}>{voiceSlot}</VoiceNoticeSlotContext>
 
           {isAtMaxImages ? (
-            <Tooltip label="Maximum 3 images attached">
+            <Tooltip label={t('ask.maxImages')}>
               <button
                 type="button"
                 onClick={onScreenshot}
                 disabled
-                aria-label="Take screenshot"
+                aria-label={t('ask.screenshotButton')}
                 className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg text-text-secondary transition-colors duration-150 disabled:opacity-40 disabled:cursor-default cursor-pointer"
               >
                 {CAMERA_ICON}
               </button>
             </Tooltip>
           ) : (
-            <Tooltip label="Take a screenshot">
+            <Tooltip label={t('ask.screenshot')}>
               <button
                 type="button"
                 onClick={onScreenshot}
                 disabled={isBusy}
-                aria-label="Take screenshot"
+                aria-label={t('ask.screenshotButton')}
                 className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/8 transition-colors duration-150 disabled:opacity-40 disabled:cursor-default cursor-pointer"
               >
                 {CAMERA_ICON}
@@ -708,7 +710,7 @@ export function AskBarView({
                   ? 'bg-primary text-neutral cursor-pointer'
                   : 'bg-surface-elevated text-text-secondary cursor-default'
             }`}
-            aria-label={isBusy ? 'Stop generating' : 'Send message'}
+            aria-label={isBusy ? t('ask.stop') : t('ask.send')}
           >
             {isBusy ? (
               <>
@@ -720,6 +722,9 @@ export function AskBarView({
             )}
           </motion.button>
         </div>
+        {/* Voice notices (consent, missing key or models) appear here, inside
+            the bar, so the window grows to show them. */}
+        <div ref={setNoticeSlot} data-testid="voice-notice-slot" />
       </div>
     </div>
   );

@@ -5,6 +5,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { invoke } from '@tauri-apps/api/core';
 import { DeveloperTab, DEV_SWITCH_COPY } from '../DeveloperTab';
 import { DEV_OFF, type DevMode } from '../../../hooks/useDevMode';
+import { en } from '../../../i18n/en';
+
+/** The switch copy as the English UI shows it. */
+const COPY = DEV_SWITCH_COPY.map((s) => ({ ...s, title: en[s.title] }));
 
 const mockInvoke = invoke as unknown as ReturnType<typeof vi.fn>;
 let stored: DevMode;
@@ -30,7 +34,7 @@ describe('DeveloperTab', () => {
     await waitFor(() => expect(master.disabled).toBe(false));
     expect(master.checked).toBe(false);
     expect(screen.getByRole('note').textContent).toMatch(/loosens/);
-    for (const s of DEV_SWITCH_COPY) expect(screen.queryByText(s.title)).toBeNull();
+    for (const s of COPY) expect(screen.queryByText(s.title)).toBeNull();
   });
 
   it('turning the master on reveals every switch, all off', async () => {
@@ -38,16 +42,16 @@ describe('DeveloperTab', () => {
     const master = await screen.findByRole('switch', { name: 'Developer mode' });
     await waitFor(() => expect((master as HTMLInputElement).disabled).toBe(false));
     fireEvent.click(master);
-    await waitFor(() => expect(screen.getByText(DEV_SWITCH_COPY[0].title)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(COPY[0].title)).toBeTruthy());
     expect(mockInvoke).toHaveBeenCalledWith('set_dev_mode', { mode: { ...DEV_OFF, enabled: true } });
     expect(DEV_SWITCH_COPY.map((s) => s.key)).not.toContain('sensitive_reads');
-    for (const s of DEV_SWITCH_COPY) {
+    for (const s of COPY) {
       const box = screen.getByRole('switch', { name: new RegExp(s.title.replace(/[()]/g, '.')) }) as HTMLInputElement;
       expect(box.checked).toBe(false);
     }
   });
 
-  it.each(DEV_SWITCH_COPY.map((s) => [s.key, s.title] as const))('switch %s turns on and off', async (key, title) => {
+  it.each(COPY.map((s) => [s.key, s.title] as const))('switch %s turns on and off', async (key, title) => {
     stored = { ...DEV_OFF, enabled: true };
     render(<DeveloperTab />);
     const box = (await screen.findByRole('switch', { name: new RegExp(title.replace(/[()]/g, '.')) })) as HTMLInputElement;
@@ -63,9 +67,9 @@ describe('DeveloperTab', () => {
   it('turning the master off restores every default at once', async () => {
     stored = { enabled: true, switches: { ...DEV_OFF.switches, allow_elevation: true, no_countdown: true } };
     render(<DeveloperTab />);
-    await screen.findByText(DEV_SWITCH_COPY[0].title);
+    await screen.findByText(COPY[0].title);
     fireEvent.click(screen.getByRole('switch', { name: 'Developer mode' }));
-    await waitFor(() => expect(screen.queryByText(DEV_SWITCH_COPY[0].title)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(COPY[0].title)).toBeNull());
     expect(mockInvoke).toHaveBeenLastCalledWith('set_dev_mode', { mode: DEV_OFF });
     expect(stored).toEqual(DEV_OFF);
   });

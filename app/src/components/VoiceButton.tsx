@@ -6,7 +6,9 @@
  * The waveform is animated from the voice state; no audio reaches the UI.
  */
 
-import { useState } from 'react';
+import { createContext, use, useState } from 'react';
+import type { ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n';
 import type { DictationNotice, StartResult, VoiceMode, VoiceState, VoiceStatus } from '../hooks/useVoice';
@@ -79,6 +81,9 @@ export function Waveform({ active }: { active: boolean }) {
   );
 }
 
+/** The element in the ask bar that hosts voice notices (null: inline). */
+export const VoiceNoticeSlotContext = createContext<HTMLElement | null>(null);
+
 export function VoiceButton({
   status,
   state,
@@ -94,6 +99,9 @@ export function VoiceButton({
   const on = state.state !== 'off' && state.state !== 'error';
   const dictating = on && mode === 'dictation';
   const active = state.state === 'listening' || state.state === 'acting';
+  // The ask bar keeps a slot under its input row: a card shown there is part
+  // of the bar, so the window grows to fit it instead of clipping it.
+  const slot = use(VoiceNoticeSlotContext);
 
   async function toggle() {
     if (on) {
@@ -162,11 +170,15 @@ export function VoiceButton({
           {errorText}
         </span>
       ) : null}
-      {notice ? (
+      {notice && card(
         <div
           role="dialog"
           aria-label={t('voice.disclosure.title')}
-          className="absolute bottom-full right-0 mb-2 w-72 p-3 rounded-lg text-xs z-50 border border-surface-border bg-surface-base"
+          className={
+            slot
+              ? 'mx-3 mb-3 p-3 rounded-lg text-xs border border-surface-border bg-surface-elevated'
+              : 'absolute bottom-full right-0 mb-2 w-72 p-3 rounded-lg text-xs z-50 border border-surface-border bg-surface-base'
+          }
           style={{ color: 'var(--ph-color-text)' }}
         >
           {notice === 'disclosure' ? (
@@ -196,8 +208,12 @@ export function VoiceButton({
               </button>
             </div>
           )}
-        </div>
-      ) : null}
+        </div>,
+      )}
     </span>
   );
+
+  function card(node: ReactElement) {
+    return slot ? createPortal(node, slot) : node;
+  }
 }

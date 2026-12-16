@@ -10,11 +10,13 @@ import { useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 
 import { Section } from '../components';
+import { useI18n } from '../../i18n';
 
 export const REPORT_URL =
   'https://github.com/ayzekhdawy/pointhand/issues/new?template=ai_response.yml';
 
 export function HelpSection() {
+  const { t } = useI18n();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -46,36 +48,35 @@ export function HelpSection() {
   const muted = { color: 'var(--ph-color-text-secondary)' };
 
   return (
-    <Section heading="Help">
+    <Section heading={t('help.heading')}>
       <div className="flex flex-col gap-2 text-xs">
         <div className="flex flex-col gap-1">
           <button type="button" onClick={() => void report()}>
-            Report a problem with an AI response
+            {t('help.report')}
           </button>
           <span style={muted}>
-            Opens a form in your browser. Nothing is sent until you submit it; leave out keys and
-            private screenshots.
+            {t('help.reportHelp')}
           </span>
         </div>
         <div className="flex flex-col gap-1">
           {confirming ? (
             <div className="flex gap-2">
               <button type="button" disabled={busy} onClick={() => void prepare()}>
-                {busy ? 'Removing…' : 'Remove and continue'}
+                {busy ? t('help.removing') : t('help.remove')}
               </button>
               <button type="button" disabled={busy} onClick={() => setConfirming(false)}>
-                Cancel
+                {t('settings.cancel')}
               </button>
             </div>
           ) : (
             <button type="button" onClick={() => setConfirming(true)}>
-              Prepare to uninstall
+              {t('help.prepare')}
             </button>
           )}
           <span style={muted}>
             {done
-              ? 'Done. You can now uninstall PointHand from Windows Settings → Apps.'
-              : 'Removes your stored API keys, start with Windows, and PointHand from connected apps (Claude, Cursor, VS Code…). Settings and history are kept.'}
+              ? t('help.prepared')
+              : t('help.prepareHelp')}
           </span>
         </div>
         {error ? (

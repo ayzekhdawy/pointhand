@@ -91,8 +91,8 @@ fn found(app: &AppHandle, version: Option<String>) {
     *AVAILABLE.lock().unwrap() = version.clone();
     if let Some(menu) = app.try_state::<UpdateMenu>() {
         let label = match &version {
-            Some(v) => format!("Update to {v} and restart"),
-            None => "Check for updates".to_string(),
+            Some(v) => crate::tray_text::update_to(v, crate::tray_text::turkish()),
+            None => crate::tray_text::label("update", crate::tray_text::turkish()).to_string(),
         };
         let _ = menu.0.set_text(label);
     }

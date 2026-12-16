@@ -10,7 +10,8 @@ use std::sync::Arc;
 
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
-use windows::Win32::UI::WindowsAndMessaging::EVENT_SYSTEM_FOREGROUND;
+use windows::Win32::System::Threading::GetCurrentProcessId;
+use windows::Win32::UI::WindowsAndMessaging::{EVENT_SYSTEM_FOREGROUND, GetWindowThreadProcessId};
 
 /// WINEVENT_OUTOFCONTEXT = 0x0000 — hook callback is not in-context.
 const WINEVENT_OUTOFCONTEXT: u32 = 0;
@@ -75,9 +76,23 @@ unsafe extern "system" fn focus_event_callback(
         }
     }
 
+    // Our own windows (Settings, the region picker, confirmation cards)
+    // coming forward is not "the user left PointHand".
+    if is_own_window(hwnd) {
+        return;
+    }
+
     if let Some(callback) = FOCUS_CALLBACK.as_ref() {
         callback(hwnd);
     }
+}
+
+/// Whether a window belongs to this PointHand process.
+fn is_own_window(hwnd: HWND) -> bool {
+    let mut pid = 0u32;
+    // SAFETY: plain Win32 query on a window handle; an invalid handle gives 0.
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    pid != 0 && pid == unsafe { GetCurrentProcessId() }
 }
 
 /// Starts listening for window focus changes.

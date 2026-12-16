@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Logan Nguyen, 2026 ayzekhdawy. Modified for PointHand.
 import { motion, AnimatePresence } from 'framer-motion';
+import { useI18n } from '../i18n';
 
 interface ThumbnailItem {
   /** Unique key for React list rendering. */
@@ -38,13 +39,14 @@ export function ImageThumbnails({
   onRemove,
   size = 56,
 }: ImageThumbnailsProps) {
+  const { t } = useI18n();
   if (items.length === 0) return null;
 
   return (
     <div
       className="flex gap-2 flex-wrap"
       role="list"
-      aria-label="Attached images"
+      aria-label={t('thumb.list')}
     >
       <AnimatePresence>
         {items.map((item) => (
@@ -63,7 +65,7 @@ export function ImageThumbnails({
               <div
                 className="rounded-lg bg-black/15 flex items-center justify-center"
                 style={{ width: size, height: size }}
-                aria-label="Capturing screen..."
+                aria-label={t('thumb.capturing')}
               >
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white/80 rounded-full animate-spin" />
               </div>
@@ -72,11 +74,11 @@ export function ImageThumbnails({
                 type="button"
                 onClick={() => onPreview(item.id)}
                 className="block rounded-lg overflow-hidden border border-surface-border hover:border-primary/40 transition-colors cursor-pointer"
-                aria-label="Preview image"
+                aria-label={t('thumb.preview')}
               >
                 <img
                   src={item.src}
-                  alt="Attached"
+                  alt={t('thumb.alt')}
                   style={{ width: size, height: size }}
                   className={`object-cover ${item.loading ? 'opacity-50' : ''}`}
                   draggable={false}
@@ -92,7 +94,7 @@ export function ImageThumbnails({
               <button
                 type="button"
                 onClick={() => onRemove(item.id)}
-                aria-label="Remove image"
+                aria-label={t('thumb.remove')}
                 className="absolute -top-1.5 -right-1.5 w-5 h-5 flex items-center justify-center rounded-full bg-neutral border border-surface-border text-text-secondary hover:text-[var(--ph-color-danger)] hover:border-[rgb(var(--ph-rgb-danger)/0.4)] transition-colors opacity-0 group-hover:opacity-100 cursor-pointer"
               >
                 <svg

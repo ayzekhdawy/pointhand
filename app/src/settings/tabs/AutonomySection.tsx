@@ -18,32 +18,34 @@ import {
   type Autonomy,
   type AutonomyMode,
 } from '../../hooks/useAutonomy';
+import { type MessageKey, useI18n } from '../../i18n';
 
-export const ALWAYS_ASK_COPY: { key: AlwaysAskKey; label: string }[] = [
-  { key: 'messages', label: 'Sending messages (Enter in a chat or mail app)' },
-  { key: 'shell', label: 'Shell commands PointHand cannot tell are safe, and typing in terminals' },
-  { key: 'delete', label: 'Deleting files' },
-  { key: 'outside_files', label: 'Changing files outside your PointHand folders' },
-  { key: 'stop_programs', label: 'Stopping a running program' },
-  { key: 'private_files', label: 'Reading private files (browser data, keys, mail)' },
-  { key: 'open_apps', label: 'Opening apps' },
-  { key: 'sensitive', label: 'Sensitive buttons and shortcuts (send, buy, sign in)' },
+export const ALWAYS_ASK_COPY: { key: AlwaysAskKey; label: MessageKey }[] = [
+  { key: 'messages', label: 'autonomy.ask.messages' },
+  { key: 'shell', label: 'autonomy.ask.shell' },
+  { key: 'delete', label: 'autonomy.ask.delete' },
+  { key: 'outside_files', label: 'autonomy.ask.outside_files' },
+  { key: 'stop_programs', label: 'autonomy.ask.stop_programs' },
+  { key: 'private_files', label: 'autonomy.ask.private_files' },
+  { key: 'open_apps', label: 'autonomy.ask.open_apps' },
+  { key: 'sensitive', label: 'autonomy.ask.sensitive' },
 ];
 
-export const AUTONOMY_COPY: { mode: AutonomyMode; title: string; detail: string }[] = [
+export const AUTONOMY_COPY: { mode: AutonomyMode; title: MessageKey; detail: MessageKey }[] = [
   {
     mode: 'fluid',
-    title: 'Fluid (recommended)',
-    detail: 'PointHand just does the task and shows a short caption of each step. It only stops to ask before paying or banking, deleting something for good outside your PointHand folders, or using administrator rights. Every action is logged. Touch the mouse or keyboard to pause; press Escape twice to stop.',
+    title: 'autonomy.fluid',
+    detail: 'autonomy.fluidDetail',
   },
   {
     mode: 'careful',
-    title: 'Careful',
-    detail: 'PointHand asks before every sensitive step: sending, deleting, installing, changing files outside your PointHand folders and similar.',
+    title: 'autonomy.careful',
+    detail: 'autonomy.carefulDetail',
   },
 ];
 
 export function AutonomySection() {
+  const { t } = useI18n();
   const [autonomy, setAutonomy] = useState<Autonomy>(FLUID);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,8 +90,8 @@ export function AutonomySection() {
   }
 
   return (
-    <Section heading="Autonomy">
-      <div className="flex flex-col gap-2" role="radiogroup" aria-label="Autonomy">
+    <Section heading={t('autonomy.heading')}>
+      <div className="flex flex-col gap-2" role="radiogroup" aria-label={t('autonomy.heading')}>
         {AUTONOMY_COPY.map((c) => (
           <label key={c.mode} className="flex items-start gap-2 text-xs" style={{ color: 'var(--ph-color-text)' }}>
             <input
@@ -100,14 +102,14 @@ export function AutonomySection() {
               onChange={() => void choose(c.mode)}
             />
             <span className="flex flex-col">
-              <span className="font-medium">{c.title}</span>
-              <span style={{ color: 'var(--ph-color-text-secondary)' }}>{c.detail}</span>
+              <span className="font-medium">{t(c.title)}</span>
+              <span style={{ color: 'var(--ph-color-text-secondary)' }}>{t(c.detail)}</span>
             </span>
           </label>
         ))}
         {autonomy.mode === 'fluid' ? (
           <fieldset className="flex flex-col gap-1 text-xs mt-1" style={{ color: 'var(--ph-color-text)' }}>
-            <legend className="font-medium">Always ask, even in Fluid</legend>
+            <legend className="font-medium">{t('autonomy.alwaysAsk')}</legend>
             {ALWAYS_ASK_COPY.map((c) => (
               <label key={c.key} className="flex items-center gap-2">
                 <input
@@ -116,7 +118,7 @@ export function AutonomySection() {
                   disabled={!loaded}
                   onChange={(e) => void toggle(c.key, e.target.checked)}
                 />
-                <span>{c.label}</span>
+                <span>{t(c.label)}</span>
               </label>
             ))}
           </fieldset>

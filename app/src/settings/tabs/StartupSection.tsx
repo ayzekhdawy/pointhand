@@ -6,8 +6,10 @@ import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 
 import { Section, Toggle } from '../components';
+import { useI18n } from '../../i18n';
 
 export function StartupSection() {
+  const { t } = useI18n();
   const [on, setOn] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,15 +39,15 @@ export function StartupSection() {
   }
 
   return (
-    <Section heading="Start with Windows">
+    <Section heading={t('startup.heading')}>
       <div className="flex flex-col gap-1 text-xs">
         <Toggle
           checked={on === true}
           onChange={(next) => void change(next)}
-          ariaLabel="Start PointHand when I sign in to Windows"
+          ariaLabel={t('startup.toggle')}
         />
         <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-          Off by default. When on, PointHand starts quietly in the tray after you sign in.
+          {t('startup.help')}
         </span>
         {error ? (
           <span role="alert" style={{ color: 'var(--ph-color-danger)' }}>

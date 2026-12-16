@@ -10,10 +10,12 @@ import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 
 import { Section } from '../components';
+import { useI18n } from '../../i18n';
 
 type Status = { store: boolean; asked: boolean };
 
 export function BorderlessCaptureSection() {
+  const { t } = useI18n();
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
@@ -49,28 +51,27 @@ export function BorderlessCaptureSection() {
   const muted = { color: 'var(--ph-color-text-secondary)' };
 
   return (
-    <Section heading="Screen capture">
+    <Section heading={t('capture.heading')}>
       <div className="flex flex-col gap-2 text-xs">
         {show ? (
           <>
             <span>
-              Windows can draw a yellow border around a window while PointHand looks at it. PointHand
-              can ask Windows to leave the border out. Frames stay in memory and are never saved.
+              {t('capture.body')}
             </span>
             <div className="flex gap-2">
               <button type="button" disabled={busy} onClick={() => void answer(true)}>
-                Allow without border
+                {t('capture.allow')}
               </button>
               <button type="button" disabled={busy} onClick={() => void answer(false)}>
-                Keep the border
+                {t('capture.keep')}
               </button>
             </div>
           </>
         ) : (
           <span style={muted}>
             {result === 'allowed'
-              ? 'PointHand captures windows without the yellow border.'
-              : 'The yellow capture border stays. Everything works the same.'}
+              ? t('capture.allowed')
+              : t('capture.kept')}
           </span>
         )}
       </div>

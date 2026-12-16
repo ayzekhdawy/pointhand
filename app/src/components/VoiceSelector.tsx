@@ -2,6 +2,7 @@
 // Copyright 2026 Logan Nguyen, 2026 ayzekhdawy. Modified for PointHand.
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type { TtsVoice } from '../hooks/useTts';
+import { useI18n } from '../i18n';
 
 /** Chevron down icon for the dropdown trigger. */
 const ChevronDownIcon = (
@@ -106,6 +107,7 @@ export function VoiceSelector({
   selectedVoice,
   onVoiceChange,
 }: VoiceSelectorProps) {
+  const { t } = useI18n();
   const voices = voicesProp ?? [];
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -189,7 +191,7 @@ export function VoiceSelector({
       <button
         onClick={toggleOpen}
         className="flex items-center gap-1 text-white/40 hover:text-white/70 transition-opacity duration-150 text-xs px-1 py-0.5 rounded cursor-pointer"
-        aria-label="Select voice"
+        aria-label={t('voicesel.select')}
         aria-expanded={isOpen}
       >
         <span className="truncate max-w-[120px]">{selectedLabel}</span>
@@ -205,7 +207,7 @@ export function VoiceSelector({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search voices..."
+                placeholder={t('voicesel.search')}
                 className="w-full bg-white/10 text-white/90 text-xs px-2 py-1 rounded border border-white/20 outline-none focus:border-white/40 placeholder-white/30"
                 autoFocus
               />
@@ -213,7 +215,7 @@ export function VoiceSelector({
                 <button
                   onClick={() => setSearch('')}
                   className="absolute right-1 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/70 cursor-pointer"
-                  aria-label="Clear search"
+                  aria-label={t('voicesel.clear')}
                 >
                   {ClearIcon}
                 </button>
@@ -248,7 +250,7 @@ export function VoiceSelector({
             ))}
             {sortedGroups.length === 0 && (
               <div className="px-2 py-3 text-xs text-white/40 text-center">
-                No voices found
+                {t('voicesel.none')}
               </div>
             )}
           </div>

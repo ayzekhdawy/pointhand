@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Logan Nguyen, 2026 ayzekhdawy. Modified for PointHand.
 import { memo, useEffect } from 'react';
+import { type MessageKey, useI18n } from '../i18n';
 
 type SwitchConfirmationVariant = 'switch' | 'new';
 
@@ -21,17 +22,17 @@ interface SwitchConfirmationProps {
 
 const VARIANT_TEXT: Record<
   SwitchConfirmationVariant,
-  { title: string; save: string; proceed: string }
+  { title: MessageKey; save: MessageKey; proceed: MessageKey }
 > = {
   switch: {
-    title: 'Switch conversations?',
-    save: 'Save & Switch',
-    proceed: 'Just Switch',
+    title: 'switch.title',
+    save: 'switch.save',
+    proceed: 'switch.proceed',
   },
   new: {
-    title: 'New conversation?',
-    save: 'Save & Start New',
-    proceed: 'Start New',
+    title: 'switch.newTitle',
+    save: 'switch.newSave',
+    proceed: 'switch.newProceed',
   },
 };
 
@@ -51,6 +52,7 @@ export const SwitchConfirmation = memo(function SwitchConfirmation({
   onCancel,
   variant = 'switch',
 }: SwitchConfirmationProps) {
+  const { t } = useI18n();
   const text = VARIANT_TEXT[variant];
 
   // Keyboard shortcuts: Enter = save & proceed, Escape = cancel.
@@ -74,7 +76,7 @@ export const SwitchConfirmation = memo(function SwitchConfirmation({
 
   return (
     <div className="px-3 py-3 flex flex-col gap-2.5">
-      <p className="text-xs text-text-secondary leading-snug">{text.title}</p>
+      <p className="text-xs text-text-secondary leading-snug">{t(text.title)}</p>
 
       <div className="flex flex-col gap-1.5">
         <button
@@ -82,7 +84,7 @@ export const SwitchConfirmation = memo(function SwitchConfirmation({
           onClick={onSaveAndSwitch}
           className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-colors duration-150 cursor-pointer"
         >
-          {text.save}
+          {t(text.save)}
         </button>
 
         <button
@@ -90,16 +92,16 @@ export const SwitchConfirmation = memo(function SwitchConfirmation({
           onClick={onJustSwitch}
           className="w-full text-left px-3 py-2 rounded-lg text-xs text-text-primary hover:bg-white/5 transition-colors duration-150 cursor-pointer"
         >
-          {text.proceed}
+          {t(text.proceed)}
         </button>
 
         <button
           type="button"
           onClick={onCancel}
-          aria-label="Cancel"
+          aria-label={t('settings.cancel')}
           className="w-full text-left px-3 py-2 rounded-lg text-xs text-text-secondary hover:bg-white/5 transition-colors duration-150 cursor-pointer"
         >
-          Cancel
+          {t('settings.cancel')}
         </button>
       </div>
     </div>

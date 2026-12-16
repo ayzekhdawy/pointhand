@@ -13,53 +13,55 @@ import { invoke } from '@tauri-apps/api/core';
 
 import { Section } from '../components';
 import { DEV_OFF, toDevMode, type DevMode, type DevSwitches } from '../../hooks/useDevMode';
+import { type MessageKey, useI18n } from '../../i18n';
 
-export const DEV_SWITCH_COPY: { key: keyof DevSwitches; title: string; detail: string }[] = [
+export const DEV_SWITCH_COPY: { key: keyof DevSwitches; title: MessageKey; detail: MessageKey }[] = [
   {
     key: 'allow_elevation',
-    title: 'Allow administrator rights (ask first)',
-    detail: 'RunAs, runas, gsudo and sudo ask you first instead of being refused. The Windows UAC prompt itself is still yours to answer; PointHand never touches it.',
+    title: 'dev.allow_elevation',
+    detail: 'dev.allow_elevationDetail',
   },
   {
     key: 'shell_deletes',
-    title: 'Delete files without asking',
-    detail: 'Shell deletes run without a confirmation card. Windows folders and private data such as .ssh stay refused.',
+    title: 'dev.shell_deletes',
+    detail: 'dev.shell_deletesDetail',
   },
   {
     key: 'package_installs',
-    title: 'Install pip and npm packages without asking',
-    detail: 'pip install, npm install (also outside your PointHand folders), npm -g and pnpm/yarn global run without asking. winget, msiexec and other installers still ask.',
+    title: 'dev.package_installs',
+    detail: 'dev.package_installsDetail',
   },
   {
     key: 'live_screen_default',
-    title: 'Live screen on by default',
-    detail: 'The live screen is on while tasks run, unless you turned it off yourself in Settings → Agent.',
+    title: 'dev.live_screen_default',
+    detail: 'dev.live_screen_defaultDetail',
   },
   {
     key: 'no_countdown',
-    title: 'No 3-second wait on Allow',
-    detail: 'The Allow button on confirmation cards works at once.',
+    title: 'dev.no_countdown',
+    detail: 'dev.no_countdownDetail',
   },
   {
     key: 'relax_allow_list',
-    title: 'Ask for apps outside the allowed apps',
-    detail: 'Apps outside your allowed apps ask first instead of being refused. Elevated windows, password fields and sign-in prompts stay refused.',
+    title: 'dev.relax_allow_list',
+    detail: 'dev.relax_allow_listDetail',
   },
   {
     key: 'fluid_payments',
-    title: 'Pay and bank without asking (Fluid)',
-    detail: 'In Fluid mode, payment and banking windows, pay/buy/transfer buttons and card fields run without a confirmation card.',
+    title: 'dev.fluid_payments',
+    detail: 'dev.fluid_paymentsDetail',
   },
   {
     key: 'elevation_no_card',
-    title: 'No card for administrator rights (Fluid)',
-    detail: 'With administrator rights allowed, Fluid mode skips PointHand\'s card. The Windows UAC prompt still asks you.',
+    title: 'dev.elevation_no_card',
+    detail: 'dev.elevation_no_cardDetail',
   },
 ];
 
 const hint = { color: 'var(--ph-color-text-secondary)' };
 
 export function DeveloperTab() {
+  const { t } = useI18n();
   const [mode, setMode] = useState<DevMode>(DEV_OFF);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,14 +93,14 @@ export function DeveloperTab() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Section heading="Developer mode">
+      <Section heading={t('dev.mode')}>
         <div className="flex flex-col gap-2">
           <div
             role="note"
             className="text-xs p-2 rounded-md"
             style={{ color: 'var(--ph-color-warning)', background: 'rgb(var(--ph-rgb-warning) / 0.1)' }}
           >
-            Developer mode loosens PointHand's safety rules. Only turn it on if you understand each switch below; an agent following bad instructions could do more without asking you. Every relaxation is written to the command log, and the minibar shows a Developer mode badge while any switch is on.
+            {t('dev.warning')}
           </div>
           <label className="flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--ph-color-text)' }}>
             <input
@@ -109,15 +111,15 @@ export function DeveloperTab() {
               disabled={!loaded}
               onChange={(e) => void save(e.target.checked ? { ...mode, enabled: true } : DEV_OFF)}
             />
-            Developer mode
+            {t('dev.mode')}
           </label>
           <span className="text-xs" style={hint}>
-            Off by default. Turning it off switches everything below off and restores the normal rules at once.
+            {t('dev.offHelp')}
           </span>
         </div>
       </Section>
       {mode.enabled ? (
-        <Section heading="Relaxations">
+        <Section heading={t('dev.relaxations')}>
           <div className="flex flex-col gap-3">
             {DEV_SWITCH_COPY.map((s) => (
               <label key={s.key} className="flex items-start gap-2 text-xs" style={{ color: 'var(--ph-color-text)' }}>
@@ -129,8 +131,8 @@ export function DeveloperTab() {
                   onChange={(e) => void save({ ...mode, switches: { ...mode.switches, [s.key]: e.target.checked } })}
                 />
                 <span className="flex flex-col">
-                  <span className="font-medium">{s.title}</span>
-                  <span style={hint}>{s.detail}</span>
+                  <span className="font-medium">{t(s.title)}</span>
+                  <span style={hint}>{t(s.detail)}</span>
                 </span>
               </label>
             ))}

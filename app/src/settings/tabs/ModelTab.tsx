@@ -14,6 +14,7 @@ import { useDebouncedSave } from '../hooks/useDebouncedSave';
 import { configHelp } from '../configHelpers';
 import styles from '../../styles/settings.module.css';
 import type { RawAppConfig } from '../types';
+import { useI18n } from '../../i18n';
 
 interface ModelTabProps {
   config: RawAppConfig;
@@ -25,11 +26,6 @@ const PROMPT_MAX_CHARS = 8000;
 const EJECT_RESET_MS = 2500;
 const TOKENS_PER_TURN_ESTIMATE = 400;
 
-const KEEP_WARM_TOOLTIP =
-  'Keep Warm holds your active model loaded in VRAM after each use. ' +
-  'The timer below sets how long before it auto-releases; use -1 to keep it indefinitely. ' +
-  'Unload now releases it immediately. ' +
-  'If set to 0, Ollama unloads models after its default 5-minute timeout.';
 
 const CTX_MIN = 2048;
 const CTX_MAX = 1_048_576;
@@ -51,6 +47,7 @@ const CTX_TICKS = [
 ];
 
 export function ModelTab({ config, resyncToken, onSaved }: ModelTabProps) {
+  const { t } = useI18n();
   const [inactivityMin, setInactivityMin] = useState(
     config.inference.keep_warm_inactivity_minutes,
   );
@@ -145,12 +142,12 @@ export function ModelTab({ config, resyncToken, onSaved }: ModelTabProps) {
 
   return (
     <>
-      <Section heading="Ollama">
+      <Section heading={t('model.ollama')}>
         <SaveField
           section="inference"
           fieldKey="ollama_url"
-          label="Ollama URL"
-          helper={configHelp('inference', 'ollama_url')}
+          label={t('model.ollamaUrl')}
+          helper={t(configHelp('inference', 'ollama_url'))}
           initialValue={config.inference.ollama_url}
           resyncToken={resyncToken}
           onSaved={onSaved}
@@ -160,29 +157,29 @@ export function ModelTab({ config, resyncToken, onSaved }: ModelTabProps) {
               onChange={setValue}
               placeholder="http://127.0.0.1:11434"
               errored={errored}
-              ariaLabel="Ollama URL"
+              ariaLabel={t('model.ollamaUrl')}
             />
           )}
         />
       </Section>
 
-      <Section heading="Keep Warm">
+      <Section heading={t('model.keepWarmHeading')}>
         <div className={styles.keepWarmRow1}>
           <div className={styles.keepWarmLabelLine}>
             <span className={styles.keepWarmLabel}>
-              Keep active model in VRAM
+              {t('model.keepWarm')}
             </span>
-            <span className={styles.infoBtn} title={KEEP_WARM_TOOLTIP}>?</span>
+            <span className={styles.infoBtn} title={t('model.keepWarmTip')}>?</span>
           </div>
           <div className={styles.keepWarmTimerGroup}>
-            <span className={styles.keepWarmBarFieldLabel}>Release after</span>
+            <span className={styles.keepWarmBarFieldLabel}>{t('model.releaseAfter')}</span>
             <input
               type="number"
               className={styles.keepWarmNumberInput}
               value={inactivityMin}
               min={-1}
               max={1440}
-              aria-label="Release after N minutes"
+              aria-label={t('model.releaseAria')}
               onChange={(e) => {
                 const n = parseInt(e.target.value, 10);
                 if (!Number.isNaN(n)) {
@@ -190,7 +187,7 @@ export function ModelTab({ config, resyncToken, onSaved }: ModelTabProps) {
                 }
               }}
             />
-            <span className={styles.keepWarmUnit}>min</span>
+            <span className={styles.keepWarmUnit}>{t('model.min')}</span>
           </div>
         </div>
 
@@ -200,29 +197,29 @@ export function ModelTab({ config, resyncToken, onSaved }: ModelTabProps) {
               <div className={styles.keepWarmVramSubtitle}>
                 <span className={styles.keepWarmVramDot} data-testid="vram-status-dot" aria-hidden="true" />
                 <span className={styles.keepWarmVramModelName}>{loadedModel}</span>
-                <span>&nbsp;in VRAM</span>
+                <span>&nbsp;{t('model.inVram')}</span>
               </div>
             ) : (
-              <span className={styles.keepWarmNoModel}>No model loaded</span>
+              <span className={styles.keepWarmNoModel}>{t('model.noModel')}</span>
             )}
           </div>
           <button
             type="button"
             className={styles.keepWarmEjectPill}
-            aria-label="Unload now"
+            aria-label={t('model.unload')}
             disabled={ejecting || loadedModel === null}
             data-ejecting={ejecting}
             onClick={handleEject}
           >
-            Unload now
+            {t('model.unload')}
           </button>
         </div>
       </Section>
 
-      <Section heading="Context Window">
+      <Section heading={t('model.ctxHeading')}>
         <div className={styles.ctxBlock}>
           <div className={styles.ctxTopRow}>
-            <span className={styles.ctxLabel}>Context window</span>
+            <span className={styles.ctxLabel}>{t('model.ctx')}</span>
             <div className={styles.ctxChipGroup}>
               <input
                 type="number"
@@ -230,7 +227,7 @@ export function ModelTab({ config, resyncToken, onSaved }: ModelTabProps) {
                 value={ctxChip}
                 min={CTX_MIN}
                 max={CTX_MAX}
-                aria-label="Context window tokens"
+                aria-label={t('model.ctxAria')}
                 onChange={(e) => setCtxChip(e.target.value)}
                 onBlur={() => {
                   const n = parseInt(ctxChip, 10);
@@ -244,7 +241,7 @@ export function ModelTab({ config, resyncToken, onSaved }: ModelTabProps) {
                   if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                 }}
               />
-              <span className={styles.ctxChipUnit}>tokens</span>
+              <span className={styles.ctxChipUnit}>{t('model.tokens')}</span>
             </div>
           </div>
 
@@ -256,11 +253,11 @@ export function ModelTab({ config, resyncToken, onSaved }: ModelTabProps) {
             max={1000}
             step={1}
             value={ctxPos}
-            aria-label="Context window tokens"
+            aria-label={t('model.ctxAria')}
             aria-valuemin={CTX_MIN}
             aria-valuemax={CTX_MAX}
             aria-valuenow={numCtx}
-            aria-valuetext={`${numCtx} tokens`}
+            aria-valuetext={`${numCtx} ${t('model.tokens')}`}
             onChange={(e) => {
               ctxDraggingRef.current = true;
               const pos = Number(e.target.value);
@@ -293,27 +290,26 @@ export function ModelTab({ config, resyncToken, onSaved }: ModelTabProps) {
           </div>
 
           <div className={styles.ctxHelper}>
-            ~{ctxTurns.toLocaleString()} turns of context
+            {t('model.ctxTurns', { n: ctxTurns.toLocaleString() })}
             {' - '}
-            Ollama caps to your model&apos;s trained maximum.
+            {t('model.ctxCap')}
           </div>
 
           <div className={styles.ctxVramNote}>
             <span className={styles.ctxVramIcon} aria-hidden="true">!</span>
             <span>
-              The KV cache scales linearly with context length, so doubling the
-              context roughly doubles its memory footprint.
+              {t('model.ctxNote')}
             </span>
           </div>
         </div>
       </Section>
 
-      <Section heading="Prompt">
+      <Section heading={t('model.prompt')}>
         <SaveField
           section="prompt"
           fieldKey="system"
-          label="System prompt"
-          helper={configHelp('prompt', 'system')}
+          label={t('model.system')}
+          helper={t(configHelp('prompt', 'system'))}
           vertical
           initialValue={config.prompt.system}
           resyncToken={resyncToken}
@@ -323,9 +319,9 @@ export function ModelTab({ config, resyncToken, onSaved }: ModelTabProps) {
               <Textarea
                 value={value}
                 onChange={setValue}
-                placeholder="Use built-in secretary persona..."
+                placeholder={t('model.systemPlaceholder')}
                 maxLength={PROMPT_MAX_CHARS}
-                ariaLabel="System prompt"
+                ariaLabel={t('model.system')}
               />
               <div className={styles.charCounter}>
                 {value.length} / {PROMPT_MAX_CHARS}

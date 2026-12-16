@@ -10,6 +10,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
 import { Section } from '../components';
+import { useI18n } from '../../i18n';
 
 export const UPDATE_EVENT = 'pointhand://update';
 
@@ -22,6 +23,7 @@ export interface UpdateStatus {
 }
 
 export function UpdatesSection() {
+  const { t } = useI18n();
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [checking, setChecking] = useState(false);
   const [installing, setInstalling] = useState(false);
@@ -55,7 +57,7 @@ export function UpdatesSection() {
     try {
       const s = await invoke<UpdateStatus>('update_check');
       setStatus(s);
-      if (s?.configured && !s.available) setMessage('PointHand is up to date.');
+      if (s?.configured && !s.available) setMessage(t('updates.upToDate'));
     } catch (e) {
       setError(String(e));
     } finally {
@@ -75,27 +77,27 @@ export function UpdatesSection() {
   }
 
   return (
-    <Section heading="Updates">
-      <div className="flex flex-col gap-1 text-xs" aria-label="Updates">
+    <Section heading={t('updates.heading')}>
+      <div className="flex flex-col gap-1 text-xs" aria-label={t('updates.heading')}>
         {status?.channel === 'store' ? (
-          <span>The Microsoft Store keeps this copy of PointHand up to date.</span>
+          <span>{t('updates.store')}</span>
         ) : status && !status.configured ? (
-          <span>This build does not update itself. Get new versions from the PointHand releases page.</span>
+          <span>{t('updates.manual')}</span>
         ) : (
-          <span>PointHand checks for updates when it starts and once a day.</span>
+          <span>{t('updates.auto')}</span>
         )}
         {status?.available ? (
           <>
-            <span role="status">PointHand {status.available} is ready.</span>
+            <span role="status">{t('updates.ready', { version: status.available })}</span>
             {status.notes ? <span style={{ color: 'var(--ph-color-text-secondary)' }}>{status.notes.slice(0, 400)}</span> : null}
-            {status.busy ? <span>A task is still running. Updating waits until it finishes.</span> : null}
+            {status.busy ? <span>{t('updates.busy')}</span> : null}
             <button
               type="button"
               className="self-start px-2 py-1 rounded-md cursor-pointer bg-primary text-neutral"
               disabled={installing || status.busy}
               onClick={() => void install()}
             >
-              {installing ? 'Updating…' : 'Update and restart'}
+              {installing ? t('updates.installing') : t('updates.install')}
             </button>
           </>
         ) : null}
@@ -106,7 +108,7 @@ export function UpdatesSection() {
             disabled={checking}
             onClick={() => void check()}
           >
-            {checking ? 'Checking…' : 'Check for updates'}
+            {checking ? t('updates.checking') : t('updates.check')}
           </button>
         ) : null}
         {message ? <span role="status">{message}</span> : null}

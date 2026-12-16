@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import type { Tip } from '../config/tips';
+import { useI18n } from '../i18n';
 
 const NOISE_CHARS = '!@#$%^&*<>?/|abcdefghijklmnopqrstuvwxyz0123456789░▒';
 const CHAR_DELAY = 36;
@@ -32,6 +33,7 @@ interface TipBarProps {
 }
 
 export function TipBar({ tip, tipKey }: TipBarProps) {
+  const { t } = useI18n();
   const text = tipText(tip);
   const url = tipUrl(tip);
   const spanRef = useRef<HTMLSpanElement>(null);
@@ -125,10 +127,10 @@ export function TipBar({ tip, tipKey }: TipBarProps) {
         }}
         className="flex w-full items-center justify-center gap-1.5 border-t border-white/5 px-4 py-[5px] cursor-pointer transition-colors hover:bg-white/[0.03]"
         data-testid="tip-bar"
-        aria-label={`Open tip link: ${url}`}
+        aria-label={t('tip.open', { url })}
       >
         <span className="text-[9px] font-bold tracking-widest uppercase text-[var(--ph-color-accent)] bg-[var(--ph-color-accent)]/10 rounded px-1.5 py-0.5 flex-shrink-0">
-          TIP
+          {t('tip.label')}
         </span>
         <span
           ref={spanRef}
@@ -146,7 +148,7 @@ export function TipBar({ tip, tipKey }: TipBarProps) {
       data-testid="tip-bar"
     >
       <span className="text-[9px] font-bold tracking-widest uppercase text-[var(--ph-color-accent)] bg-[var(--ph-color-accent)]/10 rounded px-1.5 py-0.5 flex-shrink-0">
-        TIP
+        {t('tip.label')}
       </span>
       <span
         ref={spanRef}

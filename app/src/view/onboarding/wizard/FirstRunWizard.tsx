@@ -17,8 +17,15 @@ import { AllowedAppsEditor } from '../../../settings/components/AllowedAppsEdito
 import { applyProfile, type VoiceSettingsLike } from '../../../settings/tabs/ProfilesSection';
 import { SAME } from '../../../settings/tabs/RolesSection';
 import type { RawAppConfig } from '../../../settings/types';
+import { type MessageKey, useI18n } from '../../../i18n';
 
-export const STEP_TITLES = ['Welcome', 'Choose how it thinks', 'Microphone', 'Allowed apps', 'Connect and try it'];
+export const STEP_TITLES: MessageKey[] = [
+  'wizard.step.welcome',
+  'wizard.step.think',
+  'wizard.step.mic',
+  'wizard.step.apps',
+  'wizard.step.connect',
+];
 
 const card = {
   width: 420,
@@ -34,6 +41,7 @@ const card = {
 };
 
 export function FirstRunWizard({ onComplete }: { onComplete: () => void }) {
+  const { t } = useI18n();
   const [step, setStep] = useState(0);
   const [choice, setChoice] = useState<ThinkChoice>('balanced');
   const [keyDraft, setKeyDraft] = useState('');
@@ -111,15 +119,15 @@ export function FirstRunWizard({ onComplete }: { onComplete: () => void }) {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={card} role="dialog" aria-label="Set up PointHand">
+      <div style={card} role="dialog" aria-label={t('wizard.aria')}>
         <div className="flex items-center justify-between text-xs" style={{ marginBottom: 10 }}>
           <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-            Step {step + 1} of {STEP_TITLES.length}
+            {t('wizard.stepOf', { n: step + 1, total: STEP_TITLES.length })}
           </span>
           <div className="flex gap-1" aria-hidden="true">
-            {STEP_TITLES.map((t, i) => (
+            {STEP_TITLES.map((title, i) => (
               <span
-                key={t}
+                key={title}
                 style={{
                   width: 6,
                   height: 6,
@@ -130,13 +138,13 @@ export function FirstRunWizard({ onComplete }: { onComplete: () => void }) {
             ))}
           </div>
         </div>
-        <h1 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 12px' }}>{STEP_TITLES[step]}</h1>
+        <h1 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 12px' }}>{t(STEP_TITLES[step])}</h1>
         <div style={{ overflowY: 'auto', flex: 1 }}>
           {step === 1 ? <ThinkStep choice={choice} onChoice={setChoice} keyDraft={keyDraft} onKeyDraft={setKeyDraft} /> : null}
           {step === 2 ? <MicStep /> : null}
           {step === 3 ? (
             <div className="flex flex-col gap-2 text-xs">
-              <span>PointHand can work in every app by default. Turn off any you want it to stay out of.</span>
+              <span>{t('wizard.appsIntro')}</span>
               <AllowedAppsEditor />
             </div>
           ) : null}
@@ -149,21 +157,21 @@ export function FirstRunWizard({ onComplete }: { onComplete: () => void }) {
         ) : null}
         <div className="flex items-center justify-between" style={{ marginTop: 14 }}>
           <button type="button" onClick={() => setStep((s) => s - 1)} disabled={busy}>
-            Back
+            {t('wizard.back')}
           </button>
           <div className="flex gap-2">
             {!last ? (
               <button type="button" onClick={() => setStep((s) => s + 1)} disabled={busy}>
-                Skip
+                {t('wizard.skip')}
               </button>
             ) : null}
             {last ? (
               <button type="button" onClick={() => void finish()} disabled={busy}>
-                Finish
+                {t('wizard.finish')}
               </button>
             ) : (
               <button type="button" onClick={() => void next()} disabled={busy}>
-                {busy ? 'Saving…' : 'Next'}
+                {busy ? t('wizard.saving') : t('wizard.next')}
               </button>
             )}
           </div>

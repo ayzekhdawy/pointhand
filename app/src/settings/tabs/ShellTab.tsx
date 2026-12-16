@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 
 import { Section } from '../components';
+import { useI18n } from '../../i18n';
 
 export interface CommandLogEntry {
   id: number;
@@ -44,6 +45,7 @@ export function saveText(name: string, text: string, type: string): void {
 }
 
 export function CommandLogSection() {
+  const { t } = useI18n();
   const [entries, setEntries] = useState<CommandLogEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
@@ -86,27 +88,32 @@ export function CommandLogSection() {
   }
 
   return (
-    <Section heading="Command log">
+    <Section heading={t('shellTab.log')}>
       <div className="flex flex-col gap-2">
         <span className="text-xs" style={{ color: 'var(--ph-color-text-secondary)' }}>
-          Every shell command and every file delete or program stop, with its risk class and your decision. Passwords and tokens are masked. Stored only on this PC.
+          {t('shellTab.logIntro')}
         </span>
         <div className="flex gap-2">
-          <button type="button" className={btn} style={btnStyle} onClick={() => void load()}>Refresh</button>
-          <button type="button" className={btn} style={btnStyle} onClick={() => void exportAs('json')}>Export JSON</button>
-          <button type="button" className={btn} style={btnStyle} onClick={() => void exportAs('csv')}>Export CSV</button>
+          <button type="button" className={btn} style={btnStyle} onClick={() => void load()}>{t('shellTab.refresh')}</button>
+          <button type="button" className={btn} style={btnStyle} onClick={() => void exportAs('json')}>{t('shellTab.exportJson')}</button>
+          <button type="button" className={btn} style={btnStyle} onClick={() => void exportAs('csv')}>{t('shellTab.exportCsv')}</button>
           <button type="button" className={btn} style={btnStyle} onClick={() => void clearLog()}>
-            {armed ? 'Click again to clear' : 'Clear log'}
+            {armed ? t('shellTab.clearAgain') : t('shellTab.clear')}
           </button>
         </div>
         {error ? <span role="alert" className="text-xs" style={{ color: 'var(--ph-color-danger)' }}>{error}</span> : null}
         {entries.length === 0 ? (
-          <span className="text-xs" style={{ color: 'var(--ph-color-text-secondary)' }}>Nothing logged yet.</span>
+          <span className="text-xs" style={{ color: 'var(--ph-color-text-secondary)' }}>{t('shellTab.empty')}</span>
         ) : (
           <table className="text-xs w-full" style={{ color: 'var(--ph-color-text)' }}>
             <thead>
               <tr className="text-left" style={{ color: 'var(--ph-color-text-secondary)' }}>
-                <th>When</th><th>From</th><th>Risk</th><th>Decision</th><th>Command</th><th>Exit</th>
+                <th>{t('shellTab.col.when')}</th>
+                <th>{t('shellTab.col.from')}</th>
+                <th>{t('shellTab.col.risk')}</th>
+                <th>{t('shellTab.col.decision')}</th>
+                <th>{t('shellTab.col.command')}</th>
+                <th>{t('shellTab.col.exit')}</th>
               </tr>
             </thead>
             <tbody>
@@ -142,6 +149,7 @@ const inputStyle = { background: 'rgb(var(--ph-rgb-fg) / 0.06)', color: 'var(--p
 const hint = { color: 'var(--ph-color-text-secondary)' };
 
 export function ShellSettingsSection() {
+  const { t } = useI18n();
   const [settings, setSettings] = useState<ShellSettings>(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -192,15 +200,15 @@ export function ShellSettingsSection() {
 
   return (
     <>
-      <Section heading="Workspace">
-        <div className="flex flex-col gap-2" role="radiogroup" aria-label="Workspace">
+      <Section heading={t('shellTab.workspace')}>
+        <div className="flex flex-col gap-2" role="radiogroup" aria-label={t('shellTab.workspace')}>
           <span className="text-xs" style={hint}>
-            Where PointHand may create and change files without asking. Writing or deleting outside it always asks first; system folders and private data such as .ssh keep their own rules.
+            {t('shellTab.workspaceIntro')}
           </span>
           {(
             [
-              ['folders', 'Only my PointHand folders'],
-              ['computer', 'Whole computer'],
+              ['folders', 'fa.scope.folders'],
+              ['computer', 'fa.scope.computer'],
             ] as const
           ).map(([value, label]) => (
             <label key={value} className="flex items-center gap-2 text-xs" style={{ color: 'var(--ph-color-text)' }}>
@@ -211,18 +219,18 @@ export function ShellSettingsSection() {
                 disabled={!loaded}
                 onChange={() => void save({ ...settings, scope: value })}
               />
-              {label}
+              {t(label)}
             </label>
           ))}
         </div>
       </Section>
-      <Section heading="Always allowed commands">
+      <Section heading={t('shellTab.allowHeading')}>
         <div className="flex flex-col gap-2">
           <span className="text-xs" style={hint}>
-            Exact commands that run without asking, each only in its folder. Blocked commands always win.
+            {t('shellTab.allowIntro')}
           </span>
           {settings.allow.length === 0 ? (
-            <span className="text-xs" style={hint}>None.</span>
+            <span className="text-xs" style={hint}>{t('shellTab.none')}</span>
           ) : (
             <ul className="flex flex-col gap-1">
               {settings.allow.map((a, i) => (
@@ -233,29 +241,29 @@ export function ShellSettingsSection() {
                     type="button"
                     className={btn}
                     style={btnStyle}
-                    aria-label={'Remove ' + a.command}
+                    aria-label={t('shellTab.removeName', { name: a.command })}
                     onClick={() => void save({ ...settings, allow: settings.allow.filter((_, j) => j !== i) })}
                   >
-                    Remove
+                    {t('shellTab.remove')}
                   </button>
                 </li>
               ))}
             </ul>
           )}
           <div className="flex gap-2">
-            <input className={input} style={inputStyle} placeholder="npm test" aria-label="Command" value={command} onChange={(e) => setCommand(e.target.value)} />
-            <input className={input} style={inputStyle} placeholder="C:\Users\me\project" aria-label="Folder" value={folder} onChange={(e) => setFolder(e.target.value)} />
-            <button type="button" className={btn} style={btnStyle} disabled={!loaded} onClick={() => void addAllow()}>Allow</button>
+            <input className={input} style={inputStyle} placeholder="npm test" aria-label={t('shellTab.command')} value={command} onChange={(e) => setCommand(e.target.value)} />
+            <input className={input} style={inputStyle} placeholder={t('shellTab.folderPlaceholder')} aria-label={t('shellTab.folder')} value={folder} onChange={(e) => setFolder(e.target.value)} />
+            <button type="button" className={btn} style={btnStyle} disabled={!loaded} onClick={() => void addAllow()}>{t('shellTab.allow')}</button>
           </div>
         </div>
       </Section>
-      <Section heading="Blocked commands">
+      <Section heading={t('shellTab.denyHeading')}>
         <div className="flex flex-col gap-2">
           <span className="text-xs" style={hint}>
-            Commands PointHand always refuses. Use * for any text, for example git push*.
+            {t('shellTab.denyIntro')}
           </span>
           {settings.deny.length === 0 ? (
-            <span className="text-xs" style={hint}>None.</span>
+            <span className="text-xs" style={hint}>{t('shellTab.none')}</span>
           ) : (
             <ul className="flex flex-col gap-1">
               {settings.deny.map((p, i) => (
@@ -265,18 +273,18 @@ export function ShellSettingsSection() {
                     type="button"
                     className={btn}
                     style={btnStyle}
-                    aria-label={'Remove ' + p}
+                    aria-label={t('shellTab.removeName', { name: p })}
                     onClick={() => void save({ ...settings, deny: settings.deny.filter((_, j) => j !== i) })}
                   >
-                    Remove
+                    {t('shellTab.remove')}
                   </button>
                 </li>
               ))}
             </ul>
           )}
           <div className="flex gap-2">
-            <input className={input} style={inputStyle} placeholder="git push*" aria-label="Pattern" value={pattern} onChange={(e) => setPattern(e.target.value)} />
-            <button type="button" className={btn} style={btnStyle} disabled={!loaded} onClick={() => void addDeny()}>Block</button>
+            <input className={input} style={inputStyle} placeholder="git push*" aria-label={t('shellTab.pattern')} value={pattern} onChange={(e) => setPattern(e.target.value)} />
+            <button type="button" className={btn} style={btnStyle} disabled={!loaded} onClick={() => void addDeny()}>{t('shellTab.block')}</button>
           </div>
           {error ? <span role="alert" className="text-xs" style={{ color: 'var(--ph-color-danger)' }}>{error}</span> : null}
         </div>

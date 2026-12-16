@@ -63,6 +63,7 @@ pointhand-core = { path = "../../crates/pointhand-core" }
 pointhand-stream = { path = "../../crates/pointhand-stream" }
 windows = { version = "0.61", features = [
   "Win32_Foundation",
+  "Win32_Globalization",
   "Win32_UI_WindowsAndMessaging",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_System_SystemInformation",

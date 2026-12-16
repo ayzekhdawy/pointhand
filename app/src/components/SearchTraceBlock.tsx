@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { invoke } from '@tauri-apps/api/core';
 import type { SearchResultPreview, SearchTraceStep } from '../types/search';
 import { LoadingStage } from './LoadingStage';
+import { type MessageKey, useI18n } from '../i18n';
 
 export interface SearchTraceBlockProps {
   traces: SearchTraceStep[];
@@ -13,33 +14,35 @@ export interface SearchTraceBlockProps {
   sources?: SearchResultPreview[];
 }
 
-function verdictLabel(verdict: SearchTraceStep['verdict']): string | null {
+type Translate = (key: MessageKey, vars?: Record<string, string | number>) => string;
+
+function verdictLabel(verdict: SearchTraceStep['verdict'], t: Translate): string | null {
   if (!verdict) return null;
-  if (verdict === 'sufficient') return 'Enough evidence';
-  if (verdict === 'partial') return 'Needs more detail';
-  return 'Still not enough';
+  if (verdict === 'sufficient') return t('trace.enough');
+  if (verdict === 'partial') return t('trace.partial');
+  return t('trace.notEnough');
 }
 
-function stepMetrics(step: SearchTraceStep): string[] {
+function stepMetrics(step: SearchTraceStep, t: Translate): string[] {
   const counts = step.counts;
   const chips: string[] = [];
 
-  if (counts?.found) chips.push(`${counts.found} found`);
-  if (counts?.kept) chips.push(`${counts.kept} kept`);
+  if (counts?.found) chips.push(t('trace.found', { n: counts.found }));
+  if (counts?.kept) chips.push(t('trace.kept', { n: counts.kept }));
   if (
     counts?.processed !== undefined &&
     counts?.total !== undefined &&
     counts.total > 0
   ) {
-    chips.push(`${counts.processed}/${counts.total} read`);
+    chips.push(t('trace.read', { done: counts.processed, total: counts.total }));
   }
-  if (counts?.pages) chips.push(`${counts.pages} pages`);
-  if (counts?.chunks) chips.push(`${counts.chunks} passages`);
-  if (counts?.empty) chips.push(`${counts.empty} empty`);
-  if (counts?.failed) chips.push(`${counts.failed} failed`);
-  if (counts?.sources) chips.push(`${counts.sources} sources`);
+  if (counts?.pages) chips.push(t('trace.pages', { n: counts.pages }));
+  if (counts?.chunks) chips.push(t('trace.passages', { n: counts.chunks }));
+  if (counts?.empty) chips.push(t('trace.empty', { n: counts.empty }));
+  if (counts?.failed) chips.push(t('trace.failed', { n: counts.failed }));
+  if (counts?.sources) chips.push(t('trace.sources', { n: counts.sources }));
 
-  const verdict = verdictLabel(step.verdict);
+  const verdict = verdictLabel(step.verdict, t);
   if (verdict) chips.push(verdict);
 
   return chips;
@@ -53,26 +56,29 @@ function uniqueRoundCount(traces: SearchTraceStep[]): number {
   ).size;
 }
 
-function activeStepLabel(traces: SearchTraceStep[]): string {
+function activeStepLabel(traces: SearchTraceStep[], t: Translate): string {
   const active = [...traces]
     .reverse()
     .find((trace) => trace.status === 'running');
-  return active?.title ?? 'Starting search';
+  return active?.title ?? t('trace.starting');
 }
 
-function traceSummary(traces: SearchTraceStep[]): string {
+function traceSummary(traces: SearchTraceStep[], t: Translate): string {
+  const steps = traces.length;
   const parts = [
-    `Search trace${traces.length > 0 ? ` · ${traces.length} ${traces.length === 1 ? 'step' : 'steps'}` : ''}`,
+    t('trace.title') +
+      (steps > 0 ? ' · ' + t(steps === 1 ? 'trace.step' : 'trace.steps', { n: steps }) : ''),
   ];
   const rounds = uniqueRoundCount(traces);
   if (rounds > 0) {
-    parts.push(`${rounds} ${rounds === 1 ? 'round' : 'rounds'}`);
+    parts.push(t(rounds === 1 ? 'trace.round' : 'trace.rounds', { n: rounds }));
   }
 
   return parts.join(' · ');
 }
 
 function PlaceholderRow() {
+  const { t } = useI18n();
   return (
     <div data-testid="search-trace-pending-step" className="flex gap-2.5">
       <div className="flex flex-col items-center flex-shrink-0 w-3">
@@ -81,10 +87,10 @@ function PlaceholderRow() {
 
       <div className="min-w-0 flex-1 pb-0.5">
         <div className="text-[12px] font-medium leading-none text-text-secondary/72">
-          Starting search
+          {t('trace.starting')}
         </div>
         <div className="mt-1 text-[11px] leading-[1.4] text-text-secondary/42">
-          Spinning up the search pipeline.
+          {t('trace.spinning')}
         </div>
       </div>
     </div>
@@ -98,7 +104,8 @@ function TraceRow({
   step: SearchTraceStep;
   hasNext: boolean;
 }) {
-  const chips = stepMetrics(step);
+  const { t } = useI18n();
+  const chips = stepMetrics(step, t);
   const extraDomains = step.domains ? Math.max(step.domains.length - 4, 0) : 0;
   const visibleDomains = step.domains?.slice(0, 4) ?? [];
   const visibleUrls = step.urls ?? [];
@@ -126,7 +133,7 @@ function TraceRow({
         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
           {step.round !== undefined && (
             <span className="text-[9px] font-medium uppercase tracking-[0.14em] text-text-secondary/34">
-              Round {step.round}
+              {t('trace.roundN', { n: step.round })}
             </span>
           )}
           <span className="text-[12px] font-medium leading-none text-text-secondary/78">
@@ -140,7 +147,7 @@ function TraceRow({
 
         {step.queries && step.queries.length > 0 && (
           <p className="mt-1 text-[11px] leading-[1.4] text-text-secondary/40">
-            Searches: "{step.queries.join('" · "')}"
+            {t('trace.searches', { queries: step.queries.join('" · "') })}
           </p>
         )}
 
@@ -196,13 +203,14 @@ export function SearchTraceBlock({
   traces = [],
   isSearching,
 }: SearchTraceBlockProps) {
+  const { t } = useI18n();
   const [isExpanded, setIsExpanded] = useState(false);
 
   if (!isSearching && traces.length === 0) {
     return null;
   }
 
-  const summary = traceSummary(traces);
+  const summary = traceSummary(traces, t);
   const chevron = (
     <span
       data-testid="search-trace-chevron"
@@ -222,7 +230,7 @@ export function SearchTraceBlock({
         onClick={() => setIsExpanded((prev) => !prev)}
         className="w-full cursor-pointer border-none bg-transparent p-0 text-left"
         aria-expanded={isExpanded}
-        aria-label="Toggle search trace"
+        aria-label={t('trace.toggle')}
       >
         {isSearching ? (
           <span
@@ -232,7 +240,7 @@ export function SearchTraceBlock({
             <span className="min-w-0">
               <LoadingStage
                 compact
-                label={activeStepLabel(traces)}
+                label={activeStepLabel(traces, t)}
                 labelPrefix={chevron}
               />
             </span>

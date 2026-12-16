@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { useI18n } from '../../i18n';
 
 export const OLLAMA_EVENT = 'pointhand://ollama-pull';
 
@@ -46,6 +47,7 @@ async function fetchInfos(list: string[]): Promise<Record<string, OllamaModelInf
 }
 
 export function OllamaModels({ names }: { names: string[] }) {
+  const { t } = useI18n();
   const wanted = names.map((n) => n.trim()).filter(Boolean);
   const key = wanted.join('|');
   const [infos, setInfos] = useState<Record<string, OllamaModelInfo>>({});
@@ -79,7 +81,7 @@ export function OllamaModels({ names }: { names: string[] }) {
               delete next[name];
               return next;
             });
-            setFailed(p.event === 'error' ? String(p.message ?? 'download failed') : null);
+            setFailed(p.event === 'error' ? String(p.message ?? '') : null);
             void fetchInfos([name]).then((got) => setInfos((old) => ({ ...old, ...got })));
           }
         }),
@@ -112,7 +114,7 @@ export function OllamaModels({ names }: { names: string[] }) {
 
   if (!wanted.length) return null;
   return (
-    <div className="flex flex-col gap-1" aria-label="Ollama models">
+    <div className="flex flex-col gap-1" aria-label={t('ollama.models')}>
       {wanted.map((name) => {
         const info = infos[name];
         const size = info?.size != null ? formatBytes(info.size) : null;
@@ -121,30 +123,30 @@ export function OllamaModels({ names }: { names: string[] }) {
             <span className="flex-1 min-w-0">
               <span className="font-medium">Ollama: {name}</span>{' '}
               <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-                {size ?? 'size unknown'}
-                {info?.free != null ? ' · ' + formatBytes(info.free) + ' free' : ''}
+                {size ?? t('ollama.sizeUnknown')}
+                {info?.free != null ? ' · ' + t('ollama.free', { size: formatBytes(info.free) }) : ''}
               </span>
             </span>
             {!info ? (
-              <span role="status">Checking…</span>
+              <span role="status">{t('ollama.checking')}</span>
             ) : info.installed === null ? (
-              <span role="status">Ollama is not running</span>
+              <span role="status">{t('ollama.notRunning')}</span>
             ) : info.installed ? (
-              <span role="status">Installed</span>
+              <span role="status">{t('ollama.installed')}</span>
             ) : name in progress ? (
               <span role="status">{progress[name]}%</span>
             ) : tooBig(info) ? (
               <span role="alert" style={{ color: 'var(--ph-color-danger)' }}>
-                Not enough disk space
+                {t('ollama.noSpace')}
               </span>
             ) : (
               <button
                 type="button"
                 className="px-2 py-1 rounded-md cursor-pointer bg-primary text-neutral"
-                aria-label={'Download ' + name + (size ? ' (' + size + ')' : '')}
+                aria-label={t('ollama.downloadName', { name }) + (size ? ' (' + size + ')' : '')}
                 onClick={() => void pull(name)}
               >
-                Download{size ? ' ' + size : ''}
+                {t('ollama.download')}{size ? ' ' + size : ''}
               </button>
             )}
           </div>
@@ -152,12 +154,12 @@ export function OllamaModels({ names }: { names: string[] }) {
       })}
       {Object.values(infos).some((i) => i.installed === null) ? (
         <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-          Install Ollama from ollama.com and start it; PointHand then pulls the model for you.
+          {t('ollama.install')}
         </span>
       ) : null}
-      {failed ? (
+      {failed !== null ? (
         <span role="alert" style={{ color: 'var(--ph-color-danger)' }}>
-          {failed}
+          {failed || t('ollama.failed')}
         </span>
       ) : null}
     </div>

@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { useI18n } from '../../../i18n';
 
 /** 0..1 loudness from time-domain samples (128 = silence). */
 export function levelOf(samples: Uint8Array): number {
@@ -22,6 +23,7 @@ export function levelOf(samples: Uint8Array): number {
 type MicState = 'idle' | 'listening' | 'blocked' | 'missing';
 
 export function MicStep() {
+  const { t } = useI18n();
   const [state, setState] = useState<MicState>('idle');
   const [level, setLevel] = useState(0);
   const stopRef = useRef<() => void>(() => undefined);
@@ -50,7 +52,7 @@ export function MicStep() {
       tick();
       stopRef.current = () => {
         cancelAnimationFrame(frame);
-        stream.getTracks().forEach((t) => t.stop());
+        stream.getTracks().forEach((track) => track.stop());
         void ctx.close();
       };
       setState('listening');
@@ -63,13 +65,13 @@ export function MicStep() {
   return (
     <div className="flex flex-col gap-3 text-xs">
       <span>
-        Voice is optional: you can always type. To talk to PointHand, check that it hears you.
+        {t('mic.intro')}
       </span>
       {state === 'listening' ? (
         <div className="flex flex-col gap-1">
           <div
             role="meter"
-            aria-label="Microphone level"
+            aria-label={t('mic.level')}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(level * 100)}
@@ -77,24 +79,24 @@ export function MicStep() {
           >
             <div style={{ width: Math.round(level * 100) + '%', height: '100%', background: 'var(--ph-color-accent)', transition: 'width 80ms' }} />
           </div>
-          <span style={{ color: 'var(--ph-color-text-secondary)' }}>Say something: the bar should move.</span>
+          <span style={{ color: 'var(--ph-color-text-secondary)' }}>{t('mic.saySomething')}</span>
         </div>
       ) : (
         <button type="button" onClick={() => void start()}>
-          Test my microphone
+          {t('mic.test')}
         </button>
       )}
       {state === 'blocked' ? (
         <span role="alert">
-          Windows is blocking the microphone. Turn on "Let desktop apps access your microphone", then test again.
+          {t('mic.blocked')}
         </span>
       ) : null}
-      {state === 'missing' ? <span role="alert">No microphone found. Plug one in, or skip this step.</span> : null}
+      {state === 'missing' ? <span role="alert">{t('mic.missing')}</span> : null}
       <button type="button" onClick={() => void invoke('open_url', { url: 'ms-settings:privacy-microphone' })}>
-        Open microphone privacy settings
+        {t('mic.privacy')}
       </button>
       <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-        Sound is measured here only; nothing is recorded or sent.
+        {t('mic.note')}
       </span>
     </div>
   );

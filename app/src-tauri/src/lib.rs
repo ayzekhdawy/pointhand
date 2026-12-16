@@ -60,6 +60,7 @@ mod usage;
 mod voice;
 #[cfg(target_os = "windows")]
 mod tray_status;
+mod tray_text;
 #[cfg(target_os = "windows")]
 mod memories;
 #[cfg(target_os = "windows")]
@@ -332,6 +333,9 @@ fn show_overlay(app_handle: &tauri::AppHandle, ctx: crate::context::ActivationCo
 #[tauri::command]
 async fn open_settings_window(app_handle: tauri::AppHandle) -> Result<(), String> {
     if let Some(window) = app_handle.get_webview_window("settings") {
+        // It has no taskbar button, so a minimized Settings window could
+        // never be found again: always bring it back.
+        let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
         return Ok(());
@@ -700,24 +704,18 @@ pub fn run() {
     builder
         .setup(|app| {
             // ── System tray icon + menu ───────────────────────────────────
-            let show_item = MenuItem::with_id(app, "show", "Open PointHand", true, None::<&str>)?;
-            let stop_item =
-                MenuItem::with_id(app, "stop_all", "Stop all tasks", true, None::<&str>)?;
-            let pause_item =
-                MenuItem::with_id(app, "pause_all", "Pause all tasks", true, None::<&str>)?;
-            let resume_item =
-                MenuItem::with_id(app, "resume_all", "Resume all tasks", true, None::<&str>)?;
-            let tasks_item = MenuItem::with_id(app, "tasks", "Tasks", true, None::<&str>)?;
-            let settings_item =
-                MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
-            let update_item = MenuItem::with_id(
-                app,
-                "update",
-                "Check for updates",
-                updater::configured(app.config()),
-                None::<&str>,
-            )?;
-            let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let tr = tray_text::turkish();
+            let item = |id: &str, enabled: bool| {
+                MenuItem::with_id(app, id, tray_text::label(id, tr), enabled, None::<&str>)
+            };
+            let show_item = item("show", true)?;
+            let stop_item = item("stop_all", true)?;
+            let pause_item = item("pause_all", true)?;
+            let resume_item = item("resume_all", true)?;
+            let tasks_item = item("tasks", true)?;
+            let settings_item = item("settings", true)?;
+            let update_item = item("update", updater::configured(app.config()))?;
+            let quit_item = item("quit", true)?;
             let tray_menu = Menu::with_items(
                 app,
                 &[

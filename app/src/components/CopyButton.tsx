@@ -2,6 +2,7 @@
 // Copyright 2026 Logan Nguyen, 2026 ayzekhdawy. Modified for PointHand.
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { useI18n } from '../i18n';
 
 interface CopyButtonProps {
   /** Raw text content to write to the clipboard. */
@@ -16,6 +17,7 @@ interface CopyButtonProps {
  * Clipboard failures are swallowed silently.
  */
 export function CopyButton({ content, align }: CopyButtonProps) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -44,7 +46,7 @@ export function CopyButton({ content, align }: CopyButtonProps) {
       <button
         onClick={handleCopy}
         className="transition-opacity duration-150 text-white/40 hover:text-white/70 p-0.5 rounded cursor-pointer"
-        aria-label={copied ? 'Copied' : 'Copy message'}
+        aria-label={copied ? t('copy.copied') : t('copy.copy')}
       >
         <AnimatePresence mode="wait" initial={false}>
           {copied ? (

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { MarkdownRenderer } from './MarkdownRenderer';
+import { useI18n } from '../i18n';
 
 export interface ThinkingBlockProps {
   thinkingContent: string;
@@ -35,9 +36,10 @@ const END_PCT = (FLASH_MS / TOTAL_CYCLE_MS) * 100;
  * starts, creating a visible pause between sweeps.
  */
 function ThinkingLabel() {
+  const { t } = useI18n();
   return (
     <span className="text-sm text-text-secondary" data-testid="thinking-label">
-      {THINKING_TEXT.split('').map((char, i) => (
+      {t('thinking.label').split('').map((char, i) => (
         <span
           key={i}
           className="inline-block thinking-sweep-char"
@@ -75,6 +77,7 @@ export function ThinkingBlock({
   thinkingContent,
   isThinking,
 }: ThinkingBlockProps) {
+  const { t } = useI18n();
   const [isExpanded, setIsExpanded] = useState(false);
 
   if (!thinkingContent) return null;
@@ -92,7 +95,7 @@ export function ThinkingBlock({
         onClick={() => setIsExpanded((prev) => !prev)}
         className="flex items-center gap-2 cursor-pointer bg-transparent border-none p-0 text-left w-full"
         aria-expanded={isExpanded}
-        aria-label="Toggle thinking details"
+        aria-label={t('thinking.toggle')}
       >
         {/* Chevron: ▲ rotated 90deg (collapsed, pointing right) or 180deg (expanded, pointing down) */}
         <span
@@ -106,7 +109,7 @@ export function ThinkingBlock({
           <ThinkingLabel />
         ) : (
           <span className="text-sm text-text-secondary/60">
-            Thought process
+            {t('thinking.done')}
           </span>
         )}
       </button>
@@ -208,7 +211,7 @@ export function ThinkingBlock({
                       />
                     </svg>
                   </div>
-                  <span className="text-xs text-text-secondary/50">Done</span>
+                  <span className="text-xs text-text-secondary/50">{t('thinking.finished')}</span>
                 </div>
               )}
             </div>

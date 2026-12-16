@@ -2,6 +2,7 @@
 // Copyright 2026 Logan Nguyen, 2026 ayzekhdawy. Modified for PointHand.
 import { motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n';
 
 /**
  * Spiral traversal order for the 3×3 dot grid.
@@ -67,6 +68,7 @@ function getIntensity(
  * No shadows or glows — pure color transitions only.
  */
 export function TypingIndicator() {
+  const { t } = useI18n();
   const [step, setStep] = useState(0);
   const [dimmed, setDimmed] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -127,7 +129,7 @@ export function TypingIndicator() {
         className="grid gap-[3px]"
         style={{ gridTemplateColumns: 'repeat(3, 3px)' }}
         role="status"
-        aria-label="AI is thinking"
+        aria-label={t('typing.aria')}
       >
         {([0, 1, 2] as const).flatMap((row) =>
           ([0, 1, 2] as const).map((col) => (

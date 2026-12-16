@@ -12,6 +12,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
 import { Section } from '../components';
+import { type MessageKey, useI18n } from '../../i18n';
 
 export const MEMORY_EVENT = 'pointhand://memory';
 const MAX_TEXT = 300;
@@ -24,11 +25,11 @@ export interface MemoryRow {
   confirmed: boolean;
 }
 
-const SOURCE: Record<string, string> = {
-  task: 'from a task',
-  voice: 'from voice',
-  settings: 'added here',
-  import: 'kept from before',
+const SOURCE: Record<string, MessageKey> = {
+  task: 'memory.source.task',
+  voice: 'memory.source.voice',
+  settings: 'memory.source.settings',
+  import: 'memory.source.import',
 };
 
 function day(unix: number): string {
@@ -36,6 +37,7 @@ function day(unix: number): string {
 }
 
 export function MemoryTab() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<MemoryRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
@@ -86,21 +88,20 @@ export function MemoryTab() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Section heading="What PointHand remembers">
+      <Section heading={t('memory.heading')}>
         <div className="flex flex-col gap-2 text-xs">
           <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-            Short facts you confirmed, used in later tasks and voice sessions when they fit. PointHand only proposes a
-            memory and asks you first. It never remembers passwords, codes, keys, card numbers, screenshots or audio.
+            {t('memory.intro')}
           </span>
-          {rows === null ? <span>Loading…</span> : null}
-          {rows !== null && confirmed.length === 0 ? <span>Nothing yet.</span> : null}
-          <ul aria-label="Memories" className="flex flex-col gap-1">
+          {rows === null ? <span>{t('memory.loading')}</span> : null}
+          {rows !== null && confirmed.length === 0 ? <span>{t('memory.none')}</span> : null}
+          <ul aria-label={t('memory.list')} className="flex flex-col gap-1">
             {confirmed.map((m) => (
               <li key={m.id} className="flex items-center gap-2">
                 {editing?.id === m.id ? (
                   <>
                     <input
-                      aria-label="Edit memory"
+                      aria-label={t('memory.editAria')}
                       value={editing.text}
                       maxLength={MAX_TEXT}
                       onChange={(e) => setEditing({ id: m.id, text: e.target.value })}
@@ -113,10 +114,10 @@ export function MemoryTab() {
                         void run('memory_update', { id: m.id, text: editing.text }).then((ok) => ok && setEditing(null))
                       }
                     >
-                      Save
+                      {t('memory.save')}
                     </button>
                     <button type="button" className="cursor-pointer" onClick={() => setEditing(null)}>
-                      Cancel
+                      {t('settings.cancel')}
                     </button>
                   </>
                 ) : (
@@ -124,24 +125,24 @@ export function MemoryTab() {
                     <span className="flex-1 min-w-0">
                       {m.text}{' '}
                       <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-                        · {day(m.created_at)} · {SOURCE[m.source] ?? m.source}
+                        · {day(m.created_at)} · {SOURCE[m.source] ? t(SOURCE[m.source]) : m.source}
                       </span>
                     </span>
                     <button
                       type="button"
-                      aria-label={'Edit “' + m.text + '”'}
+                      aria-label={t('memory.editName', { text: m.text })}
                       className="cursor-pointer"
                       onClick={() => setEditing({ id: m.id, text: m.text })}
                     >
-                      Edit
+                      {t('memory.edit')}
                     </button>
                     <button
                       type="button"
-                      aria-label={'Delete “' + m.text + '”'}
+                      aria-label={t('memory.deleteName', { text: m.text })}
                       className="cursor-pointer"
                       onClick={() => void run('memory_delete', { id: m.id })}
                     >
-                      Delete
+                      {t('memory.delete')}
                     </button>
                   </>
                 )}
@@ -150,14 +151,15 @@ export function MemoryTab() {
           </ul>
           {waiting.length > 0 ? (
             <span role="status" style={{ color: 'var(--ph-color-text-secondary)' }}>
-              {waiting.length === 1 ? '1 proposal is' : waiting.length + ' proposals are'} waiting for your answer on a
-              card.
+              {waiting.length === 1
+                ? t('memory.waitingOne')
+                : t('memory.waitingMany', { n: waiting.length })}
             </span>
           ) : null}
           <div className="flex items-center gap-2">
             <input
-              aria-label="New memory"
-              placeholder="e.g. Invoices go to D:\Muhasebe"
+              aria-label={t('memory.new')}
+              placeholder={t('memory.placeholder')}
               value={draft}
               maxLength={MAX_TEXT}
               onChange={(e) => setDraft(e.target.value)}
@@ -169,7 +171,7 @@ export function MemoryTab() {
               className="px-2 py-1 rounded-md cursor-pointer border border-surface-border"
               onClick={() => void run('memory_add', { text: draft }).then((ok) => ok && setDraft(''))}
             >
-              Add
+              {t('memory.add')}
             </button>
           </div>
           {error ? (
@@ -179,13 +181,13 @@ export function MemoryTab() {
           ) : null}
         </div>
       </Section>
-      <Section heading="Reset">
+      <Section heading={t('memory.resetHeading')}>
         <div className="flex flex-col gap-2 text-xs">
           {confirmReset ? (
-            <div role="alertdialog" aria-label="Reset memory" className="flex items-center gap-2">
-              <span className="flex-1">Delete everything PointHand remembers? This cannot be undone.</span>
+            <div role="alertdialog" aria-label={t('memory.reset')} className="flex items-center gap-2">
+              <span className="flex-1">{t('memory.resetQuestion')}</span>
               <button type="button" className="cursor-pointer" onClick={() => setConfirmReset(false)}>
-                Cancel
+                {t('settings.cancel')}
               </button>
               <button
                 type="button"
@@ -193,7 +195,7 @@ export function MemoryTab() {
                 style={{ color: 'var(--ph-color-danger)' }}
                 onClick={() => void run('memory_reset').then(() => setConfirmReset(false))}
               >
-                Delete all
+                {t('memory.deleteAll')}
               </button>
             </div>
           ) : (
@@ -202,10 +204,10 @@ export function MemoryTab() {
               className="self-start px-2 py-1 rounded-md cursor-pointer border border-surface-border"
               onClick={() => setConfirmReset(true)}
             >
-              Reset memory
+              {t('memory.reset')}
             </button>
           )}
-          <span style={{ color: 'var(--ph-color-text-secondary)' }}>Conversation history is kept separately.</span>
+          <span style={{ color: 'var(--ph-color-text-secondary)' }}>{t('memory.historySeparate')}</span>
         </div>
       </Section>
     </div>

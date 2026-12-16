@@ -9,26 +9,28 @@ import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 
 import { Section, Toggle } from '../components';
+import { type MessageKey, useI18n } from '../../i18n';
 
 export interface Hotkeys {
   double_ctrl: boolean;
   shortcut?: string | null;
 }
 
-export const SHORTCUT_OPTIONS: { value: string; label: string; warning?: string }[] = [
+export const SHORTCUT_OPTIONS: { value: string; label: string; warning?: MessageKey }[] = [
   { value: '', label: 'None' },
   { value: 'win+shift+space', label: 'Win + Shift + Space' },
   { value: 'ctrl+shift+space', label: 'Ctrl + Shift + Space' },
   {
     value: 'ctrl+space',
     label: 'Ctrl + Space',
-    warning: 'Ctrl + Space switches the input method on some keyboards (Chinese, Japanese, Korean). PointHand would take it over.',
+    warning: 'hotkeys.ctrlSpaceWarning',
   },
 ];
 
 const DEFAULT_HOTKEYS: Hotkeys = { double_ctrl: true, shortcut: null };
 
 export function HotkeysSection() {
+  const { t } = useI18n();
   const [value, setValue] = useState<Hotkeys>(DEFAULT_HOTKEYS);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,38 +62,38 @@ export function HotkeysSection() {
   const onlyWayIn = !shortcut;
 
   return (
-    <Section heading="Shortcut">
+    <Section heading={t('hotkeys.heading')}>
       <div className="flex flex-col gap-2 text-xs">
         <label className="flex items-center gap-2">
           <Toggle
             checked={value.double_ctrl}
             onChange={(next) => void save({ ...value, double_ctrl: next })}
-            ariaLabel="Double-tap Ctrl to call PointHand"
+            ariaLabel={t('hotkeys.doubleCtrlAria')}
           />
-          Double-tap Ctrl
+          {t('hotkeys.doubleCtrl')}
         </label>
         {value.double_ctrl && onlyWayIn ? (
           <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-            To turn this off, pick another shortcut first.
+            {t('hotkeys.pickFirst')}
           </span>
         ) : null}
         <label className="flex items-center gap-2">
-          Extra shortcut
+          {t('hotkeys.extra')}
           <select
-            aria-label="Extra shortcut"
+            aria-label={t('hotkeys.extra')}
             value={shortcut}
             onChange={(e) => void save({ ...value, shortcut: e.target.value || null })}
           >
             {SHORTCUT_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
-                {o.label}
+                {o.value ? o.label : t('hotkeys.none')}
               </option>
             ))}
           </select>
         </label>
         {warning ? (
           <span role="note" style={{ color: 'var(--ph-color-warning, var(--ph-color-text-secondary))' }}>
-            {warning}
+            {t(warning)}
           </span>
         ) : null}
         {error ? (

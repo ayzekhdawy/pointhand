@@ -7,6 +7,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { useI18n } from '../i18n';
 
 export interface FrameStats {
   fps: number;
@@ -27,6 +28,7 @@ export function summarizeFrames(stamps: number[]): FrameStats {
 }
 
 export function PerfOverlay() {
+  const { t } = useI18n();
   const [stats, setStats] = useState<FrameStats>({ fps: 0, worstMs: 0 });
   useEffect(() => {
     let stamps: number[] = [];
@@ -48,12 +50,12 @@ export function PerfOverlay() {
   return (
     <div
       role="status"
-      aria-label="Frame meter"
+      aria-label={t('perf.aria')}
       className="fixed top-2 end-2 z-50 rounded-md px-2 py-1 font-mono text-xs bg-[rgb(var(--ph-rgb-surface-raised)/0.9)] text-text-primary pointer-events-none"
     >
       {stats.fps} fps ·{' '}
       <span className={slow ? 'text-[var(--ph-color-danger)]' : undefined}>
-        worst {stats.worstMs} ms
+        {t('perf.worst', { ms: stats.worstMs })}
       </span>
     </div>
   );

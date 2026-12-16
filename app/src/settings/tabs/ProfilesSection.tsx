@@ -15,28 +15,30 @@ import { Section } from '../components';
 import type { RawAppConfig } from '../types';
 import { OllamaModels } from './OllamaModels';
 import { SAME, toRoles, type RoleProvider, type RoleSettings } from './RolesSection';
+import { type MessageKey, useI18n } from '../../i18n';
+import { currentT, type Translate } from '../translate';
 
 export type ProfileId = 'fast' | 'balanced' | 'local' | 'custom';
 
 export const OLLAMA_URL = 'http://127.0.0.1:11434';
 
-export const PROFILES: { id: ProfileId; title: string; detail: string }[] = [
+export const PROFILES: { id: ProfileId; title: MessageKey; detail: MessageKey }[] = [
   {
     id: 'fast',
-    title: 'Fast',
-    detail: 'Cloud voice with OpenAI Realtime (quickest replies), smaller screenshots, less thinking per step.',
+    title: 'profiles.fast',
+    detail: 'profiles.fastDetail',
   },
   {
     id: 'balanced',
-    title: 'Balanced',
-    detail: 'Cloud voice with Gemini Live, full-size screenshots. Best accuracy for most tasks.',
+    title: 'profiles.balanced',
+    detail: 'profiles.balancedDetail',
   },
   {
     id: 'local',
-    title: 'Local',
-    detail: 'Everything on this PC: Whisper, Ollama and Piper. Needs no key and no internet after the downloads.',
+    title: 'profiles.local',
+    detail: 'profiles.localDetail',
   },
-  { id: 'custom', title: 'Custom', detail: 'Your own mix. Change each setting where it lives.' },
+  { id: 'custom', title: 'profiles.custom', detail: 'profiles.customDetail' },
 ];
 
 /** The settings a profile looks at. */
@@ -56,9 +58,9 @@ export interface VoiceSettingsLike {
   [key: string]: unknown;
 }
 
-const CLOUD: Record<'fast' | 'balanced', { voice: string; voiceTitle: string; speed: string; fps: number }> = {
-  fast: { voice: 'openai_realtime', voiceTitle: 'OpenAI Realtime (uses your OpenAI key)', speed: 'fast', fps: 1 },
-  balanced: { voice: 'gemini_live', voiceTitle: 'Gemini Live (needs a Google key)', speed: 'balanced', fps: 1 },
+const CLOUD: Record<'fast' | 'balanced', { voice: string; voiceTitle: MessageKey; speed: string; fps: number }> = {
+  fast: { voice: 'openai_realtime', voiceTitle: 'profiles.voice.openai', speed: 'fast', fps: 1 },
+  balanced: { voice: 'gemini_live', voiceTitle: 'profiles.voice.gemini', speed: 'balanced', fps: 1 },
 };
 
 export function detectProfile(s: ProfileState): ProfileId {
@@ -73,22 +75,26 @@ export function detectProfile(s: ProfileState): ProfileId {
 }
 
 /** What applying a profile would change, in words; empty when nothing. */
-export function profileChanges(id: ProfileId, s: ProfileState): string[] {
+export function profileChanges(id: ProfileId, s: ProfileState, t: Translate = currentT): string[] {
   const out: string[] = [];
   if (id === 'custom') return out;
   if (id === 'local') {
-    if (s.voiceProvider !== 'local') out.push('Voice assistant: Local (on this PC)');
-    if (s.agentProvider !== 'ollama') out.push('Agent provider: Ollama with ' + s.ollamaModel);
-    if (s.background.provider !== 'ollama') out.push('Background tasks: Ollama with ' + s.ollamaModel);
+    if (s.voiceProvider !== 'local') out.push(t('profiles.change.voiceLocal'));
+    if (s.agentProvider !== 'ollama') out.push(t('profiles.change.agentOllama', { model: s.ollamaModel }));
+    if (s.background.provider !== 'ollama') out.push(t('profiles.change.backgroundOllama', { model: s.ollamaModel }));
     return out;
   }
   const c = CLOUD[id];
-  if (s.voiceProvider !== c.voice) out.push('Voice assistant: ' + c.voiceTitle);
-  if (Math.abs(s.maxFps - c.fps) >= 0.01) out.push('Screen frames for voice: ' + c.fps + ' a second');
-  if (s.speed !== c.speed) out.push('Model speed: ' + (c.speed === 'fast' ? 'Fast' : 'Balanced'));
-  if (s.background.provider !== '') out.push('Background tasks: same as the Agent provider');
+  if (s.voiceProvider !== c.voice) out.push(t('profiles.change.voice', { voice: t(c.voiceTitle) }));
+  if (Math.abs(s.maxFps - c.fps) >= 0.01) out.push(t('profiles.change.fps', { fps: c.fps }));
+  if (s.speed !== c.speed) out.push(
+      t('profiles.change.speed', {
+        speed: t(c.speed === 'fast' ? 'behavior.speed.fast' : 'behavior.speed.balanced'),
+      }),
+    );
+  if (s.background.provider !== '') out.push(t('profiles.change.backgroundSame'));
   if (s.agentProvider === 'ollama') {
-    out.push('The Agent provider stays Ollama; choose a cloud one under Provider if you want typed requests in the cloud too');
+    out.push(t('profiles.change.agentStays'));
   }
   return out;
 }
@@ -141,6 +147,7 @@ export function ProfilesSection({
   config: RawAppConfig;
   onSaved: (next: RawAppConfig) => void;
 }) {
+  const { t } = useI18n();
   const [voice, setVoice] = useState<VoiceSettingsLike | null>(null);
   const [roles, setRoles] = useState<RoleSettings>({ background: SAME });
   const [pending, setPending] = useState<ProfileId | null>(null);
@@ -175,7 +182,7 @@ export function ProfilesSection({
   };
   const current = detectProfile(state);
   const shown = pending ?? current;
-  const changes = pending ? profileChanges(pending, state) : [];
+  const changes = pending ? profileChanges(pending, state, t) : [];
 
   async function apply(id: ProfileId) {
     if (id === 'custom' || !voice) return;
@@ -188,7 +195,8 @@ export function ProfilesSection({
       const next = r.config;
       if (next) onSaved(next);
       setPending(null);
-      setDone(PROFILES.find((p) => p.id === id)?.title + ' profile applied.');
+      const title = PROFILES.find((p) => p.id === id)?.title;
+      setDone(t('profiles.applied', { name: title ? t(title) : id }));
     } catch (e) {
       setError(String(e));
     } finally {
@@ -197,8 +205,8 @@ export function ProfilesSection({
   }
 
   return (
-    <Section heading="Profile">
-      <div role="radiogroup" aria-label="Profile" className="flex flex-col gap-1">
+    <Section heading={t('profiles.heading')}>
+      <div role="radiogroup" aria-label={t('profiles.heading')} className="flex flex-col gap-1">
         {PROFILES.map((p) => (
           <label key={p.id} className="flex items-start gap-2 text-xs cursor-pointer">
             <input
@@ -211,26 +219,26 @@ export function ProfilesSection({
                 setDone(null);
                 setPending(p.id === current ? null : p.id);
               }}
-              aria-label={p.title}
+              aria-label={t(p.title)}
             />
             <span>
-              <span className="font-medium">{p.title}</span>
-              {p.id === current ? <span> (current)</span> : null}{' '}
-              <span style={{ color: 'var(--ph-color-text-secondary)' }}>{p.detail}</span>
+              <span className="font-medium">{t(p.title)}</span>
+              {p.id === current ? <span> {t('profiles.current')}</span> : null}{' '}
+              <span style={{ color: 'var(--ph-color-text-secondary)' }}>{t(p.detail)}</span>
             </span>
           </label>
         ))}
       </div>
       {pending === 'custom' ? (
         <p className="text-xs" role="note">
-          Custom keeps your settings as they are. Change the voice in Settings → Sound → Voice and the providers below.
+          {t('profiles.customNote')}
         </p>
       ) : null}
       {pending && pending !== 'custom' ? (
-        <div className="flex flex-col gap-1 text-xs" aria-label="Profile changes">
+        <div className="flex flex-col gap-1 text-xs" aria-label={t('profiles.changes')}>
           {changes.length ? (
             <>
-              <span>This changes:</span>
+              <span>{t('profiles.thisChanges')}</span>
               <ul className="list-disc pl-4">
                 {changes.map((c) => (
                   <li key={c}>{c}</li>
@@ -238,11 +246,11 @@ export function ProfilesSection({
               </ul>
             </>
           ) : (
-            <span>Nothing to change.</span>
+            <span>{t('profiles.nothing')}</span>
           )}
           {pending === 'local' ? (
             <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-              The Local profile needs Ollama running and the voice downloads in Settings → Sound → Voice.
+              {t('profiles.localNote')}
             </span>
           ) : null}
           {pending === 'local' ? <OllamaModels names={[state.ollamaModel]} /> : null}
@@ -253,10 +261,10 @@ export function ProfilesSection({
               disabled={busy}
               onClick={() => void apply(pending)}
             >
-              {busy ? 'Applying…' : 'Apply'}
+              {busy ? t('profiles.applying') : t('profiles.apply')}
             </button>
             <button type="button" className="px-2 py-1 rounded-md cursor-pointer" disabled={busy} onClick={() => setPending(null)}>
-              Cancel
+              {t('settings.cancel')}
             </button>
           </div>
         </div>

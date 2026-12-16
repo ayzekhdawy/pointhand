@@ -12,6 +12,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
 import { Section } from '../components';
+import { useI18n } from '../../i18n';
+import { currentT, type Translate } from '../translate';
 
 export const USAGE_EVENT = 'pointhand://voice-usage';
 
@@ -44,12 +46,11 @@ export interface UsageSummary {
 const NAMES: Record<string, string> = {
   gemini_live: 'Gemini Live',
   openai_realtime: 'OpenAI Realtime',
-  local: 'Local',
 };
 
-export function formatMinutes(secs: number): string {
-  if (secs < 60) return Math.round(secs) + ' s';
-  return (secs / 60).toFixed(1) + ' min';
+export function formatMinutes(secs: number, t: Translate = currentT): string {
+  if (secs < 60) return t('usage.secs', { n: Math.round(secs) });
+  return t('usage.mins', { n: (secs / 60).toFixed(1) });
 }
 
 export function formatMoney(n: number, currency: string): string {
@@ -57,26 +58,34 @@ export function formatMoney(n: number, currency: string): string {
   return n.toFixed(digits) + ' ' + currency;
 }
 
-function describe(c: Counters): string {
-  const parts = [formatMinutes(c.audio_in_secs) + ' in', formatMinutes(c.audio_out_secs) + ' out', c.frames + ' frames'];
+function describe(c: Counters, t: Translate): string {
+  const parts = [
+    t('usage.in', { time: formatMinutes(c.audio_in_secs, t) }),
+    t('usage.out', { time: formatMinutes(c.audio_out_secs, t) }),
+    t('usage.frames', { n: c.frames }),
+  ];
   const tokens = c.prompt_tokens + c.completion_tokens;
-  if (tokens) parts.push(tokens.toLocaleString('en-US') + ' tokens');
+  if (tokens) parts.push(t('usage.tokens', { n: tokens.toLocaleString('en-US') }));
   return parts.join(' · ');
 }
 
 function Row({ label, line, currency }: { label: string; line: UsageLine; currency: string }) {
+  const { t } = useI18n();
   return (
     <div className="flex items-baseline gap-2">
       <span className="font-medium">{label}</span>
       <span className="flex-1 min-w-0" style={{ color: 'var(--ph-color-text-secondary)' }}>
-        {describe(line.counters)}
+        {describe(line.counters, t)}
       </span>
-      <span title="Estimate">{line.cost === null ? 'no price' : '≈ ' + formatMoney(line.cost, currency)}</span>
+      <span title={t('usage.estimate')}>
+        {line.cost === null ? t('usage.noPrice') : '≈ ' + formatMoney(line.cost, currency)}
+      </span>
     </div>
   );
 }
 
 export function UsageSection() {
+  const { t } = useI18n();
   const [summary, setSummary] = useState<UsageSummary | null>(null);
   const [cap, setCap] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -112,7 +121,7 @@ export function UsageSection() {
   async function saveCap() {
     const n = cap.trim() === '' ? 0 : Number(cap.replace(',', '.'));
     if (!Number.isFinite(n) || n < 0) {
-      setError('The cap must be a number (0 or empty for no cap).');
+      setError(t('usage.capError'));
       return;
     }
     try {
@@ -128,33 +137,33 @@ export function UsageSection() {
   const currency = summary?.currency ?? 'USD';
   const reached = !!summary && summary.cap > 0 && summary.month_total >= summary.cap;
   return (
-    <Section heading="Usage">
-      <div className="flex flex-col gap-1 text-xs" aria-label="Voice usage">
-        {summary === null && !error ? <span>Loading usage…</span> : null}
+    <Section heading={t('usage.heading')}>
+      <div className="flex flex-col gap-1 text-xs" aria-label={t('usage.aria')}>
+        {summary === null && !error ? <span>{t('usage.loading')}</span> : null}
         {summary ? (
           <>
             {summary.session ? (
-              <Row label="This session" line={summary.session} currency={currency} />
+              <Row label={t('usage.session')} line={summary.session} currency={currency} />
             ) : (
-              <span>No voice session yet since PointHand started.</span>
+              <span>{t('usage.noSession')}</span>
             )}
-            <span className="font-medium pt-1">This month ({summary.month})</span>
+            <span className="font-medium pt-1">{t('usage.month', { month: summary.month })}</span>
             {summary.rows.length ? (
               summary.rows.map((r) => (
-                <Row key={r.provider} label={NAMES[r.provider] ?? r.provider} line={r} currency={currency} />
+                <Row key={r.provider} label={r.provider === 'local' ? t('usage.local') : (NAMES[r.provider] ?? r.provider)} line={r} currency={currency} />
               ))
             ) : (
-              <span>Nothing yet this month.</span>
+              <span>{t('usage.monthEmpty')}</span>
             )}
             <span>
-              Total this month (estimate): <strong>≈ {formatMoney(summary.month_total, currency)}</strong>
+              {t('usage.total')} <strong>≈ {formatMoney(summary.month_total, currency)}</strong>
             </span>
             <label className="flex items-center gap-2 pt-1">
-              <span>Monthly cap ({currency})</span>
+              <span>{t('usage.capFor', { currency })}</span>
               <input
-                aria-label="Monthly cap"
+                aria-label={t('usage.cap')}
                 inputMode="decimal"
-                placeholder="no cap"
+                placeholder={t('usage.noCap')}
                 value={cap}
                 onChange={(e) => setCap(e.target.value)}
                 onBlur={() => void saveCap()}
@@ -162,21 +171,19 @@ export function UsageSection() {
               />
             </label>
             <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-              When this month&apos;s estimate reaches the cap, a cloud voice session ends and new ones do not start until
-              next month or until you raise the cap. Local voice and dictation are free and never stopped.
+              {t('usage.capHelp')}
             </span>
             {reached ? (
               <span role="alert" style={{ color: 'var(--ph-color-danger)' }}>
-                The monthly cap is reached.
+                {t('usage.capReached')}
               </span>
             ) : null}
             <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-              All costs are estimates: the prices in your table (defaults taken {summary.taken}) and the number of tokens
-              counted for each screen frame are approximations. Your provider&apos;s bill is what counts.
+              {t('usage.estimates', { taken: summary.taken })}
             </span>
             {summary.prices_error ? (
               <span role="alert" style={{ color: 'var(--ph-color-danger)' }}>
-                The price table has a mistake, so the defaults are used: {summary.prices_error}
+                {t('usage.pricesError', { error: summary.prices_error })}
               </span>
             ) : null}
             {summary.prices_path ? (
@@ -185,7 +192,7 @@ export function UsageSection() {
                 className="self-start px-2 py-1 rounded-md cursor-pointer border border-surface-border"
                 onClick={() => void invoke('reveal_price_table').catch((e) => setError(String(e)))}
               >
-                Edit price table
+                {t('usage.editPrices')}
               </button>
             ) : null}
           </>

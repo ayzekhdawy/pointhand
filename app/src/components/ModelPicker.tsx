@@ -11,6 +11,7 @@
 import { useState, useRef, useEffect } from 'react';
 import type { Capabilities } from '../hooks/useModelSelection';
 import styles from '../styles/model-picker.module.css';
+import { useI18n } from '../i18n';
 
 interface ModelPickerProps {
   active: string | null;
@@ -21,7 +22,8 @@ interface ModelPickerProps {
 }
 
 function CapabilityBadge({ cap }: { cap: Capabilities }) {
-  const badges: string[] = [];
+  const { t } = useI18n();
+  const badges: ('vision' | 'thinking')[] = [];
   if (cap.vision) badges.push('vision');
   if (cap.thinking) badges.push('thinking');
   if (badges.length === 0) return null;
@@ -29,7 +31,7 @@ function CapabilityBadge({ cap }: { cap: Capabilities }) {
     <span className={styles.badgeGroup}>
       {badges.map((b) => (
         <span key={b} className={`${styles.badge} ${styles[b]}`}>
-          {b}
+          {t(b === 'vision' ? 'mp.vision' : 'mp.thinking')}
         </span>
       ))}
     </span>
@@ -43,6 +45,7 @@ export function ModelPicker({
   capabilities,
   onSelect,
 }: ModelPickerProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -60,7 +63,7 @@ export function ModelPicker({
   if (!ollamaReachable) {
     return (
       <div className={styles.picker}>
-        <span className={styles.unreachable}>Ollama unreachable</span>
+        <span className={styles.unreachable}>{t('mp.unreachable')}</span>
       </div>
     );
   }
@@ -68,7 +71,7 @@ export function ModelPicker({
   if (all.length === 0) {
     return (
       <div className={styles.picker}>
-        <span className={styles.noModels}>No models installed</span>
+        <span className={styles.noModels}>{t('mp.none')}</span>
       </div>
     );
   }
@@ -78,10 +81,10 @@ export function ModelPicker({
       <button
         className={styles.chip}
         onClick={() => setOpen((v) => !v)}
-        aria-label="Select model"
+        aria-label={t('mp.select')}
         aria-expanded={open}
       >
-        <span className={styles.chipLabel}>{active || 'Select model'}</span>
+        <span className={styles.chipLabel}>{active || t('mp.select')}</span>
         <span className={styles.chevron}>{open ? '▲' : '▼'}</span>
       </button>
 

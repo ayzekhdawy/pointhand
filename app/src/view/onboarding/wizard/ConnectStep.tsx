@@ -6,10 +6,12 @@ import { useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 
 import { IntegrationsList } from '../../../settings/components/IntegrationsList';
+import { useI18n } from '../../../i18n';
 
 export const TRY_IT_GOAL = 'Open Notepad and type: Hello from PointHand!';
 
 export function ConnectStep() {
+  const { t } = useI18n();
   const [tryState, setTryState] = useState<'idle' | 'started' | 'failed'>('idle');
   const [error, setError] = useState<string | null>(null);
 
@@ -27,10 +29,10 @@ export function ConnectStep() {
   return (
     <div className="flex flex-col gap-3 text-xs">
       <div className="flex flex-col gap-1">
-        <strong>Try it</strong>
-        <span>PointHand opens Notepad and types a hello while you watch.</span>
+        <strong>{t('connect.try')}</strong>
+        <span>{t('connect.tryDesc')}</span>
         <button type="button" onClick={() => void tryIt()} disabled={tryState === 'started'}>
-          {tryState === 'started' ? 'Running: watch Notepad' : 'Try it in Notepad'}
+          {tryState === 'started' ? t('connect.running') : t('connect.tryButton')}
         </button>
         {error ? (
           <span role="alert" style={{ color: 'var(--ph-color-danger)' }}>
@@ -38,13 +40,13 @@ export function ConnectStep() {
           </span>
         ) : null}
         <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-          PointHand works in Fluid mode: it just does the task and shows each step. Touch the mouse or keyboard to pause; press Escape twice to stop.
+          {t('connect.fluid')}
         </span>
       </div>
       <div className="flex flex-col gap-1">
-        <strong>Use PointHand from your AI tools</strong>
+        <strong>{t('connect.tools')}</strong>
         <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-          Claude, Cursor, VS Code and others can drive PointHand too. More options in Settings → Integrations.
+          {t('connect.toolsDesc')}
         </span>
         <IntegrationsList compact />
       </div>

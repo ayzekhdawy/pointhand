@@ -92,7 +92,7 @@ export function MinibarView({ status, onClick, running = false, paused = false, 
       transition={{ duration: 0.15 }}
       onPointerDown={handlePointerDown}
       className="relative w-12 h-12 rounded-full bg-[var(--ph-surface-window)] cursor-pointer select-none flex items-center justify-center"
-      title="PointHand — click to restore, drag to move"
+      title={t('minibar.title')}
     >
       <img
         src="pointhand-logo.png"

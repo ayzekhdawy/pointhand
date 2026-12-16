@@ -17,6 +17,8 @@ import { Section, TextField, Dropdown, Toggle } from '../components';
 import { SaveField } from '../components/SaveField';
 import { configHelp } from '../configHelpers';
 import type { RawAppConfig } from '../types';
+import { currentT, type Translate } from '../translate';
+import { useI18n } from '../../i18n';
 
 type AgentProvider = 'ollama' | 'openai' | 'anthropic';
 
@@ -44,10 +46,15 @@ interface StreamStatus {
 export const STREAM_SIZES = ['768', '1024', '1280', '1600'];
 
 /** "12 frames · 340 KB in the last minute · median 85 ms (encode 20 ms)". */
-export function formatStreamMetrics(m: StreamMetrics | null): string {
-  if (!m) return 'Not running. It starts when a task starts.';
+export function formatStreamMetrics(m: StreamMetrics | null, t: Translate = currentT): string {
+  if (!m) return t('agent.stream.notRunning');
   const kb = Math.round(m.bytes_per_min / 1024);
-  return m.frames_per_min + ' frames · ' + kb + ' KB in the last minute · median ' + m.median_latency_ms + ' ms (encode ' + m.last_encode_ms + ' ms)';
+  return t('agent.stream.metrics', {
+    frames: m.frames_per_min,
+    kb,
+    median: m.median_latency_ms,
+    encode: m.last_encode_ms,
+  });
 }
 
 interface AgentTabProps {
@@ -57,6 +64,7 @@ interface AgentTabProps {
 }
 
 export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
+  const { t } = useI18n();
   const [apiKey, setApiKey] = useState('');
   const provider = config.agent.provider as AgentProvider;
 
@@ -188,12 +196,12 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
       <AutonomySection />
       <AllowedAppsSection />
       <HotkeysSection />
-      <Section heading="Provider">
+      <Section heading={t('agent.provider')}>
         <SaveField
           section="agent"
           fieldKey="provider"
-          label="Provider"
-          helper={configHelp('agent', 'provider')}
+          label={t('agent.provider')}
+          helper={t(configHelp('agent', 'provider'))}
           initialValue={config.agent.provider}
           resyncToken={resyncToken}
           onSaved={onSaved}
@@ -202,18 +210,18 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
               value={value as AgentProvider}
               options={PROVIDERS}
               onChange={(next) => setValue(next)}
-              ariaLabel="Agent provider"
+              ariaLabel={t('agent.providerAria')}
             />
           )}
         />
       </Section>
 
-      <Section heading="Model">
+      <Section heading={t('agent.modelHeading')}>
         <SaveField
           section="agent"
           fieldKey="model"
-          label="Agent model"
-          helper={configHelp('agent', 'model')}
+          label={t('agent.model')}
+          helper={t(configHelp('agent', 'model'))}
           initialValue={config.agent.model}
           resyncToken={resyncToken}
           onSaved={onSaved}
@@ -221,20 +229,20 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
             <TextField
               value={value}
               onChange={setValue}
-              placeholder="e.g. llama3.2, gpt-4o, claude-sonnet-4-20250514"
+              placeholder={t('agent.modelPlaceholder')}
               errored={errored}
-              ariaLabel="Agent model"
+              ariaLabel={t('agent.model')}
             />
           )}
         />
       </Section>
 
-      <Section heading="Connection">
+      <Section heading={t('agent.connection')}>
         <SaveField
           section="agent"
           fieldKey="base_url"
-          label="Base URL"
-          helper={configHelp('agent', 'base_url')}
+          label={t('agent.baseUrl')}
+          helper={t(configHelp('agent', 'base_url'))}
           initialValue={config.agent.base_url}
           resyncToken={resyncToken}
           onSaved={onSaved}
@@ -250,7 +258,7 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
                     : 'http://127.0.0.1:11434'
               }
               errored={errored}
-              ariaLabel="Agent base URL"
+              ariaLabel={t('agent.baseUrlAria')}
             />
           )}
         />
@@ -259,10 +267,10 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
       <RolesSection />
       <BehaviorSection config={config} resyncToken={resyncToken} onSaved={onSaved} />
 
-      <Section heading="Tasks">
+      <Section heading={t('agent.tasks')}>
         <div className="flex flex-col gap-2">
           <label htmlFor="agent-max-workers" className="text-xs font-medium" style={{ color: 'var(--ph-color-text-secondary)' }}>
-            Tasks that can run at once
+            {t('agent.maxWorkers')}
           </label>
           <select
             id="agent-max-workers"
@@ -276,41 +284,41 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
             ))}
           </select>
           <span className="text-xs" style={{ color: 'var(--ph-color-text-secondary)' }}>
-            Only one task uses the mouse and keyboard at a time; the others wait or work in the background. Applies after restart.
+            {t('agent.maxWorkersHelp')}
           </span>
           <div className="flex items-center justify-between gap-3 mt-2">
             <span id="agent-auto-resume-label" className="text-xs font-medium" style={{ color: 'var(--ph-color-text-secondary)' }}>
-              Continue by itself when I stop using the mouse
+              {t('agent.autoResume')}
             </span>
             <Toggle
               checked={autoResume}
               onChange={(next) => void saveAutoResume(next)}
-              ariaLabel="Continue by itself when I stop using the mouse"
+              ariaLabel={t('agent.autoResume')}
             />
           </div>
           <span className="text-xs" style={{ color: 'var(--ph-color-text-secondary)' }}>
-            Touching the mouse or keyboard always pauses the agent. When this is on, it carries on 1.5 seconds after you stop; when off, press Resume. Press Escape twice to stop everything.
+            {t('agent.autoResumeHelp')}
           </span>
         </div>
       </Section>
 
-      <Section heading="Live screen">
+      <Section heading={t('agent.live')}>
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs font-medium" style={{ color: 'var(--ph-color-text-secondary)' }}>
-              Watch the screen while tasks run
+              {t('agent.liveToggle')}
             </span>
             <Toggle
               checked={liveStream}
               onChange={(next) => void saveStream({ enabled: next })}
-              ariaLabel="Watch the screen while tasks run"
+              ariaLabel={t('agent.liveToggle')}
             />
           </div>
           <span className="text-xs" style={{ color: 'var(--ph-color-text-secondary)' }}>
-            Keeps a frame only when the screen changes or right after an action, plus a short text list of the window's controls. Frames stay in memory (the last 20) and password fields are never described.
+            {t('agent.liveHelp')}
           </span>
           <label htmlFor="live-stream-size" className="text-xs font-medium mt-1" style={{ color: 'var(--ph-color-text-secondary)' }}>
-            Frame size (long edge)
+            {t('agent.frameSize')}
           </label>
           <select
             id="live-stream-size"
@@ -325,42 +333,42 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
           </select>
           <div className="flex items-center justify-between gap-3 mt-2">
             <span className="text-xs font-medium" style={{ color: 'var(--ph-color-text-secondary)' }}>
-              Debug recording (saves frames to disk)
+              {t('agent.debugRec')}
             </span>
             <Toggle
               checked={streamDebug}
               onChange={(next) => void saveStream({ debug: next })}
-              ariaLabel="Debug recording (saves frames to disk)"
+              ariaLabel={t('agent.debugRec')}
             />
           </div>
           <span className="text-xs" style={{ color: 'var(--ph-color-text-secondary)' }}>
-            Only for troubleshooting. A red dot shows on the minibar while frames are being saved.
+            {t('agent.debugRecHelp')}
           </span>
           {liveStream ? (
             <span role="status" className="text-xs mt-1" style={{ color: 'var(--ph-color-text-secondary)' }}>
-              Performance: {formatStreamMetrics(streamMetrics)}
+              {t('agent.performance', { metrics: formatStreamMetrics(streamMetrics, t) })}
             </span>
           ) : null}
         </div>
       </Section>
 
       {provider !== 'ollama' ? (
-        <Section heading="API Key">
+        <Section heading={t('agent.apiKey')}>
           <div className="flex flex-col gap-2">
             <label className="text-xs font-medium" style={{ color: 'var(--ph-color-text-secondary)' }}>
-              API Key ({PROVIDER_LABELS[provider]})
+              {t('agent.apiKeyFor', { provider: PROVIDER_LABELS[provider] })}
             </label>
             <input
               type="password"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               onBlur={() => saveApiKey(apiKey)}
-              placeholder={hasKey ? 'Saved. Type a new key to replace it.' : provider === 'openai' ? 'sk-...' : 'sk-ant-...'}
+              placeholder={hasKey ? t('agent.keySaved') : provider === 'openai' ? 'sk-...' : 'sk-ant-...'}
               className="w-full bg-transparent border-b border-white/20 text-sm focus:outline-none focus:border-primary"
               style={{ color: 'var(--ph-color-text)', padding: '4px 0' }}
             />
             <span className="text-xs" style={{ color: 'var(--ph-color-text-secondary)' }}>
-              Stored in Windows Credential Manager, never in config.toml or the app database.
+              {t('agent.keyStored')}
             </span>
             {hasKey ? (
               <button
@@ -369,7 +377,7 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
                 className="self-start text-xs underline"
                 style={{ color: 'var(--ph-color-text-secondary)' }}
               >
-                Remove saved key
+                {t('agent.keyRemove')}
               </button>
             ) : null}
           </div>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Logan Nguyen, 2026 ayzekhdawy. Modified for PointHand.
 import { invoke } from '@tauri-apps/api/core';
+import { useI18n } from '../i18n';
 
 /**
  * Static setup-guidance card rendered when the `/search` pre-flight probe
@@ -9,6 +10,7 @@ import { invoke } from '@tauri-apps/api/core';
  * start command.
  */
 export function SandboxSetupCard() {
+  const { t } = useI18n();
   const SETUP_URL =
     'https://github.com/ayzekhdawy/pointhand#search-sandbox-setup';
 
@@ -28,17 +30,29 @@ export function SandboxSetupCard() {
       />
       <div>
         <p className="text-[12.5px] font-[590] text-white/[0.82] leading-snug tracking-[-0.01em]">
-          Search service is offline
+          {t('sandbox.offline')}
         </p>
         <p className="text-[11.5px] text-white/[0.38] leading-snug mt-0.5">
-          Run <code className="text-white/50 bg-white/[0.06] px-1 rounded text-[11px]">docker compose up -d</code> in the <code className="text-white/50 bg-white/[0.06] px-1 rounded text-[11px]">sandbox/</code> folder, or follow the{' '}
-          <button
-            type="button"
-            onClick={handleOpenGuide}
-            className="text-white/50 underline decoration-white/20 underline-offset-2 hover:text-white/70 transition-colors cursor-pointer"
-          >
-            Setup Guide
-          </button>.
+          {t('sandbox.howto')
+            .split(/(\{cmd\}|\{folder\}|\{guide\})/)
+            .map((part) =>
+              part === '{cmd}' ? (
+                <code key={part} className="text-white/50 bg-white/[0.06] px-1 rounded text-[11px]">docker compose up -d</code>
+              ) : part === '{folder}' ? (
+                <code key={part} className="text-white/50 bg-white/[0.06] px-1 rounded text-[11px]">sandbox/</code>
+              ) : part === '{guide}' ? (
+                <button
+                  key={part}
+                  type="button"
+                  onClick={handleOpenGuide}
+                  className="text-white/50 underline decoration-white/20 underline-offset-2 hover:text-white/70 transition-colors cursor-pointer"
+                >
+                  {t('sandbox.guide')}
+                </button>
+              ) : (
+                part
+              ),
+            )}
         </p>
       </div>
     </div>

@@ -2,6 +2,7 @@
 // Copyright 2026 Logan Nguyen, 2026 ayzekhdawy. Modified for PointHand.
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { useI18n } from '../i18n';
 
 /** Speaker icon (idle state). */
 const SpeakerIcon = (
@@ -75,6 +76,7 @@ export function SpeakButton({
   privacyAcknowledged,
   onAcknowledgePrivacy,
 }: SpeakButtonProps) {
+  const { t } = useI18n();
   const [showPrivacyTip, setShowPrivacyTip] = useState(false);
   const tipRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -122,7 +124,7 @@ export function SpeakButton({
         className={`transition-opacity duration-150 p-0.5 rounded cursor-pointer ${
           isSpeaking ? 'text-white/70' : 'text-white/40 hover:text-white/70'
         }`}
-        aria-label={isSpeaking ? 'Stop reading' : 'Read aloud'}
+        aria-label={isSpeaking ? t('speak.stop') : t('speak.read')}
       >
         <AnimatePresence mode="wait" initial={false}>
           {isSpeaking ? (
@@ -154,21 +156,20 @@ export function SpeakButton({
         <div className="absolute bottom-full mb-2 left-0 right-0 z-50">
           <div className="bg-white/15 border border-white/20 rounded-lg px-3 py-2 text-xs text-white/90 max-w-[260px]">
             <p className="mb-2">
-              Text will be sent to Microsoft servers for speech synthesis. This
-              differs from PointHand&apos;s local-first approach.
+              {t('speak.privacy')}
             </p>
             <div className="flex gap-2">
               <button
                 onClick={handleAcknowledge}
                 className="px-2 py-0.5 bg-white/20 hover:bg-white/30 rounded text-xs cursor-pointer"
               >
-                OK, read aloud
+                {t('speak.ok')}
               </button>
               <button
                 onClick={handleDismissPrivacy}
                 className="px-2 py-0.5 hover:bg-white/10 rounded text-xs cursor-pointer"
               >
-                Cancel
+                {t('settings.cancel')}
               </button>
             </div>
           </div>

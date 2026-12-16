@@ -2,6 +2,7 @@
 // Copyright 2026 Logan Nguyen, 2026 ayzekhdawy. Modified for PointHand.
 import { motion, AnimatePresence } from 'framer-motion';
 import { useEffect, useCallback } from 'react';
+import { useI18n } from '../i18n';
 
 interface ImagePreviewModalProps {
   /** URL of the image to preview (blob URL or asset URL). Null when closed. */
@@ -19,6 +20,7 @@ export function ImagePreviewModal({
   imageUrl,
   onClose,
 }: ImagePreviewModalProps) {
+  const { t } = useI18n();
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -48,12 +50,12 @@ export function ImagePreviewModal({
           onClick={onClose}
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70"
           role="dialog"
-          aria-label="Image preview"
+          aria-label={t('preview.aria')}
         >
           <motion.img
             key="image-preview"
             src={imageUrl}
-            alt="Preview"
+            alt={t('preview.alt')}
             initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.9, opacity: 0 }}
@@ -64,7 +66,7 @@ export function ImagePreviewModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close preview"
+            aria-label={t('preview.close')}
             className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
           >
             <svg

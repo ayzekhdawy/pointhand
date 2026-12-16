@@ -8,6 +8,8 @@
  * without an intermediate camelCase translation.
  */
 
+import type { MessageKey } from '../i18n';
+
 export interface RawAppConfig {
   inference: {
     ollama_url: string;
@@ -95,25 +97,36 @@ export type SettingsTabId =
   | 'sound'
   | 'about';
 
-export function describeConfigError(err: unknown): string {
+type Translate = (
+  key: MessageKey,
+  vars?: Record<string, string | number>,
+) => string;
+
+export function describeConfigError(err: unknown, t: Translate): string {
   if (typeof err !== 'object' || err === null) {
-    return "Couldn't save. Please try again.";
+    return t('settings.error.retry');
   }
   const e = err as Partial<ConfigError> & { kind?: string; message?: string };
   switch (e.kind) {
     case 'io_error':
-      return `Couldn't save: ${e.source ?? 'I/O error'}.`;
+      return t('settings.error.io', {
+        source: e.source ?? t('settings.error.ioFallback'),
+      });
     case 'unknown_section':
-      return `Unknown section: ${e.section}.`;
+      return t('settings.error.unknownSection', { section: String(e.section) });
     case 'unknown_field':
-      return `Unknown field: ${e.section}.${e.key}.`;
+      return t('settings.error.unknownField', {
+        field: `${e.section}.${e.key}`,
+      });
     case 'type_mismatch':
-      return e.message ?? 'Wrong type for this field.';
+      return e.message ?? t('settings.error.typeMismatch');
     case 'parse':
-      return 'config.toml has a syntax error. Restart PointHand to recover.';
+      return t('settings.error.parse');
     case 'seed_failed':
-      return `Couldn't write defaults: ${e.source ?? ''}.`;
+      return t('settings.error.seed', { source: e.source ?? '' });
     default:
-      return typeof e.message === 'string' ? e.message : "Couldn't save.";
+      return typeof e.message === 'string'
+        ? e.message
+        : t('settings.error.generic');
   }
 }

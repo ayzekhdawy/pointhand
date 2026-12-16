@@ -14,6 +14,7 @@ import {
 } from 'react';
 
 import styles from '../../styles/settings.module.css';
+import { useI18n } from '../../i18n';
 import { describeConfigError } from '../types';
 import type { ConfigError } from '../types';
 
@@ -49,6 +50,7 @@ export function SettingRow({
   rightAlign?: boolean;
   children: ReactNode;
 }) {
+  const { t } = useI18n();
   const labelId = useId();
   const [tooltipVisible, setTooltipVisible] = useState(false);
   const infoBtnRef = useRef<HTMLButtonElement>(null);
@@ -68,7 +70,7 @@ export function SettingRow({
             ref={infoBtnRef}
             type="button"
             className={styles.infoBtn}
-            aria-label={`About ${label}`}
+            aria-label={t('settings.aboutField', { label })}
             onMouseEnter={() => setTooltipVisible(true)}
             onMouseLeave={() => setTooltipVisible(false)}
             onFocus={() => setTooltipVisible(true)}
@@ -94,7 +96,7 @@ export function SettingRow({
         {children}
         {error ? (
           <div className={styles.rowError} role="alert">
-            {describeConfigError(error)}
+            {describeConfigError(error, t)}
           </div>
         ) : null}
       </div>
@@ -245,6 +247,7 @@ export function NumberStepper({
   onChange: (next: number) => void;
   ariaLabel?: string;
 }) {
+  const { t } = useI18n();
   const decrement = () => onChange(value - step);
   const increment = () => onChange(value + step);
   return (
@@ -261,7 +264,7 @@ export function NumberStepper({
         className={styles.stepperBtn}
         onClick={decrement}
         disabled={value - step < min}
-        aria-label="Decrease"
+        aria-label={t('settings.decrease')}
       >
         -
       </button>
@@ -271,7 +274,7 @@ export function NumberStepper({
         className={styles.stepperBtn}
         onClick={increment}
         disabled={value + step > max}
-        aria-label="Increase"
+        aria-label={t('settings.increase')}
       >
         +
       </button>
@@ -338,13 +341,14 @@ export function Toggle({
 // ─── SavedPill ──────────────────────────────────────────────────────────
 
 export function SavedPill({ visible }: { visible: boolean }) {
+  const { t } = useI18n();
   return (
     <div
       className={`${styles.savedPill} ${visible ? styles.savedPillVisible : ''}`}
       aria-live="polite"
       role="status"
     >
-      Saved
+      {t('settings.saved')}
     </div>
   );
 }
@@ -356,7 +360,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel,
-  cancelLabel = 'Cancel',
+  cancelLabel,
   destructive = false,
   onConfirm,
   onCancel,
@@ -370,6 +374,7 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useI18n();
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
@@ -401,7 +406,7 @@ export function ConfirmDialog({
             className={`${styles.button} ${styles.buttonGhost}`}
             onClick={onCancel}
           >
-            {cancelLabel}
+            {cancelLabel ?? t('settings.cancel')}
           </button>
           <button
             type="button"
@@ -426,9 +431,10 @@ export function ResetSectionLink({
   label: string;
   onClick: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <button type="button" className={styles.resetLink} onClick={onClick}>
-      Reset {label}
+      {t('settings.reset', { label })}
     </button>
   );
 }
