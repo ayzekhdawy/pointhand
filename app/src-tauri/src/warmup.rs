@@ -513,7 +513,12 @@ mod tests {
         let mock = server
             .mock("POST", "/api/chat")
             .with_status(200)
-            .with_body("{}")
+            // Answer slowly so the first warmup is still in flight when the
+            // second fire() runs (the runtime may otherwise finish it first).
+            .with_body_from_request(|_| {
+                std::thread::sleep(Duration::from_millis(500));
+                b"{}".to_vec()
+            })
             .expect(1)
             .create_async()
             .await;
