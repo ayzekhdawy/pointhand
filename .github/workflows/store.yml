@@ -69,6 +69,7 @@ jobs:
         env:
           MSIX_IDENTITY_NAME: ${{ secrets.MSIX_IDENTITY_NAME }}
           MSIX_PUBLISHER: ${{ secrets.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ secrets.MSIX_PUBLISHER_DISPLAY_NAME }}
         run: |
           $flag = if ('${{ inputs.unvirtualized }}' -eq 'false') { '--no-unvirtualized' } else { '' }
           node scripts/msix/layout.mjs msix-layout $flag
