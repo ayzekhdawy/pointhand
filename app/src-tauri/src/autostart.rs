@@ -10,6 +10,9 @@ const TASK_NAME: &str = "PointHand";
 
 /// Checks whether the auto-start task is registered in Task Scheduler.
 pub fn is_auto_start_enabled() -> Result<bool, String> {
+    if crate::store_flavor::is_store() {
+        return crate::store_flavor::startup_is_enabled();
+    }
     let output = std::process::Command::new("schtasks")
         .args(["/Query", "/TN", TASK_NAME])
         .output()
@@ -20,8 +23,11 @@ pub fn is_auto_start_enabled() -> Result<bool, String> {
 
 /// Creates a scheduled task that runs PointHand on user logon.
 pub fn enable_auto_start() -> Result<(), String> {
-    let exe_path = std::env::current_exe()
-        .map_err(|e| format!("Failed to get executable path: {e}"))?;
+    if crate::store_flavor::is_store() {
+        return crate::store_flavor::startup_enable();
+    }
+    let exe_path =
+        std::env::current_exe().map_err(|e| format!("Failed to get executable path: {e}"))?;
     let exe_str = exe_path
         .to_str()
         .ok_or_else(|| "Executable path is not valid UTF-8".to_string())?;
@@ -33,16 +39,7 @@ pub fn enable_auto_start() -> Result<(), String> {
 
     let output = std::process::Command::new("schtasks")
         .args([
-            "/Create",
-            "/TN",
-            TASK_NAME,
-            "/TR",
-            exe_str,
-            "/SC",
-            "ONLOGON",
-            "/RL",
-            "LIMITED",
-            "/F",
+            "/Create", "/TN", TASK_NAME, "/TR", exe_str, "/SC", "ONLOGON", "/RL", "LIMITED", "/F",
         ])
         .output()
         .map_err(|e| format!("Failed to create scheduled task: {e}"))?;
@@ -57,6 +54,9 @@ pub fn enable_auto_start() -> Result<(), String> {
 
 /// Removes the auto-start scheduled task.
 pub fn disable_auto_start() -> Result<(), String> {
+    if crate::store_flavor::is_store() {
+        return crate::store_flavor::startup_disable();
+    }
     let output = std::process::Command::new("schtasks")
         .args(["/Delete", "/TN", TASK_NAME, "/F"])
         .output()
