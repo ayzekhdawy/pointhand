@@ -624,6 +624,12 @@ server.connect(transport).then(
     server.server.onclose = () => { void host.close(); };
     process.on("SIGINT", () => { void server.close().finally(() => host.close()); });
     process.on("SIGTERM", () => { void server.close().finally(() => host.close()); });
+    // The client closed our stdin: it is gone, so stop the host and exit
+    // instead of lingering (seen when launched through the Store alias).
+    process.stdin.once("end", () => {
+      setTimeout(() => process.exit(0), 5_000).unref();
+      void server.close().finally(() => host.close()).finally(() => process.exit(0));
+    });
   },
   (error: unknown) => {
     console.error(error instanceof Error ? error.message : String(error));
