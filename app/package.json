@@ -14,6 +14,7 @@
     "frontend:dev": "vite",
     "build:frontend": "tsc && vite build",
     "build:backend": "tauri build --bundles nsis",
+    "build:backend:voice": "tauri build --bundles nsis --config src-tauri/tauri.voice.conf.json",
     "build:all": "bun run build:frontend && bun run build:backend",
     "preview": "vite preview",
     "tauri": "tauri",

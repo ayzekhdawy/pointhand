@@ -23,3 +23,6 @@ assets/overlay-demo.png
 
 *.egg-info/
 build/
+# Voice sidecar bundle (voice/scripts/build_bundle.py)
+/voice-bundle/
+/.cache/

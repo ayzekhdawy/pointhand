@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The installer now includes everything voice needs (its own Python 3.12 and the voice libraries), so nothing extra has to be installed. Local voice models stay optional downloads.
 - Settings → Agent → Provider per role: background tasks (the Tasks panel and tasks the voice assistant starts) can use a different provider and model from typed requests, for example Ollama on this PC. With the Local voice profile, one click moves background tasks to Ollama too.
 - Settings → Agent → Autonomy: "Always ask, even in Fluid" switches per category (sending messages, uncertain shell commands, deleting files, changing files outside your PointHand folders, stopping programs, reading private files, opening apps, sensitive buttons and shortcuts). They only add confirmation cards; they never remove one.
 - Voice can now run fully on your PC: Settings → Sound → Voice → Local uses Whisper for speech recognition, Ollama for the model and Piper for speech, with no API key and no internet once the models are downloaded. Each model shows its size and licence before you download it, comes from a fixed version and is checked against its SHA-256 (a file that does not match is deleted). Turkish and English. Ollama must be running with a model that supports tools (default qwen2.5:3b); if it is not running, PointHand says so instead of retrying. The settings now show three profiles: Balanced (Gemini Live), Fast (OpenAI Realtime) and Local. The local mode sends no screen frames unless you set an Ollama vision model.

@@ -67,7 +67,28 @@ jobs:
       - run: bun run build:frontend
       - run: cargo test
         working-directory: app/src-tauri
-      - run: bun run build:backend
+      # Voice sidecar bundle: embedded CPython 3.12 + the locked dependencies
+      # (voice/scripts/build_bundle.py), smoke-tested, then shipped in the
+      # installer under <install dir>/voice.
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+          enable-cache: true
+          cache-dependency-glob: voice/uv.lock
+      - run: uv sync --locked
+        working-directory: voice
+      - run: uv run --locked python scripts/build_bundle.py --out ../voice-bundle
+        working-directory: voice
+      - run: uv run --locked python scripts/smoke_bundle.py ../voice-bundle
+        working-directory: voice
+      - run: bun run build:backend:voice
+      - name: Installer build carries the voice bundle
+        shell: pwsh
+        run: |
+          $py = 'src-tauri/target/release/voice/python/python.exe'
+          if (-not (Test-Path $py)) { throw "voice bundle missing from the build: $py" }
+          & $py -I -m pointhand_voice --version
+          Get-Item src-tauri/target/release/bundle/nsis/*.exe | ForEach-Object { "{0} {1:N0} MB" -f $_.Name, ($_.Length / 1MB) }
       - uses: actions/upload-artifact@v4
         with:
           name: pointhand-app-nsis

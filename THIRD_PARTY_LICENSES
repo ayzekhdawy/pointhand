@@ -32,3 +32,16 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Voice sidecar bundle (Windows installer)
+----------------------------------------
+The installer ships <install dir>/voice: python-build-standalone CPython 3.12
+and the Python packages pinned in voice/uv.lock, including Pipecat (BSD
+2-Clause License, Copyright (c) 2024-2026 Daily). The full list of bundled
+packages with their licence texts is generated at build time by
+voice/scripts/third_party.py and installed as voice/THIRD_PARTY_LICENSES.txt;
+the build fails if any bundled package is under the GPL or AGPL.
+
+Local voice models and the Piper program are not bundled. They are downloaded
+only when the user asks, with their licences shown first (see
+docs/technical-reference.md, "Local voice mode").
