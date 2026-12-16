@@ -12,9 +12,9 @@ If certification rejects unvirtualizedResources, build with `--no-unvirtualized`
 
 1. **A Partner Center developer account.** Individual registration is free. Reserve the name "PointHand".
 2. **The package identity** from Partner Center → Product identity: `Package/Identity/Name`, `Package/Identity/Publisher` (CN=…) and the Package Family Name. Store them as repository secrets `MSIX_IDENTITY_NAME` and `MSIX_PUBLISHER`, and `MSIX_PUBLISHER_DISPLAY_NAME` if it differs from "ayzekhdawy".
-3. **A privacy policy URL and a support contact** (email or issue tracker) for the listing, and for "Report a problem with an AI response".
+3. **A privacy policy URL and a support contact** (email or issue tracker) for the listing, and for "Report a problem with an AI response". docs/privacy.md is the text to host.
 4. **At submission time,** a demo API key or the Local profile for the certification testers. Give it privately in Partner Center and never commit it.
-5. **The IARC age-rating questionnaire,** the live generative AI disclosure, and the restricted-capability justifications in Partner Center. Ready-to-paste text comes with the listing package (P9c-3).
+5. **The IARC age-rating questionnaire,** the live generative AI disclosure, and the restricted-capability justifications in Partner Center. Ready-to-paste text: store/listing/en-US.md, store/listing/tr-TR.md and store/certification-notes.md.
 
 ## For the direct download and winget (not the Store)
 
