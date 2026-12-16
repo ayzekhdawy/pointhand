@@ -21,7 +21,17 @@ const transport = new StdioClientTransport({
   env: { ...process.env, POINTHAND_OVERLAY: "0" },
 });
 const client = new Client({ name: "pointhand-smoke", version: "0.0.1" });
+// POINTHAND_SMOKE_TIMEOUT_MS ends a hung run with a clear error instead of
+// waiting for the CI job limit.
+const limit = Number(process.env.POINTHAND_SMOKE_TIMEOUT_MS || 0);
+if (limit > 0) {
+  setTimeout(() => {
+    console.error("mcp-smoke: no result after " + limit + " ms (step: " + (process.argv[2] || "") + ")");
+    process.exit(3);
+  }, limit).unref();
+}
 await client.connect(transport);
+if (limit > 0) console.error("mcp-smoke: connected");
 
 function show(result, label) {
   for (const [i, part] of result.content.entries()) {
