@@ -350,6 +350,91 @@ pub fn run_tool<R: AdbRunner>(
     Ok(out)
 }
 
+/// Manina's run mode for a phone task the policy allowed: "ask" does nothing
+/// that publishes, sends, pays or deletes; "auto" also sends, posts and
+/// deletes what the goal names; "always" does all of it.
+pub fn manina_mode(d: &Decision) -> &'static str {
+    match d.rule {
+        "payment_target" | "payment_window" => "always",
+        "sensitive_target" | "delete_permanent" => "auto",
+        _ => "ask",
+    }
+}
+
+/// Judges a phone task (Manina) before it starts: refuses, asks the user,
+/// or lets it run, and says which Manina mode fits. `phone` is None when no
+/// Android phone can be read (an iPhone, or no adb).
+pub fn gate_task<R: AdbRunner>(
+    phone: Option<&Phone<R>>,
+    args: &Value,
+    env: &ToolEnv,
+) -> Result<Value, String> {
+    let goal = str_arg(args, "goal").unwrap_or("");
+    if goal.is_empty() {
+        return Err("goal is empty".into());
+    }
+    let android_serial = str_arg(args, "phone")
+        .and_then(|p| p.strip_prefix("android:"))
+        .map(str::to_string);
+    let wants_iphone = str_arg(args, "phone")
+        .is_some_and(|p| p.starts_with("iphone") || p.starts_with("simulator"));
+    let foreground = match (phone, wants_iphone) {
+        (Some(p), false) => p
+            .resolve(android_serial.as_deref())
+            .ok()
+            .and_then(|s| p.foreground(&s).ok()),
+        _ => None,
+    };
+    let ctx = PhoneContext {
+        foreground,
+        target: None,
+        blocked_packages: env.blocked_packages.clone(),
+        dev: env.dev,
+        autonomy: Some(env.autonomy),
+    };
+    let decision = policy().classify("phone_task", args, &ctx);
+    eprintln!(
+        "pointhand phone: phone_task: {} {} ({goal})",
+        risk_name(decision.risk),
+        decision.rule
+    );
+    match decision.risk {
+        Risk::R3 => {
+            return Err(format!(
+                "refused: {}. Nothing was done on the phone.",
+                decision.reason
+            ))
+        }
+        Risk::R2 => {
+            let extra = match manina_mode(&decision) {
+                "always" => "\n\nIf you allow it, Manina may pay or order as the goal says without asking again.",
+                "auto" => "\n\nIf you allow it, Manina may send, post or delete what the goal names without asking again.",
+                _ => "",
+            };
+            let text = format!(
+                "{} wants Manina to do this on the phone:\n\n{goal}\n\nWhy PointHand asks: {}{extra}\n\nAllow it? (No is the default. No answer means no.)\n\nTelefonda bu görev yapılsın mı?",
+                env.asker, decision.reason
+            );
+            match (env.confirm)(&text) {
+                Answer::Yes => {}
+                Answer::No => return Err("rejected_by_user: the user said no. Nothing was done on the phone.".into()),
+                Answer::TimedOut => return Err("confirmation_timeout: nobody answered the confirmation. Nothing was done on the phone.".into()),
+                Answer::Stopped => return Err("stopped: PointHand was stopped. Nothing was done on the phone.".into()),
+            }
+        }
+        Risk::R0 | Risk::R1 => {}
+    }
+    let mut out = json!({
+        "allowed": true,
+        "mode": manina_mode(&decision),
+        "decision": decision_json(&decision),
+    });
+    if decision.reason.starts_with("Fluid") {
+        out["caption"] = Value::from(format!("PointHand → Manina: {goal}"));
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -558,6 +643,104 @@ mod tests {
         );
         assert!(r.unwrap_err().starts_with("rejected_by_user"));
         assert_eq!(asked, 1);
+    }
+
+    fn gate(
+        adb: FakeAdb,
+        args: Value,
+        autonomy: Autonomy,
+        answer: Answer,
+    ) -> (Result<Value, String>, usize) {
+        let phone = Phone::new(adb);
+        let asked = Cell::new(0usize);
+        let confirm = |_: &str| {
+            asked.set(asked.get() + 1);
+            answer
+        };
+        let env = ToolEnv {
+            autonomy,
+            dev: DevSwitches::default(),
+            blocked_packages: vec![],
+            confirm: &confirm,
+            asker: "An MCP client",
+        };
+        let r = gate_task(Some(&phone), &args, &env);
+        (r, asked.get())
+    }
+
+    #[test]
+    fn task_gate_modes() {
+        let launcher = || {
+            FakeAdb::one_phone().respond(
+                "dumpsys window",
+                "mCurrentFocus=Window{1 u0 com.android.launcher3/.Launcher}\n",
+            )
+        };
+        let (r, asked) = gate(
+            launcher(),
+            json!({"goal": "Turn on Wi-Fi"}),
+            Autonomy::FLUID,
+            Answer::No,
+        );
+        assert_eq!((r.unwrap()["mode"].clone(), asked), (json!("ask"), 0));
+        let (r, asked) = gate(
+            launcher(),
+            json!({"goal": "Send 'geldim' to Ayşe"}),
+            Autonomy::FLUID,
+            Answer::No,
+        );
+        let v = r.unwrap();
+        assert_eq!((v["mode"].clone(), asked), (json!("auto"), 0));
+        assert!(v["caption"].is_string());
+        let (r, asked) = gate(
+            launcher(),
+            json!({"goal": "Send 'geldim' to Ayşe"}),
+            Autonomy::CAREFUL,
+            Answer::No,
+        );
+        assert!(r.unwrap_err().starts_with("rejected_by_user"));
+        assert_eq!(asked, 1);
+        let (r, asked) = gate(
+            launcher(),
+            json!({"goal": "Buy the cheapest AirTag"}),
+            Autonomy::FLUID,
+            Answer::Yes,
+        );
+        assert_eq!((r.unwrap()["mode"].clone(), asked), (json!("always"), 1));
+        let locked = FakeAdb::one_phone().respond("dumpsys window", "mShowingLockscreen=true\n");
+        let (r, _) = gate(
+            locked,
+            json!({"goal": "Open Settings"}),
+            Autonomy::FLUID,
+            Answer::Yes,
+        );
+        assert!(r.unwrap_err().starts_with("refused"));
+        let (r, _) = gate(
+            FakeAdb::one_phone(),
+            json!({"goal": ""}),
+            Autonomy::FLUID,
+            Answer::Yes,
+        );
+        assert!(r.is_err());
+    }
+
+    #[test]
+    fn task_gate_for_iphone_judges_the_goal_only() {
+        let (r, asked) = gate(
+            FakeAdb::new(),
+            json!({"goal": "Open Settings", "phone": "iphone"}),
+            Autonomy::CAREFUL,
+            Answer::No,
+        );
+        assert_eq!((r.unwrap()["mode"].clone(), asked), (json!("ask"), 0));
+        let (r, asked) = gate(
+            FakeAdb::new(),
+            json!({"goal": "Delete all photos permanently", "phone": "iphone"}),
+            Autonomy::FLUID,
+            Answer::No,
+        );
+        assert!(r.is_err());
+        assert_eq!(asked, 1, "permanent deletes ask even in Fluid");
     }
 
     #[test]

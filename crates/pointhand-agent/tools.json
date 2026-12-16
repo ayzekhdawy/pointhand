@@ -1261,6 +1261,15 @@
     }
   },
   {
+    "name": "phone_manina_status",
+    "description": "Whether Manina is installed for phone_task and iPhone control, and the phones it reaches.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
     "name": "phone_screenshot",
     "description": "Take a screenshot of the phone's screen. Returns the picture, its size and the app in front; x and y for phone_tap are pixels of this picture.",
     "inputSchema": {
@@ -1348,6 +1357,57 @@
           "minLength": 1,
           "maxLength": 200,
           "description": "Tap the visible element with this label (exact match first, then one that contains it)."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "phone_task",
+    "description": "Do a whole task on a phone (Android or iPhone) with Manina's phone model, which reads the screen and does each step, and wait for it to end. Needs Manina installed and signed in by the user (it runs in Manina's cloud and is billed to their Manina account); without it, use the other phone_* tools on Android. PointHand judges the goal first like a desktop action: a goal that sends, posts or deletes may ask (Fluid runs it with a caption), paying, ordering and permanent deletes always ask, and the lock screen is refused. Manina's own mode follows: it does nothing that sends, pays or deletes unless the goal names it and PointHand allowed it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "goal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "The task in plain words with its end state, e.g. \"Turn on Wi-Fi and see it connected\"."
+        },
+        "steps": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Your own steps, one per line, done instead of Manina's plan."
+        },
+        "max_steps": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500,
+          "description": "Stop after this many steps (default 100; 0: no limit)."
+        },
+        "phone": {
+          "type": "string",
+          "pattern": "^(android(:[A-Za-z0-9._:\\-]+)?|iphone(:[^\\s]{1,64})?|simulator(:[A-Za-z0-9-]+)?)$",
+          "description": "Which phone: android, android:SERIAL, iphone, iphone:NAME or simulator:UDID; needed only when several are connected."
+        }
+      },
+      "required": [
+        "goal"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "phone_task_stop",
+    "description": "Stop Manina's running phone task (or the run whose id starts with run). emergency_stop also stops it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "string",
+          "maxLength": 64
         }
       },
       "additionalProperties": false,

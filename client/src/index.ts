@@ -8,6 +8,7 @@ import { ComputerUseHost } from "./host.js";
 import { coveredRefusal, normalizeParams, presentPayload } from "./compat.js";
 import { shapePoints } from "./shapes.js";
 import { phoneToolsEnabled, registerPhoneTools } from "./phone.js";
+import { ManinaBridge, registerManinaTools } from "./manina.js";
 import { VERSION, checkForUpdate, updateCheckEnabled, updateNotice, type UpdateInfo } from "./update.js";
 
 const host = new ComputerUseHost(ComputerUseHost.locate());
@@ -80,6 +81,7 @@ server.registerTool("emergency_stop", {
 }, async () => {
   try {
     await host.requestStop();
+    await manina.stopAll();
     return present({ stop_requested: true, restart_required: true });
   } catch (error) {
     return { content: [{ type: "text" as const, text: error instanceof Error ? error.message : String(error) }], isError: true };
@@ -113,7 +115,12 @@ if (shellMode !== "off") {
   }, async (args) => run("run_command", args, ((args.timeout_s ?? 120) + confirmSeconds + 30) * 1000));
 }
 
-if (phoneToolsEnabled()) registerPhoneTools(server, run, confirmSeconds * 1000);
+const manina = new ManinaBridge();
+if (phoneToolsEnabled()) {
+  registerPhoneTools(server, run, confirmSeconds * 1000);
+  registerManinaTools(server, manina, async (args) =>
+    (await host.call("phone_task_gate", args, (confirmSeconds + 40) * 1000)) as { mode?: string; caption?: string });
+}
 
 server.registerTool("get_system_info", {
   description: "Physical-pixel virtual desktop bounds, monitor/work-area rectangles, per-monitor effective DPI and host architecture.",
@@ -624,7 +631,7 @@ server.registerTool(
 const transport = new StdioServerTransport();
 server.connect(transport).then(
   () => {
-    server.server.onclose = () => { void host.close(); };
+    server.server.onclose = () => { void host.close(); void manina.close(); };
     process.on("SIGINT", () => { void server.close().finally(() => host.close()); });
     process.on("SIGTERM", () => { void server.close().finally(() => host.close()); });
     // The client closed our stdin: it is gone, so stop the host and exit
