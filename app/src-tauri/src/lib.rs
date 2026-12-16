@@ -1104,6 +1104,7 @@ pub fn run() {
             first_run::ollama_status,
             first_run::local_model_advice,
             first_run::open_url,
+            uninstall::prepare_uninstall,
             integrations::integrations_status,
             integrations::integration_connect,
             integrations::integration_disconnect,

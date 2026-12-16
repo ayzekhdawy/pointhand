@@ -31,21 +31,45 @@ pub fn delete_secrets(store: &dyn SecretStore) -> Vec<String> {
         .collect()
 }
 
+/// Removes what PointHand put outside its folder: stored secrets, the
+/// start-with-Windows entry and its MCP entries in other apps' configs.
+/// Returns what could not be removed.
+pub fn cleanup() -> Vec<String> {
+    let store = pointhand_agent::secrets::system_store();
+    let failed: Vec<String> = delete_secrets(store.as_ref())
+        .into_iter()
+        .map(|n| format!("stored secret {n}"))
+        .collect();
+    // A missing task is not an error worth reporting.
+    #[cfg(windows)]
+    let _ = crate::autostart::disable_auto_start();
+    crate::integrations::remove_all();
+    failed
+}
+
 /// Runs the cleanup when PointHand was started with FLAG. Returns true when
 /// it did, so the caller exits without starting the app.
 pub fn run_if_requested() -> bool {
     if !std::env::args().any(|a| a == FLAG) {
         return false;
     }
-    let store = pointhand_agent::secrets::system_store();
-    let failed = delete_secrets(store.as_ref());
-    #[cfg(windows)]
-    let _ = crate::autostart::disable_auto_start();
-    crate::integrations::remove_all();
-    for name in failed {
-        eprintln!("pointhand: could not remove the stored secret {name}");
+    for item in cleanup() {
+        eprintln!("pointhand: could not remove the {item}");
     }
     true
+}
+
+/// Settings → About → Prepare to uninstall. The Store (MSIX) build has no
+/// uninstaller hook, so the user runs the same cleanup before removing the
+/// app from Windows Settings. Settings and history are kept.
+#[tauri::command]
+pub fn prepare_uninstall() -> Result<(), String> {
+    let failed = cleanup();
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("Could not remove: {}", failed.join(", ")))
+    }
 }
 
 #[cfg(test)]

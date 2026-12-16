@@ -1,0 +1,38 @@
+name: AI response problem / Yapay zeka yanıtı sorunu
+description: Report a harmful, wrong or unsafe AI response or action. Do not paste API keys or private screenshots.
+labels: [ai-response]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. PointHand does not send anything automatically; only what you type here is shared, publicly.
+        Please do not include API keys, passwords, or screenshots that show private information.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What went wrong?
+      options:
+        - Harmful or offensive content
+        - Wrong or misleading answer
+        - Unsafe or unexpected action on my computer
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: What did you ask?
+      description: Your request, with private details removed.
+    validations:
+      required: true
+  - type: textarea
+    id: response
+    attributes:
+      label: What did PointHand say or do?
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model and version
+      placeholder: e.g. local qwen2.5:3b, PointHand 1.2.0

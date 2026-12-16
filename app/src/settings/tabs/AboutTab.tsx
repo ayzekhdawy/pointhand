@@ -16,6 +16,7 @@ import pkg from '../../../package.json';
 import { Section, ConfirmDialog } from '../components';
 import { UpdatesSection } from './UpdatesSection';
 import { StartupSection } from './StartupSection';
+import { HelpSection } from './HelpSection';
 import styles from '../../styles/settings.module.css';
 import type { RawAppConfig } from '../types';
 
@@ -89,6 +90,7 @@ export function AboutTab({ onSaved, onReload }: AboutTabProps) {
 
       <UpdatesSection />
       <StartupSection />
+      <HelpSection />
       <Section heading="File">
         <div className={styles.aboutLinkRow}>
           <button
