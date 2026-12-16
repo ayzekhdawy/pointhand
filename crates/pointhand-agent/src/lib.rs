@@ -20,6 +20,7 @@ pub mod elements;
 pub mod observe;
 pub mod paths;
 pub mod phone;
+pub mod phone_tools;
 pub mod policy;
 pub mod prompt;
 pub mod provider;

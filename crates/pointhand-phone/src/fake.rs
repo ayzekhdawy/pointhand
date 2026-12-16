@@ -64,6 +64,11 @@ impl FakeAdb {
             .respond("uiautomator dump /dev/tty", CHAT_UI)
             .respond("ime list -s", "com.google.android.inputmethod.latin/.LatinIME\n")
             .respond("monkey -p", "Events injected: 1\n")
+            .respond("wm size", "Physical size: 1080x2400\n")
+            .respond(
+                "pm list packages",
+                "package:com.whatsapp\npackage:com.garanti.cepsubesi\npackage:com.android.settings\n",
+            )
     }
 
     pub fn respond(self, key: &str, stdout: &str) -> Self {
@@ -110,6 +115,8 @@ impl FakeAdb {
                 !c.starts_with("dumpsys")
                     && !c.starts_with("uiautomator")
                     && !c.starts_with("rm -f")
+                    && !c.starts_with("wm size")
+                    && !c.starts_with("pm list")
             })
             .collect()
     }

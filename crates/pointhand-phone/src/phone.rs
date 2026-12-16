@@ -90,6 +90,18 @@ pub fn parse_foreground(text: &str) -> Foreground {
     fg
 }
 
+/// Parses `wm size`: an override size wins over the physical one.
+pub fn parse_wm_size(text: &str) -> Option<(i64, i64)> {
+    let pick = |key: &str| {
+        text.lines().find_map(|l| {
+            let rest = l.trim().strip_prefix(key)?;
+            let (w, h) = rest.trim().split_once('x')?;
+            Some((w.trim().parse().ok()?, h.trim().parse().ok()?))
+        })
+    };
+    pick("Override size:").or_else(|| pick("Physical size:"))
+}
+
 /// An Android phone (or several) reached through one adb.
 pub struct Phone<R: AdbRunner> {
     pub adb: R,
@@ -193,6 +205,12 @@ impl<R: AdbRunner> Phone<R> {
         ui::parse_ui_dump(&xml).ok_or_else(|| {
             PhoneError::Failed("could not read the phone's screen elements (an animation or a secure screen can block it)".into())
         })
+    }
+
+    /// The screen size in pixels, as the phone draws it now (`wm size`).
+    pub fn screen_size(&self, serial: &str) -> Result<(i64, i64)> {
+        parse_wm_size(&self.shell(serial, "wm size", SHORT)?)
+            .ok_or_else(|| PhoneError::Failed("could not read the screen size".into()))
     }
 
     pub fn foreground(&self, serial: &str) -> Result<Foreground> {
@@ -524,6 +542,20 @@ mod tests {
             .unwrap()
             .name
             .contains("Gönder"));
+    }
+
+    #[test]
+    fn wm_size() {
+        assert_eq!(
+            parse_wm_size("Physical size: 1080x2400\n"),
+            Some((1080, 2400))
+        );
+        assert_eq!(
+            parse_wm_size("Physical size: 1440x3200\nOverride size: 1080x2400\n"),
+            Some((1080, 2400))
+        );
+        assert_eq!(parse_wm_size("nope"), None);
+        assert_eq!(phone().screen_size(SERIAL).unwrap(), (1080, 2400));
     }
 
     #[test]
