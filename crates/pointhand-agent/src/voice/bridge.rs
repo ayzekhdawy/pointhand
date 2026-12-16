@@ -26,6 +26,8 @@ use tokio_util::sync::CancellationToken;
 
 use super::front::{FrontAgent, Notes};
 use super::protocol::{self, FromSidecar, VoiceEvent};
+use crate::confirm::AnswerSource;
+use crate::coordinator::CoordinatorEvent;
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -55,6 +57,8 @@ struct Inner {
     assistant_speaking: AtomicBool,
     muted: AtomicBool,
     active_tools: AtomicUsize,
+    /// Open confirmation cards and when they were shown, newest last.
+    asked: Mutex<Vec<(u64, tokio::time::Instant)>>,
     shutdown: CancellationToken,
 }
 
@@ -82,6 +86,7 @@ impl PipecatBridge {
             assistant_speaking: AtomicBool::new(false),
             muted: AtomicBool::new(false),
             active_tools: AtomicUsize::new(0),
+            asked: Mutex::new(Vec::new()),
             shutdown: CancellationToken::new(),
         });
         tokio::spawn(accept_loop(inner.clone(), listener));
@@ -251,6 +256,19 @@ async fn news_loop(inner: Arc<Inner>) {
         };
         match event {
             Ok(e) => {
+                match &e {
+                    CoordinatorEvent::ConfirmationRequested { id, .. } => {
+                        let mut asked = inner.asked.lock().unwrap();
+                        asked.push((*id, tokio::time::Instant::now()));
+                        if asked.len() > 32 {
+                            asked.remove(0);
+                        }
+                    }
+                    CoordinatorEvent::ConfirmationResolved { id, .. } => {
+                        inner.asked.lock().unwrap().retain(|(a, _)| a != id);
+                    }
+                    _ => {}
+                }
                 inner.notes.push_event(&e);
                 flush_notes(&inner);
             }
@@ -354,6 +372,26 @@ async fn serve(inner: Arc<Inner>, stream: TcpStream, _peer: SocketAddr) {
     update_state(&inner);
 }
 
+/// The user's own words can answer the newest open card ("evet", "no").
+/// PointHand judges the transcript itself (strict yes, echo window); the
+/// model never answers. Ignored while the assistant is speaking, so its own
+/// voice picked up by the microphone cannot approve anything.
+fn answer_by_voice(inner: &Inner, text: &str) {
+    if inner.assistant_speaking.load(Ordering::SeqCst) || text.trim().is_empty() {
+        return;
+    }
+    let newest = inner.asked.lock().unwrap().last().copied();
+    if let Some((id, shown)) = newest {
+        let answer = AnswerSource::Voice {
+            text: text.to_string(),
+            after: shown.elapsed(),
+        };
+        if inner.front.coordinator().answer_confirmation(id, answer) {
+            inner.asked.lock().unwrap().retain(|(a, _)| *a != id);
+        }
+    }
+}
+
 fn on_event(inner: &Inner, event: VoiceEvent) {
     match &event {
         VoiceEvent::UserSpeaking(on) => {
@@ -369,6 +407,7 @@ fn on_event(inner: &Inner, event: VoiceEvent) {
             }
         }
         VoiceEvent::Interrupted => inner.front.interrupted(),
+        VoiceEvent::TranscriptFinal(text) => answer_by_voice(inner, text),
         VoiceEvent::Error {
             message,
             fatal: true,

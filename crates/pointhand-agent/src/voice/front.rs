@@ -32,16 +32,16 @@ pub type BoxFut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
 /// What the app provides to the front agent.
 pub trait FrontHost: Send + Sync {
-    /// Policy context for an action (window, element, user settings).
-    fn context(&self, tool: &str, args: &Value) -> ActionContext;
+    /// Policy context for an action (foreground window, element, user settings).
+    fn context(&self, tool: String, args: Value) -> BoxFut<ActionContext>;
     /// Runs one desktop or system action.
     fn execute(&self, tool: String, args: Value) -> BoxFut<Result<Value, String>>;
     /// The normal confirmation flow; true only when the user approved.
     fn confirm(&self, tool: String, args: Value, reason: String) -> BoxFut<bool>;
     /// Proposes a memory line; the user confirms it in Settings.
     fn remember(&self, text: &str) -> u64;
-    /// Provider id for delegated tasks.
-    fn worker_provider(&self) -> String;
+    /// Starts a background task with the worker provider from Settings.
+    fn delegate(&self, goal: &str, title: Option<&str>) -> Result<u64, String>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -173,12 +173,13 @@ impl FrontAgent {
                     return json!({ "error": "goal is required" });
                 }
                 let title = s("title");
-                let id = self.coordinator.delegate_task(
-                    &goal,
-                    (!title.is_empty()).then_some(title.as_str()),
-                    &self.host.worker_provider(),
-                );
-                json!({ "task_id": id, "state": "queued" })
+                match self
+                    .host
+                    .delegate(&goal, (!title.is_empty()).then_some(title.as_str()))
+                {
+                    Ok(id) => json!({ "task_id": id, "state": "queued" }),
+                    Err(error) => json!({ "error": error }),
+                }
             }
             "task_status" => json!({ "status": self.coordinator.task_status(n("task_id")) }),
             "list_tasks" => json!({ "tasks": self.coordinator.list_tasks() }),
@@ -210,7 +211,7 @@ impl FrontAgent {
 
     async fn action(&self, name: &str, args: Value) -> Value {
         let generation = self.generation.load(Ordering::SeqCst);
-        let ctx = self.host.context(name, &args);
+        let ctx = self.host.context(name.to_string(), args.clone()).await;
         let decision = self.policy.classify(name, &args, &ctx);
         let verdict = gate(decision.risk, self.user_speaking());
         if verdict == Gate::Refuse {
@@ -298,7 +299,7 @@ impl Notes {
             }
             CoordinatorEvent::ConfirmationRequested {
                 task_id, action, ..
-            } => format!(
+            } if *task_id != crate::coordinator::FRONT_TASK_ID => format!(
                 "Task #{task_id} waits for the user's approval on screen: {}",
                 short(action)
             ),

@@ -46,6 +46,8 @@ mod action_log;
 #[cfg(target_os = "windows")]
 mod tasks;
 #[cfg(target_os = "windows")]
+mod voice;
+#[cfg(target_os = "windows")]
 mod live_stream;
 #[cfg(target_os = "windows")]
 mod autostart;
@@ -867,6 +869,10 @@ pub fn run() {
                     Ok(conn) => dev_mode::init(conn, app.handle().clone()),
                     Err(e) => eprintln!("pointhand: Developer mode settings unavailable: {e}"),
                 }
+                match database::open_database(&app_data_dir) {
+                    Ok(conn) => voice::init(conn, app.handle().clone()),
+                    Err(e) => eprintln!("pointhand: voice settings unavailable: {e}"),
+                }
             }
             app.manage(history::Database(std::sync::Mutex::new(db_conn)));
 
@@ -1007,6 +1013,20 @@ pub fn run() {
             dev_mode::set_dev_mode,
             autonomy_settings::get_autonomy,
             autonomy_settings::set_autonomy,
+            #[cfg(target_os = "windows")]
+            voice::get_voice_settings,
+            #[cfg(target_os = "windows")]
+            voice::set_voice_settings,
+            #[cfg(target_os = "windows")]
+            voice::voice_ack_disclosure,
+            #[cfg(target_os = "windows")]
+            voice::voice_status,
+            #[cfg(target_os = "windows")]
+            voice::voice_start,
+            #[cfg(target_os = "windows")]
+            voice::voice_stop,
+            #[cfg(target_os = "windows")]
+            voice::voice_mute,
             #[cfg(target_os = "windows")]
             live_stream::get_live_stream,
             #[cfg(target_os = "windows")]

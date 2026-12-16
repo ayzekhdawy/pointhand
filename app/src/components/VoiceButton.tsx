@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 ayzekhdawy. PointHand.
+/**
+ * Mic button and waveform for the ask bar. The first time, it shows which
+ * provider is used and what is sent, and starts only after the user agrees.
+ * The waveform is animated from the voice state; no audio reaches the UI.
+ */
+
+import { useState } from 'react';
+import { useI18n } from '../i18n';
+import type { StartResult, VoiceState, VoiceStatus } from '../hooks/useVoice';
+
+interface VoiceButtonProps {
+  status: VoiceStatus | null;
+  state: VoiceState;
+  start: () => Promise<StartResult>;
+  stop: () => Promise<void>;
+  acceptDisclosure: () => Promise<void>;
+}
+
+const MIC_ICON = (
+  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <rect x="7" y="2" width="6" height="10" rx="3" fill="currentColor" />
+    <path d="M4.5 9.5a5.5 5.5 0 0011 0M10 15v3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+  </svg>
+);
+
+export function Waveform({ active }: { active: boolean }) {
+  return (
+    <span aria-hidden="true" className="flex items-end gap-[2px] h-3" data-testid="voice-waveform">
+      {[0, 1, 2, 3].map((i) => (
+        <span
+          key={i}
+          className={active ? 'voice-bar voice-bar-active' : 'voice-bar'}
+          style={{
+            width: 2,
+            height: active ? undefined : 3,
+            background: 'var(--ph-color-primary, var(--ph-color-text))',
+            animationDelay: active ? String(i * 120) + 'ms' : undefined,
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
+export function VoiceButton({ status, state, start, stop, acceptDisclosure }: VoiceButtonProps) {
+  const { t } = useI18n();
+  const [notice, setNotice] = useState<'disclosure' | 'no_key' | 'not_installed' | null>(null);
+  const on = state.state !== 'off' && state.state !== 'error';
+  const active = state.state === 'listening' || state.state === 'acting';
+
+  async function toggle() {
+    if (on) {
+      await stop();
+      return;
+    }
+    const r = await start();
+    if (r === 'disclosure' || r === 'no_key' || r === 'not_installed') setNotice(r);
+    else setNotice(null);
+  }
+
+  async function agree() {
+    await acceptDisclosure();
+    setNotice(null);
+    const r = await start();
+    if (r === 'no_key' || r === 'not_installed') setNotice(r);
+  }
+
+  const provider = status?.provider_name || 'the voice provider';
+  return (
+    <span className="relative shrink-0 flex items-center gap-1">
+      <button
+        type="button"
+        onClick={() => void toggle()}
+        aria-pressed={on}
+        aria-label={on ? t('voice.stop') : t('voice.start')}
+        title={on ? t('voice.stop') : t('voice.start')}
+        className={'w-7 h-7 flex items-center justify-center rounded-lg transition-colors duration-150 cursor-pointer outline-none ' + (on ? 'text-[var(--ph-color-danger)]' : 'text-text-secondary hover:text-text-primary hover:bg-white/8')}
+      >
+        {MIC_ICON}
+      </button>
+      {on ? <Waveform active={active} /> : null}
+      {notice ? (
+        <div
+          role="dialog"
+          aria-label={t('voice.disclosure.title')}
+          className="absolute bottom-full right-0 mb-2 w-72 p-3 rounded-lg text-xs z-50 border border-surface-border bg-surface-base"
+          style={{ color: 'var(--ph-color-text)' }}
+        >
+          {notice === 'disclosure' ? (
+            <>
+              <div className="font-medium mb-1">{t('voice.disclosure.title')}</div>
+              <p style={{ color: 'var(--ph-color-text-secondary)' }}>
+                {t('voice.disclosure.body', { provider })}
+              </p>
+              <div className="flex justify-end gap-2 mt-2">
+                <button type="button" className="px-2 py-1 rounded-md cursor-pointer" onClick={() => setNotice(null)}>
+                  {t('voice.disclosure.cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="px-2 py-1 rounded-md cursor-pointer bg-primary text-neutral"
+                  onClick={() => void agree()}
+                >
+                  {t('voice.disclosure.agree')}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="flex items-start justify-between gap-2">
+              <p role="alert">{notice === 'no_key' ? t('voice.noKey', { provider }) : t('voice.notInstalled')}</p>
+              <button type="button" aria-label={t('voice.dismiss')} className="cursor-pointer" onClick={() => setNotice(null)}>
+                ×
+              </button>
+            </div>
+          )}
+        </div>
+      ) : null}
+    </span>
+  );
+}

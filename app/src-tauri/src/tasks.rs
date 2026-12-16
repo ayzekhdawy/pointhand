@@ -300,7 +300,7 @@ fn text_sink(task_id: u64) -> Option<TextSink> {
 
 // ─── Host executor ──────────────────────────────────────────────────────────
 
-async fn host(method: &str, params: Value) -> Result<Value, String> {
+pub(crate) async fn host(method: &str, params: Value) -> Result<Value, String> {
     let method = method.to_string();
     tokio::task::spawn_blocking(move || crate::pointhand_bridge::call(&method, params))
         .await
@@ -376,6 +376,72 @@ pub struct HostExecutor {
     /// The policy context of the action about to run (for its caption and
     /// log line).
     last: Mutex<Option<ActionContext>>,
+}
+
+impl HostExecutor {
+    /// The policy context of the voice action about to run (caption and log).
+    pub fn note_context(&self, ctx: ActionContext) {
+        *self.last.lock().unwrap() = Some(ctx);
+    }
+}
+
+/// Policy context for a voice front-agent action: the target window (by
+/// window_id, else the foreground window), the element by element_index,
+/// and the user's settings. Missing pieces stay None; pointhand-core's own
+/// checks (elevated windows, password fields) still apply when the action runs.
+pub async fn voice_context(args: &Value) -> ActionContext {
+    let mut ctx = shell_context();
+    let Ok(list) = host("list_windows", json!({})).await else {
+        return ctx;
+    };
+    let wanted = args.get("window_id").and_then(Value::as_i64);
+    let win = match wanted {
+        Some(id) => list.as_array().and_then(|a| {
+            a.iter()
+                .find(|w| w.get("id").and_then(Value::as_i64) == Some(id))
+        }),
+        None => foreground(&list),
+    };
+    let Some(win) = win else {
+        return ctx;
+    };
+    let id = win.get("id").and_then(Value::as_i64);
+    let mut info = WindowInfo {
+        title: str_field(win, "title").to_string(),
+        process: str_field(win, "app").to_string(),
+        elevated: win
+            .get("elevated")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        secure_desktop: false,
+    };
+    if let Some(index) = args.get("element_index").and_then(Value::as_u64) {
+        if let Ok(state) = host(
+            "get_window_state",
+            json!({ "window_id": id, "include_screenshot": false, "include_text": true }),
+        )
+        .await
+        {
+            if let Some(w) = state.get("window") {
+                info.elevated = w
+                    .get("elevated")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(info.elevated);
+            }
+            let table = parse_tree(&tree_text(&state), 0);
+            ctx.element = table
+                .elements
+                .iter()
+                .find(|e| e.index as u64 == index)
+                .map(|e| ElementInfo {
+                    role: e.role.clone(),
+                    name: e.name.clone(),
+                    is_password: e.is_password,
+                });
+        }
+    }
+    ctx.window = Some(info);
+    ctx
 }
 
 impl Executor for HostExecutor {
@@ -628,6 +694,7 @@ impl TaskRuntime {
     pub fn stop_all(&self) {
         self.coordinator.stop_all();
         crate::pointhand_bridge::stop();
+        crate::voice::stop_speaking();
     }
 
     /// Tray and minibar Pause: holds every unfinished task.
@@ -736,7 +803,7 @@ fn control_loop(rt: Arc<TaskRuntime>) {
         // Input counts as a takeover only while a task is acting, not while
         // it waits for the user's answer.
         crate::pointhand_bridge::set_agent_active(rt.acting());
-        crate::live_stream::tick(running);
+        crate::live_stream::tick(running || crate::voice::active());
         let escapes = crate::pointhand_bridge::escapes();
         let tick = control_tick(
             crate::pointhand_bridge::is_stopped(),

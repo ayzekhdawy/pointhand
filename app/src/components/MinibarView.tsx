@@ -3,7 +3,8 @@
 import { motion } from 'framer-motion';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { AgentStatus } from '../hooks/useAgentMode';
-import { useI18n } from '../i18n';
+import { useI18n, type MessageKey } from '../i18n';
+import type { VoiceStateName } from '../hooks/useVoice';
 
 interface MinibarViewProps {
   status: AgentStatus | null;
@@ -23,6 +24,8 @@ interface MinibarViewProps {
   devMode?: boolean;
   /** What the agent is doing right now (a few words, no typed text). */
   caption?: string | null;
+  /** Realtime voice state; nothing is shown while voice is off. */
+  voiceState?: VoiceStateName;
 }
 
 const statusDotColors: Record<string, string> = {
@@ -37,7 +40,7 @@ const statusDotColors: Record<string, string> = {
 const cornerBtn =
   'absolute w-5 h-5 rounded-full flex items-center justify-center text-[9px] leading-none text-white shadow focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ph-color-text)] cursor-pointer';
 
-export function MinibarView({ status, onClick, running = false, paused = false, onStop, onPauseToggle, recording = false, commands = 0, devMode = false, caption = null }: MinibarViewProps) {
+export function MinibarView({ status, onClick, running = false, paused = false, onStop, onPauseToggle, recording = false, commands = 0, devMode = false, caption = null, voiceState = 'off' }: MinibarViewProps) {
   const { t } = useI18n();
   const dotColor = status ? statusDotColors[status] ?? 'bg-[var(--ph-color-text-secondary)]' : 'bg-[var(--ph-color-success)]';
   const isPulsing = status === 'executing' || status === 'analyzing' || status === 'capturing';
@@ -116,6 +119,20 @@ export function MinibarView({ status, onClick, running = false, paused = false, 
           style={{ background: 'var(--ph-color-surface-raised, rgb(var(--ph-rgb-fg) / 0.12))', color: 'var(--ph-color-text)' }}
         >
           {caption}
+        </span>
+      ) : null}
+      {voiceState !== 'off' ? (
+        <span
+          role="status"
+          aria-live="polite"
+          data-testid="minibar-voice"
+          className="absolute right-full top-1/2 -translate-y-1/2 mr-1 px-1.5 py-0.5 rounded-md text-[9px] whitespace-nowrap pointer-events-none border border-surface-base"
+          style={{
+            background: 'var(--ph-color-surface-raised, rgb(var(--ph-rgb-fg) / 0.12))',
+            color: voiceState === 'error' ? 'var(--ph-color-danger)' : 'var(--ph-color-text)',
+          }}
+        >
+          {t(('voice.state.' + voiceState) as MessageKey)}
         </span>
       ) : null}
       {devMode ? (

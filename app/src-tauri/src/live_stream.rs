@@ -124,11 +124,24 @@ pub fn tick(tasks_running: bool) {
 fn start() {
     let cfg = settings().config(DEBUG_DIR.lock().unwrap().clone());
     let (handle, mut rx) = StreamHandle::start(ScreenSource, cfg);
-    // Nothing reads the events yet besides the in-memory ring; drain them so
-    // the stream never counts them as dropped.
+    // Frames go to the realtime voice session when one is on (the sidecar
+    // drops frames above the provider's rate); everything else stays in the
+    // in-memory ring. Draining keeps the stream from counting drops.
     let _ = std::thread::Builder::new()
         .name("pointhand-stream-drain".into())
-        .spawn(move || while rx.blocking_recv().is_some() {});
+        .spawn(move || {
+            while let Some(event) = rx.blocking_recv() {
+                if let pointhand_stream::PerceptionEvent::Frame {
+                    jpeg,
+                    width,
+                    height,
+                    ..
+                } = &event
+                {
+                    crate::voice::forward_frame(jpeg, *width, *height);
+                }
+            }
+        });
     *STREAM.lock().unwrap() = Some(handle);
 }
 

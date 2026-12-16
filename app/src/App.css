@@ -296,3 +296,20 @@ html[data-material] body {
 [data-theme='highContrast'] :focus-visible {
   outline-color: Highlight;
 }
+
+/* Realtime voice waveform (driven by the voice state; no audio in the UI). */
+.voice-bar {
+  display: inline-block;
+  border-radius: 1px;
+}
+.voice-bar-active {
+  height: 4px;
+  animation: ph-voice-bar 0.9s ease-in-out infinite;
+}
+@keyframes ph-voice-bar {
+  0%, 100% { height: 3px; }
+  50% { height: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-bar-active { animation: none; height: 8px; }
+}

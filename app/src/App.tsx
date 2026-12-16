@@ -33,6 +33,8 @@ import { useTips } from './hooks/useTips';
 import { MinibarView } from './components/MinibarView';
 import { useDevMode, devActive } from './hooks/useDevMode';
 import { useCaption } from './hooks/useCaption';
+import { useVoice } from './hooks/useVoice';
+import { VoiceButton } from './components/VoiceButton';
 import { ModelPicker } from './components/ModelPicker';
 import { CapabilityMismatchStrip } from './components/CapabilityMismatchStrip';
 import { getCapabilityConflicts, hasVisionConflict } from './config/capabilityConflicts';
@@ -261,6 +263,7 @@ function App() {
   const shellSessions = useShellSessions();
   const devMode = useDevMode();
   const caption = useCaption();
+  const voice = useVoice();
   const i18n = useI18n();
   // Summoning PointHand while tasks run puts focus on Stop all.
   const [stopFocusToken, setStopFocusToken] = useState(0);
@@ -1810,6 +1813,18 @@ function App() {
                   onImagePreview={handleAskBarImagePreview}
                   onScreenshot={handleScreenshot}
                   isDragOver={isDragOver ?? undefined}
+                  voiceSlot={
+                    voice.status?.installed ? (
+                      <VoiceButton
+                        status={voice.status}
+                        state={voice.state}
+                        start={voice.start}
+                        stop={voice.stop}
+                        acceptDisclosure={voice.acceptDisclosure}
+                      />
+                    ) : null
+                  }
+                  transcript={voice.transcript}
                 />
               </div>
 
@@ -1861,6 +1876,7 @@ function App() {
           commands={shellSessions.running}
           devMode={devActive(devMode)}
           caption={caption}
+          voiceState={voice.state.state}
           onClick={() => {
             void invoke('exit_minibar_size');
             setOverlayState('visible');

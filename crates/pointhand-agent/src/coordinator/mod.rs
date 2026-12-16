@@ -468,6 +468,63 @@ impl Coordinator {
         true
     }
 
+    /// A confirmation for the voice front agent, which is not a task
+    /// (task id FRONT_TASK_ID). Same queue, card and answer path as a
+    /// worker's; only the user's own answer resolves it. Rejected on cancel.
+    pub async fn confirm_front(
+        &self,
+        action: &str,
+        reason: &str,
+        target: Option<ConfirmTarget>,
+        cancel: CancellationToken,
+    ) -> Verdict {
+        let id = self.inner.next_id();
+        let (tx, rx) = oneshot::channel();
+        let pending = PendingConfirmation {
+            id,
+            task_id: FRONT_TASK_ID,
+            action: action.into(),
+            reason: reason.into(),
+            target: target.clone(),
+        };
+        self.inner
+            .confirmations
+            .lock()
+            .unwrap()
+            .insert(id, (pending, tx));
+        let _ = self
+            .inner
+            .events
+            .send(CoordinatorEvent::ConfirmationRequested {
+                id,
+                task_id: FRONT_TASK_ID,
+                action: action.into(),
+                reason: reason.into(),
+                target,
+            });
+        let v = tokio::select! {
+            _ = cancel.cancelled() => Verdict::Rejected,
+            r = rx => r.unwrap_or(Verdict::Rejected),
+        };
+        if self
+            .inner
+            .confirmations
+            .lock()
+            .unwrap()
+            .remove(&id)
+            .is_some()
+        {
+            let _ = self
+                .inner
+                .events
+                .send(CoordinatorEvent::ConfirmationResolved {
+                    id,
+                    approved: false,
+                });
+        }
+        v
+    }
+
     /// The user's answer to a worker's question (newest open question of that task).
     pub fn answer_worker(&self, task_id: u64, answer: &str) -> bool {
         let mut q = self.inner.questions.lock().unwrap();
@@ -624,6 +681,9 @@ impl UserChannel for TaskHandle {
         });
     }
 }
+
+/// Task id used for the voice front agent's own confirmations.
+pub const FRONT_TASK_ID: u64 = 0;
 
 /// Idle time after a takeover before the task continues (auto resume).
 pub const DEFAULT_RESUME_AFTER_MS: u64 = 1500;

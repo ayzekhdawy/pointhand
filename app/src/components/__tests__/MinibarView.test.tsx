@@ -121,5 +121,11 @@ describe('MinibarView', () => {
     rerender(<MinibarView status={null} lastMessage={null} onClick={() => {}} caption={'Clicking "Send"'} />);
     expect(screen.getByText('Clicking "Send"').getAttribute('aria-live')).toBe('polite');
   });
+  it('shows the voice state while voice is on', () => {
+    const { rerender } = render(<MinibarView status={null} lastMessage={null} onClick={() => {}} />);
+    expect(screen.queryByTestId('minibar-voice')).toBeNull();
+    rerender(<MinibarView status={null} lastMessage={null} onClick={() => {}} voiceState="listening" />);
+    expect(screen.getByTestId('minibar-voice').textContent).toBe('Listening');
+  });
 });
 

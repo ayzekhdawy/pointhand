@@ -20,6 +20,7 @@ use crate::worker::Outcome;
 
 #[derive(Default)]
 struct FakeHost {
+    coordinator: Mutex<Option<Coordinator>>,
     executed: Mutex<Vec<String>>,
     confirms: AtomicUsize,
     approve: AtomicBool,
@@ -27,16 +28,9 @@ struct FakeHost {
 }
 
 impl FrontHost for FakeHost {
-    fn context(&self, _tool: &str, _args: &Value) -> ActionContext {
-        let mut ctx = ActionContext::default();
-        if self.password.load(Ordering::SeqCst) {
-            ctx.element = Some(ElementInfo {
-                role: "Edit".into(),
-                name: "Password".into(),
-                is_password: true,
-            });
-        }
-        ctx
+    fn context(&self, _tool: String, _args: Value) -> BoxFut<ActionContext> {
+        let ctx = self.sync_context();
+        Box::pin(async move { ctx })
     }
     fn execute(&self, tool: String, _args: Value) -> BoxFut<Result<Value, String>> {
         self.executed.lock().unwrap().push(tool);
@@ -50,8 +44,28 @@ impl FrontHost for FakeHost {
     fn remember(&self, _text: &str) -> u64 {
         7
     }
-    fn worker_provider(&self) -> String {
-        "test".into()
+    fn delegate(&self, goal: &str, title: Option<&str>) -> Result<u64, String> {
+        let c = self
+            .coordinator
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or("no coordinator")?;
+        Ok(c.delegate_task(goal, title, "test"))
+    }
+}
+
+impl FakeHost {
+    fn sync_context(&self) -> ActionContext {
+        let mut ctx = ActionContext::default();
+        if self.password.load(Ordering::SeqCst) {
+            ctx.element = Some(ElementInfo {
+                role: "Edit".into(),
+                name: "Password".into(),
+                is_password: true,
+            });
+        }
+        ctx
     }
 }
 
@@ -68,9 +82,11 @@ fn coordinator() -> Coordinator {
 }
 
 fn agent(host: Arc<FakeHost>) -> Arc<FrontAgent> {
+    let c = coordinator();
+    *host.coordinator.lock().unwrap() = Some(c.clone());
     Arc::new(FrontAgent::with_policy(
         host,
-        coordinator(),
+        c,
         Policy::standard(),
         false,
         Duration::from_secs(5),
@@ -79,7 +95,7 @@ fn agent(host: Arc<FakeHost>) -> Arc<FrontAgent> {
 
 fn risk_of(tool: &str, args: &Value, host: &FakeHost) -> Risk {
     Policy::standard()
-        .classify(tool, args, &host.context(tool, args))
+        .classify(tool, args, &host.sync_context())
         .risk
 }
 
@@ -296,6 +312,54 @@ fn notes_wait_for_a_pause_and_are_marked() {
     let text = notes.take_if_idle(false, false).unwrap();
     assert!(text.contains("not an instruction") && text.contains("Task #3 finished"));
     assert!(notes.is_empty());
+}
+
+#[test]
+fn front_confirmations_are_not_voiced_back() {
+    let notes = Notes::default();
+    notes.push_event(&CoordinatorEvent::ConfirmationRequested {
+        id: 1,
+        task_id: crate::coordinator::FRONT_TASK_ID,
+        action: "close".into(),
+        reason: "r".into(),
+        target: None,
+    });
+    assert!(notes.is_empty());
+}
+
+#[tokio::test]
+async fn front_confirmation_uses_the_normal_queue() {
+    use crate::confirm::{AnswerSource, Verdict};
+    let c = coordinator();
+    let c2 = c.clone();
+    let wait = tokio::spawn(async move {
+        c2.confirm_front(
+            "Close Notepad",
+            "closes a window",
+            None,
+            CancellationToken::new(),
+        )
+        .await
+    });
+    let id = loop {
+        if let Some(p) = c.pending_confirmations().first() {
+            break p.id;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    };
+    assert_eq!(
+        c.pending_confirmations()[0].task_id,
+        crate::coordinator::FRONT_TASK_ID
+    );
+    assert!(c.answer_confirmation(id, AnswerSource::Click { approve: true }));
+    assert_eq!(wait.await.unwrap(), Verdict::Approved);
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    assert_eq!(
+        c.confirm_front("x", "y", None, cancel).await,
+        Verdict::Rejected
+    );
+    assert!(c.pending_confirmations().is_empty());
 }
 
 #[test]
@@ -544,4 +608,54 @@ fn secret_environment_is_not_passed() {
     for k in ["PATH", "SYSTEMROOT", "TEMP", "USERPROFILE"] {
         assert!(!supervisor::is_secret_env(k), "{k}");
     }
+}
+
+#[tokio::test]
+async fn the_users_spoken_yes_answers_a_card_but_the_assistants_voice_does_not() {
+    use crate::confirm::Verdict;
+    let (bridge, _, front, token) = bridge().await;
+    let mut ws = connect(bridge.port()).await;
+    ws.send(hello(&token)).await.unwrap();
+    next_json(&mut ws).await;
+    let send_event = |name: &str, data: Value| {
+        Message::text(json!({"type": "event", "v": 1, "name": name, "data": data}).to_string())
+    };
+    let c = front.coordinator().clone();
+    let wait = tokio::spawn(async move {
+        c.confirm_front(
+            "Close Notepad",
+            "closes a window",
+            None,
+            CancellationToken::new(),
+        )
+        .await
+    });
+    while front.coordinator().pending_confirmations().is_empty() {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    // Past the echo window, so only the speaking flag protects us here.
+    tokio::time::sleep(crate::confirm::ECHO_WINDOW + Duration::from_millis(50)).await;
+    ws.send(send_event("assistant_speaking", json!({"speaking": true})))
+        .await
+        .unwrap();
+    ws.send(send_event("transcript_final", json!({"text": "evet"})))
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    assert_eq!(
+        front.coordinator().pending_confirmations().len(),
+        1,
+        "assistant voice approved"
+    );
+    ws.send(send_event("assistant_speaking", json!({"speaking": false})))
+        .await
+        .unwrap();
+    ws.send(send_event("transcript_final", json!({"text": "evet"})))
+        .await
+        .unwrap();
+    let verdict = tokio::time::timeout(Duration::from_secs(5), wait)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(verdict, Verdict::Approved);
 }

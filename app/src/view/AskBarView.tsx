@@ -241,6 +241,10 @@ interface AskBarViewProps {
    * "normal" = violet ring; "max" = red ring + label; undefined = no ring.
    */
   isDragOver?: 'normal' | 'max';
+  /** Mic button and waveform (realtime voice), shown next to the camera. */
+  voiceSlot?: React.ReactNode;
+  /** Live transcript of what the user is saying. */
+  transcript?: string | null;
 }
 
 /**
@@ -267,6 +271,8 @@ export function AskBarView({
   onImagePreview,
   onScreenshot,
   isDragOver,
+  voiceSlot,
+  transcript = null,
 }: AskBarViewProps) {
   const { t } = useI18n();
   /** Ref to the mirror div behind the textarea for command highlighting. */
@@ -648,7 +654,20 @@ export function AskBarView({
               className="relative w-full bg-transparent border-none outline-none text-transparent text-sm placeholder:text-text-secondary py-2 px-1 disabled:opacity-50 resize-none leading-relaxed"
               style={{ caretColor: 'var(--ph-color-text)' }}
             />
+            {transcript ? (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="voice-transcript"
+                className="text-[11px] truncate px-1"
+                style={{ color: 'var(--ph-color-text-secondary)' }}
+              >
+                {transcript}
+              </div>
+            ) : null}
           </div>
+
+          {voiceSlot}
 
           {isAtMaxImages ? (
             <Tooltip label="Maximum 3 images attached">

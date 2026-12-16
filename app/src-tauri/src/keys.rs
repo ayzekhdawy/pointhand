@@ -35,7 +35,7 @@ pub fn is_key_setting(key: &str) -> bool {
 /// Secret name for a cloud provider; local providers have no key.
 pub fn secret_name(provider: &str) -> Result<String, String> {
     match provider.to_ascii_lowercase().as_str() {
-        p @ ("openai" | "anthropic") => Ok(format!("{PREFIX}{p}")),
+        p @ ("openai" | "anthropic" | "google") => Ok(format!("{PREFIX}{p}")),
         _ => Err(format!("{provider} does not use an API key")),
     }
 }

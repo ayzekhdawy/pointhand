@@ -12,6 +12,7 @@ import { SaveField } from '../components/SaveField';
 import { configHelp } from '../configHelpers';
 import styles from '../../styles/settings.module.css';
 import type { RawAppConfig } from '../types';
+import { VoiceSection } from './VoiceSection';
 
 type NotificationSound = 'system' | 'custom' | 'none';
 
@@ -187,6 +188,7 @@ export function SoundTab({ config, resyncToken, onSaved }: SoundTabProps) {
           )}
         />
       </Section>
+      <VoiceSection />
     </>
   );
 }
