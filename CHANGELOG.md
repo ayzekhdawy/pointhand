@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- No prerequisites: the installer now carries the MCP server as one program, mcp\\pointhand-mcp.exe, with the computer-use host next to it, so MCP clients need no Node.js. The installer is per-user (no admin) and installs the WebView2 runtime silently if it is missing.
+- No prerequisites: the installer now carries the MCP server as one program, mcp\pointhand-mcp.exe, with the computer-use host next to it, so MCP clients need no Node.js. The installer is per-user (no admin) and installs the WebView2 runtime silently if it is missing.
 - Voice usage meter: Settings → Sound → Voice → Usage shows audio minutes in and out, screen frames and tokens for the current session and this month, with an estimated cost from an editable price table (voice-prices.toml next to config.toml; the defaults say the date they were taken). An optional monthly cap ends a cloud voice session when the estimate reaches it and stops new ones until next month; local voice and dictation are never stopped.
 - Local model downloads: Settings → Sound → Voice (and the Local profile) now pull the Ollama model for you. Before anything downloads you see the size and the free space on that disk; a download that does not fit is not offered. Whisper and Piper downloads show the free space too, and the voice program refuses one that would fill the disk.
 - Profiles: Settings → Agent → Profile picks Fast, Balanced, Local or Custom in one step. It lists exactly what will change (voice assistant, model speed, background-task provider, and for Local the Agent provider) and saves nothing until you press Apply. Any other mix shows as Custom.
