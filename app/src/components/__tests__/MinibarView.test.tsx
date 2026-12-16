@@ -115,5 +115,11 @@ describe('MinibarView', () => {
     rerender(<MinibarView status={null} lastMessage={null} onClick={() => {}} devMode />);
     expect(screen.getByRole('img', { name: /Developer mode/ }).textContent).toBe('DEV');
   });
+  it('shows the live caption while the agent acts', () => {
+    const { rerender } = render(<MinibarView status={null} lastMessage={null} onClick={() => {}} />);
+    expect(screen.queryByText('Clicking "Send"')).toBeNull();
+    rerender(<MinibarView status={null} lastMessage={null} onClick={() => {}} caption={'Clicking "Send"'} />);
+    expect(screen.getByText('Clicking "Send"').getAttribute('aria-live')).toBe('polite');
+  });
 });
 

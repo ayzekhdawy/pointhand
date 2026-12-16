@@ -275,9 +275,14 @@ pub fn classify_with(
             if tool == "fs_delete" {
                 let target = raw("path");
                 return if args.get("permanent").and_then(Value::as_bool) == Some(true) {
+                    let inside = paths.iter().all(|p| in_scope(p, scope, env));
                     d(
                         Risk::R2,
-                        "delete_permanent",
+                        if inside {
+                            "delete_permanent_scope"
+                        } else {
+                            "delete_permanent"
+                        },
                         format!("Deletes {target} for good; it will not be in the Recycle Bin"),
                     )
                 } else {
@@ -559,6 +564,11 @@ mod tests {
         assert_eq!((r.risk, r.rule), (Risk::R2, "delete"));
         assert!(r.reason.contains("Recycle Bin"));
         let r = c("fs_delete", json!({ "path": ws, "permanent": true }));
+        assert_eq!((r.risk, r.rule), (Risk::R2, "delete_permanent_scope"));
+        let r = c(
+            "fs_delete",
+            json!({ "path": r"D:\old\a.txt", "permanent": true }),
+        );
         assert_eq!((r.risk, r.rule), (Risk::R2, "delete_permanent"));
         assert_eq!(
             c("fs_delete", json!({ "path": r"C:\Windows\Temp" })).risk,

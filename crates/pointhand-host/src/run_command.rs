@@ -376,6 +376,26 @@ mod tests {
             command: "git status".into(),
             ..p
         };
+        // Fluid runs git push directly in "on" mode; Careful asks.
+        let push = Params {
+            command: "git push origin main".into(),
+            shell: Shell::PowerShell,
+            cwd: None,
+            timeout: Duration::from_secs(5),
+        };
+        let fluid = UserPolicy::default();
+        assert_eq!(
+            gate(Mode::On, &classify_with(&push, r"D:\p", &fluid)),
+            Gate::Run
+        );
+        let careful = UserPolicy {
+            autonomy: pointhand_agent::autonomy::Autonomy::CAREFUL,
+            ..UserPolicy::default()
+        };
+        assert_eq!(
+            gate(Mode::On, &classify_with(&push, r"D:\p", &careful)),
+            Gate::Confirm
+        );
         policy.shell.deny = vec!["git*".into()];
         assert_eq!(classify_with(&git, r"C:\", &policy).risk, Risk::R3);
     }

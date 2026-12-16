@@ -45,6 +45,16 @@ export const DEV_SWITCH_COPY: { key: keyof DevSwitches; title: string; detail: s
     title: 'Ask for apps outside the allowed apps',
     detail: 'Apps outside your allowed apps ask first instead of being refused. Elevated windows, password fields and sign-in prompts stay refused.',
   },
+  {
+    key: 'fluid_payments',
+    title: 'Pay and bank without asking (Fluid)',
+    detail: 'In Fluid mode, payment and banking windows, pay/buy/transfer buttons and card fields run without a confirmation card.',
+  },
+  {
+    key: 'elevation_no_card',
+    title: 'No card for administrator rights (Fluid)',
+    detail: 'With administrator rights allowed, Fluid mode skips PointHand\'s card. The Windows UAC prompt still asks you.',
+  },
 ];
 
 const hint = { color: 'var(--ph-color-text-secondary)' };

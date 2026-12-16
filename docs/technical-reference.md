@@ -335,6 +335,19 @@ not R3 and the add-on's would be R2. Entries are trimmed and validated
 (exact allow commands, absolute folders, at most 200 per list, 300
 characters each).
 
+Autonomy (`pointhand_agent::autonomy`, app `autonomy_settings.rs`, config key
+`agent.autonomy`, default Fluid) is applied last in `Policy::classify` when
+`ActionContext.autonomy` is set (library callers that leave it `None` get
+Careful) and in `UserPolicy::classify_command` (MCP host, add-on). In Fluid an
+R2 decision becomes R1 unless `policy/autonomy.toml` lists its rule
+(`payment_window`, `payment_target`, `sensitive_field`, `shell_delete`,
+`delete_permanent`, `shell_refuse` at R2); a listed rule's `unless` switch
+(`fluid_payments`, `shell_deletes`, `elevation_no_card`) lifts it.
+`autonomy::outranks` makes listed rules win ties when command parts are
+combined. The app's executor emits `pointhand://caption` before each action
+(`action_log.rs`; typing is described by its length) and logs it to the
+command log with the risk from the action's own policy context.
+
 Developer mode (`app/src-tauri/src/dev_mode.rs`, config key `dev.mode`,
 types in `pointhand_agent::devmode`) stores the master switch and six
 switches. `DevMode::effective()` is empty while the master switch is off, and

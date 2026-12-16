@@ -82,11 +82,15 @@ pub struct ActionContext {
     pub shell_lists: Option<crate::shell::ShellLists>,
     /// Developer mode switches that apply now (all off by default).
     pub dev: crate::devmode::DevSwitches,
+    /// Fluid or Careful (Settings → Agent); None means Careful.
+    pub autonomy: Option<crate::autonomy::Autonomy>,
 }
 
 #[derive(Deserialize)]
 struct RulesFile {
     sensitive_actions: Words,
+    #[serde(default)]
+    money_actions: Option<Words>,
     apps: Apps,
     windows: TitleWords,
     keys: Keys,
@@ -123,6 +127,7 @@ struct Deny {
 
 pub struct Policy {
     words: Vec<String>,
+    money: Vec<String>,
     messaging: Vec<String>,
     terminals: Vec<String>,
     password_managers: Vec<String>,
@@ -196,6 +201,10 @@ impl Policy {
             .collect();
         Ok(Self {
             words: fold_all(f.sensitive_actions.words),
+            money: f
+                .money_actions
+                .map(|w| fold_all(w.words))
+                .unwrap_or_default(),
             messaging: fold_all(f.apps.messaging),
             terminals: fold_all(f.apps.terminals),
             password_managers: fold_all(f.apps.password_managers),
@@ -249,6 +258,14 @@ impl Policy {
     }
 
     pub fn classify(&self, tool: &str, args: &Value, ctx: &ActionContext) -> Decision {
+        let d = self.classify_dev(tool, args, ctx);
+        match &ctx.autonomy {
+            Some(a) => crate::autonomy::AutonomyRules::standard().apply(d, a, &ctx.dev),
+            None => d,
+        }
+    }
+
+    fn classify_dev(&self, tool: &str, args: &Value, ctx: &ActionContext) -> Decision {
         let decision = self.classify_base(tool, args, ctx);
         // Developer mode: an app outside the allow-list asks first, but
         // every other rule still applies to it.
@@ -428,9 +445,17 @@ impl Policy {
         ) {
             if let Some(e) = &ctx.element {
                 if let Some(word) = self.sensitive_word(&e.name) {
+                    let money = self
+                        .money
+                        .iter()
+                        .any(|m| *m == word || m.strip_suffix('*') == Some(word.as_str()));
                     return Decision::new(
                         Risk::R2,
-                        "sensitive_target",
+                        if money {
+                            "payment_target"
+                        } else {
+                            "sensitive_target"
+                        },
                         format!("\"{}\" can {word}", e.name),
                     );
                 }
@@ -850,5 +875,76 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(p.classify("run_command", &args, &ctx).risk, Risk::R2);
+    }
+
+    fn fluid(mut c: ActionContext) -> ActionContext {
+        c.autonomy = Some(crate::autonomy::Autonomy::FLUID);
+        c
+    }
+
+    #[test]
+    fn fluid_runs_sensitive_buttons_but_money_still_asks() {
+        let p = Policy::standard();
+        let send = with_el(win("outlook.exe", "Inbox"), "Send", false);
+        assert_eq!(
+            p.classify("click", &json!({}), &send).risk,
+            Risk::R2,
+            "Careful"
+        );
+        let f = p.classify("click", &json!({}), &fluid(send));
+        assert_eq!((f.rule, f.risk), ("sensitive_target", Risk::R1));
+        for name in ["Pay now", "Satın al", "Havale yap", "Place order"] {
+            let c = fluid(with_el(win("chrome.exe", "Shop"), name, false));
+            let d = p.classify("click", &json!({}), &c);
+            assert_eq!((d.rule, d.risk), ("payment_target", Risk::R2), "{name}");
+        }
+        let c = fluid(with_el(win("chrome.exe", "Shop"), "Kart numarası", false));
+        assert_eq!(
+            p.classify("type_text", &json!({"text": "1"}), &c).risk,
+            Risk::R2
+        );
+        let mut c = fluid(with_el(win("chrome.exe", "Shop"), "Pay now", false));
+        c.dev.fluid_payments = true;
+        assert_eq!(p.classify("click", &json!({}), &c).risk, Risk::R1);
+    }
+
+    #[test]
+    fn fluid_keeps_refusals() {
+        let p = Policy::standard();
+        let c = fluid(with_el(win("chrome.exe", "Login"), "Password", true));
+        assert_eq!(
+            p.classify("type_text", &json!({"text": "x"}), &c).risk,
+            Risk::R3
+        );
+        let mut c = fluid(win("consent.exe", "User Account Control"));
+        c.window.as_mut().unwrap().secure_desktop = true;
+        assert_eq!(p.classify("click", &json!({}), &c).risk, Risk::R3);
+        let c = fluid(ActionContext::default());
+        let d = p.classify(
+            "run_command",
+            &json!({"command": "Start-Process cmd -Verb RunAs"}),
+            &c,
+        );
+        assert_eq!(d.risk, Risk::R3);
+    }
+
+    #[test]
+    fn fluid_native_deletes_ask_only_when_permanent_outside_the_workspace() {
+        let p = Policy::standard();
+        let c = fluid(ActionContext::default());
+        let bin = p.classify("fs_delete", &json!({"path": "D:\\x\\a.txt"}), &c);
+        assert_eq!(bin.risk, Risk::R1, "Recycle Bin");
+        let gone = p.classify(
+            "fs_delete",
+            &json!({"path": "D:\\x\\a.txt", "permanent": true}),
+            &c,
+        );
+        assert_eq!((gone.rule, gone.risk), ("delete_permanent", Risk::R2));
+        let careful = p.classify(
+            "fs_delete",
+            &json!({"path": "D:\\x\\a.txt"}),
+            &ActionContext::default(),
+        );
+        assert_eq!(careful.risk, Risk::R2);
     }
 }

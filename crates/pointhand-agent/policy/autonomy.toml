@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+# Autonomy. Loaded by crates/pointhand-agent/src/autonomy.rs.
+#
+# Fluid (the default): actions that would ask first (R2) run directly, with a
+# short caption of what PointHand is doing; every action is logged, and
+# touching the mouse or keyboard pauses it, double Escape stops it. Only the
+# rules below still show a confirmation card in Fluid. A Developer mode
+# switch named in "unless" lets that rule run without the card too.
+# Careful: every R2 action asks, as before.
+# Refused actions (R3: password fields, sign-in and UAC prompts, Windows
+# folders, private data) stay refused in both modes.
+
+# Money: payment and banking windows, pay/buy/transfer buttons, card and
+# account fields.
+[[still_ask]]
+rule = "payment_window"
+unless = "fluid_payments"
+
+[[still_ask]]
+rule = "payment_target"
+unless = "fluid_payments"
+
+[[still_ask]]
+rule = "sensitive_field"
+unless = "fluid_payments"
+
+# Permanent deletes outside the PointHand folders.
+[[still_ask]]
+rule = "shell_delete"
+unless = "shell_deletes"
+
+[[still_ask]]
+rule = "delete_permanent"
+unless = "shell_deletes"
+
+# Administrator rights (only R2 when Developer mode allows elevation).
+[[still_ask]]
+rule = "shell_refuse"
+unless = "elevation_no_card"

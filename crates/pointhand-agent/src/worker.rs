@@ -605,6 +605,7 @@ mod tests {
                 scope: None,
                 shell_lists: None,
                 dev: Default::default(),
+                autonomy: None,
             }
         }
         async fn execute(&self, tool: &str, _args: &Value) -> Result<String, String> {

@@ -33,16 +33,23 @@ pub struct DevSwitches {
     pub no_countdown: bool,
     /// Apps outside your allowed apps ask first instead of being refused.
     pub relax_allow_list: bool,
+    /// Fluid: payments and banking run without a confirmation card.
+    pub fluid_payments: bool,
+    /// Fluid: administrator rights (once allowed) run without PointHand's
+    /// card; the Windows UAC prompt is still yours.
+    pub elevation_no_card: bool,
 }
 
 impl DevSwitches {
-    pub const NAMES: [&'static str; 6] = [
+    pub const NAMES: [&'static str; 8] = [
         "allow_elevation",
         "shell_deletes",
         "package_installs",
         "live_screen_default",
         "no_countdown",
         "relax_allow_list",
+        "fluid_payments",
+        "elevation_no_card",
     ];
 
     pub fn get(&self, name: &str) -> Option<bool> {
@@ -53,6 +60,8 @@ impl DevSwitches {
             "live_screen_default" => self.live_screen_default,
             "no_countdown" => self.no_countdown,
             "relax_allow_list" => self.relax_allow_list,
+            "fluid_payments" => self.fluid_payments,
+            "elevation_no_card" => self.elevation_no_card,
             _ => return None,
         })
     }
@@ -319,6 +328,8 @@ mod tests {
             live_screen_default: true,
             no_countdown: true,
             relax_allow_list: true,
+            fluid_payments: true,
+            elevation_no_card: true,
         };
         for rule in [
             "shell_write_system",

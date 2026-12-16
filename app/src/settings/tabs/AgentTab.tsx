@@ -6,6 +6,7 @@
 
 import { useState, useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { AutonomySection } from './AutonomySection';
 
 import { Section, TextField, Dropdown, Toggle } from '../components';
 import { SaveField } from '../components/SaveField';
@@ -178,6 +179,7 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
 
   return (
     <>
+      <AutonomySection />
       <Section heading="Provider">
         <SaveField
           section="agent"

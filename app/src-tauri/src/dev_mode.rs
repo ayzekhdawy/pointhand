@@ -212,7 +212,9 @@ mod tests {
                     "package_installs" => &mut s.package_installs,
                     "live_screen_default" => &mut s.live_screen_default,
                     "no_countdown" => &mut s.no_countdown,
-                    _ => &mut s.relax_allow_list,
+                    "relax_allow_list" => &mut s.relax_allow_list,
+                    "fluid_payments" => &mut s.fluid_payments,
+                    _ => &mut s.elevation_no_card,
                 } = true
             });
             assert_eq!(

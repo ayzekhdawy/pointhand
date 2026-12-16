@@ -74,6 +74,7 @@ fn shell_context() -> ActionContext {
         scope: Some(crate::shell_settings::scope()),
         shell_lists: Some(crate::shell_settings::lists()),
         dev: crate::dev_mode::effective(),
+        autonomy: Some(crate::autonomy_settings::current()),
         ..Default::default()
     }
 }
@@ -372,6 +373,9 @@ pub struct HostExecutor {
     window: Mutex<Option<i64>>,
     elevated: Mutex<bool>,
     generation: AtomicU64,
+    /// The policy context of the action about to run (for its caption and
+    /// log line).
+    last: Mutex<Option<ActionContext>>,
 }
 
 impl Executor for HostExecutor {
@@ -419,7 +423,7 @@ impl Executor for HostExecutor {
                 name: e.name.clone(),
                 is_password: e.is_password,
             });
-        ActionContext {
+        let ctx = ActionContext {
             window: Some(WindowInfo {
                 title: obs.title.clone(),
                 process: obs.process.clone(),
@@ -431,7 +435,10 @@ impl Executor for HostExecutor {
             scope: Some(crate::shell_settings::scope()),
             shell_lists: Some(crate::shell_settings::lists()),
             dev: crate::dev_mode::effective(),
-        }
+            autonomy: Some(crate::autonomy_settings::current()),
+        };
+        *self.last.lock().unwrap() = Some(ctx.clone());
+        ctx
     }
 
     async fn execute(&self, tool: &str, args: &Value) -> Result<String, String> {
@@ -455,8 +462,27 @@ impl Executor for HostExecutor {
         }
         let input = !matches!(needs(tool, &args), Needs::None);
         let logged = matches!(tool, "fs_delete" | "process_stop").then(|| args.clone());
+        // Live caption and action log (no typed text).
+        let action = crate::action_log::is_logged_action(tool).then(|| {
+            let ctx = self
+                .last
+                .lock()
+                .unwrap()
+                .take()
+                .unwrap_or_else(shell_context);
+            let text = crate::action_log::caption(tool, &args, ctx.element.as_ref());
+            let risk = pointhand_agent::policy::Policy::standard()
+                .classify(tool, &args, &ctx)
+                .risk;
+            crate::action_log::announce(&text);
+            (text, risk)
+        });
         let started = std::time::Instant::now();
         let result = host(tool, args).await.map(compact_result);
+        if let Some((text, risk)) = &action {
+            let ms = started.elapsed().as_millis() as u64;
+            crate::action_log::record(tool, text, *risk, result.is_ok(), ms);
+        }
         if let Some(a) = logged {
             let risk =
                 pointhand_agent::paths::classify(tool, &a, &crate::shell_settings::scope()).risk;

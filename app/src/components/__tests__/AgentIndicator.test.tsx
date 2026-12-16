@@ -305,4 +305,25 @@ describe('AgentIndicator', () => {
     render(<AgentIndicator {...props} pendingConfirmation={{ ...props.pendingConfirmation, action_id: 'a4' }} />);
     expect((screen.getByRole('button', { name: 'Allow' }) as HTMLButtonElement).disabled).toBe(true);
   });
+  it('has no countdown in Fluid mode', async () => {
+    render(
+      <AgentIndicator
+        isActive
+        status="waiting_confirmation"
+        lastAction={null}
+        reasoning={null}
+        pendingConfirmation={{ action_id: 'f1', action: 'click on "Pay"', description: 'Pays' }}
+        onStop={() => {}}
+        onConfirm={() => {}}
+        onReject={() => {}}
+      />,
+    );
+    const allow = screen.getByRole('button', { name: 'Allow' }) as HTMLButtonElement;
+    expect(allow.disabled).toBe(true);
+    await act(async () => {});
+    act(() => emitTauriEvent('pointhand://autonomy', { mode: 'fluid' }));
+    expect(allow.disabled).toBe(false);
+    act(() => emitTauriEvent('pointhand://autonomy', { mode: 'careful' }));
+    expect(allow.disabled).toBe(true);
+  });
 });

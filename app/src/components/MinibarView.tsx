@@ -21,6 +21,8 @@ interface MinibarViewProps {
   commands?: number;
   /** A Developer mode relaxation is on. */
   devMode?: boolean;
+  /** What the agent is doing right now (a few words, no typed text). */
+  caption?: string | null;
 }
 
 const statusDotColors: Record<string, string> = {
@@ -35,7 +37,7 @@ const statusDotColors: Record<string, string> = {
 const cornerBtn =
   'absolute w-5 h-5 rounded-full flex items-center justify-center text-[9px] leading-none text-white shadow focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ph-color-text)] cursor-pointer';
 
-export function MinibarView({ status, onClick, running = false, paused = false, onStop, onPauseToggle, recording = false, commands = 0, devMode = false }: MinibarViewProps) {
+export function MinibarView({ status, onClick, running = false, paused = false, onStop, onPauseToggle, recording = false, commands = 0, devMode = false, caption = null }: MinibarViewProps) {
   const { t } = useI18n();
   const dotColor = status ? statusDotColors[status] ?? 'bg-[var(--ph-color-text-secondary)]' : 'bg-[var(--ph-color-success)]';
   const isPulsing = status === 'executing' || status === 'analyzing' || status === 'capturing';
@@ -105,6 +107,16 @@ export function MinibarView({ status, onClick, running = false, paused = false, 
           title={t('minibar.recording')}
           className="absolute top-0 left-0 w-3 h-3 rounded-full bg-[var(--ph-color-danger)] border-2 border-surface-base"
         />
+      ) : null}
+      {caption ? (
+        <span
+          role="status"
+          aria-live="polite"
+          className="absolute left-full top-1/2 -translate-y-1/2 ml-1 max-w-48 truncate px-2 py-0.5 rounded-md text-[10px] whitespace-nowrap pointer-events-none border border-surface-base"
+          style={{ background: 'var(--ph-color-surface-raised, rgb(var(--ph-rgb-fg) / 0.12))', color: 'var(--ph-color-text)' }}
+        >
+          {caption}
+        </span>
       ) : null}
       {devMode ? (
         <span

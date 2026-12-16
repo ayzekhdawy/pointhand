@@ -14,6 +14,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::autonomy::Autonomy;
 use crate::devmode::{DevMode, DevSwitches};
 use crate::paths::Scope;
 use crate::shell::{AllowEntry, ShellLists};
@@ -128,6 +129,9 @@ pub struct UserPolicy {
     pub shell: ShellSettings,
     #[serde(default)]
     pub dev: DevMode,
+    /// Fluid (default) or Careful.
+    #[serde(default)]
+    pub autonomy: Autonomy,
 }
 
 impl Default for UserPolicy {
@@ -136,6 +140,7 @@ impl Default for UserPolicy {
             version: VERSION,
             shell: ShellSettings::default(),
             dev: DevMode::default(),
+            autonomy: Autonomy::default(),
         }
     }
 }
@@ -172,10 +177,16 @@ impl UserPolicy {
             .and_then(|v| serde_json::from_value::<DevMode>(v).ok())
             .map(DevMode::normalized)
             .unwrap_or_default();
+        let autonomy = raw
+            .get("autonomy")
+            .cloned()
+            .and_then(|v| serde_json::from_value::<Autonomy>(v).ok())
+            .unwrap_or_default();
         Self {
             version: VERSION,
             shell,
             dev,
+            autonomy,
         }
     }
 
@@ -222,8 +233,13 @@ impl UserPolicy {
     }
 
     /// Risk class for a shell command under these choices.
+    /// Risk class for a shell command under these choices, autonomy
+    /// included (Fluid runs most R2 commands directly).
     pub fn classify_command(&self, command: &str, cwd: &str) -> crate::policy::Decision {
-        crate::shell::classify_command_dev(command, cwd, &self.scope(), &self.lists(), &self.dev())
+        let dev = self.dev();
+        let d =
+            crate::shell::classify_command_dev(command, cwd, &self.scope(), &self.lists(), &dev);
+        crate::autonomy::AutonomyRules::standard().apply(d, &self.autonomy, &dev)
     }
 }
 
@@ -347,7 +363,10 @@ mod tests {
 
     #[test]
     fn classification_uses_the_choices() {
-        let mut p = UserPolicy::default();
+        let mut p = UserPolicy {
+            autonomy: Autonomy::CAREFUL,
+            ..UserPolicy::default()
+        };
         let cmd = "Start-Process powershell -Verb RunAs";
         assert_eq!(p.classify_command(cmd, r"C:\").risk, Risk::R3);
         p.dev.enabled = true;
@@ -355,5 +374,47 @@ mod tests {
         assert_eq!(p.classify_command(cmd, r"C:\").risk, Risk::R2);
         p.shell.deny = vec!["git status*".into()];
         assert_eq!(p.classify_command("git status", r"C:\").risk, Risk::R3);
+    }
+
+    #[test]
+    fn autonomy_defaults_to_fluid_and_applies_to_commands() {
+        let p = UserPolicy::default();
+        assert!(p.autonomy.is_fluid());
+        assert_eq!(
+            UserPolicy::parse(r#"{"version":1}"#).autonomy,
+            Autonomy::FLUID
+        );
+        let careful = UserPolicy::parse(r#"{"version":1,"autonomy":{"mode":"careful"}}"#);
+        assert_eq!(careful.autonomy, Autonomy::CAREFUL);
+        assert_eq!(
+            UserPolicy::parse(r#"{"version":1,"autonomy":{"mode":"wild"}}"#).autonomy,
+            Autonomy::FLUID
+        );
+        // git push asks in Careful, runs in Fluid; a permanent delete outside
+        // the workspace asks in both; system folders stay refused.
+        assert_eq!(
+            careful
+                .classify_command("git push origin main", r"D:\p")
+                .risk,
+            Risk::R2
+        );
+        assert_eq!(
+            p.classify_command("git push origin main", r"D:\p").risk,
+            Risk::R1
+        );
+        assert_eq!(
+            p.classify_command(r"Remove-Item D:\p\a.txt", r"D:\p").risk,
+            Risk::R2
+        );
+        assert_eq!(
+            p.classify_command(r"del C:\Windows\win.ini", r"C:\").risk,
+            Risk::R3
+        );
+        // A chain cannot hide the delete behind another R2 part.
+        assert_eq!(
+            p.classify_command(r"git push; Remove-Item D:\p\a.txt", r"D:\p")
+                .risk,
+            Risk::R2
+        );
     }
 }

@@ -453,7 +453,7 @@ fn d(risk: Risk, rule: &'static str, reason: impl Into<String>) -> Decision {
 }
 
 fn worse(a: Decision, b: Decision) -> Decision {
-    if b.risk > a.risk {
+    if crate::autonomy::outranks(&b, &a) {
         b
     } else {
         a
@@ -583,10 +583,15 @@ impl Ctx<'_> {
             );
         }
         if delete {
+            let inside = in_scope(&p, self.scope, self.env);
             return self.relax(
                 d(
                     Risk::R2,
-                    "shell_delete",
+                    if inside {
+                        "shell_delete_scope"
+                    } else {
+                        "shell_delete"
+                    },
                     format!("deletes {raw} for good (not to the Recycle Bin)"),
                 ),
                 "",
@@ -1246,7 +1251,8 @@ mod tests {
     #[test]
     fn deletes_always_ask_and_recursive_says_so() {
         let dd = c("Remove-Item old.txt");
-        assert_eq!((dd.risk, dd.rule), (Risk::R2, "shell_delete"));
+        assert_eq!(dd.risk, Risk::R2);
+        assert!(dd.rule.starts_with("shell_delete"));
         assert!(dd.reason.contains("for good"));
         let dd = c("rm -r build");
         assert_eq!(dd.risk, Risk::R2);

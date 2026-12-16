@@ -16,6 +16,8 @@ export interface DevSwitches {
   live_screen_default: boolean;
   no_countdown: boolean;
   relax_allow_list: boolean;
+  fluid_payments: boolean;
+  elevation_no_card: boolean;
 }
 
 export interface DevMode {
@@ -30,6 +32,8 @@ export const DEV_SWITCHES_OFF: DevSwitches = {
   live_screen_default: false,
   no_countdown: false,
   relax_allow_list: false,
+  fluid_payments: false,
+  elevation_no_card: false,
 };
 
 export const DEV_OFF: DevMode = { enabled: false, switches: DEV_SWITCHES_OFF };

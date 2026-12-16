@@ -2,6 +2,7 @@
 // Copyright 2026 Logan Nguyen, 2026 ayzekhdawy. Modified for PointHand.
 import { memo, useEffect, useId, useState } from 'react';
 import { useDevMode } from '../hooks/useDevMode';
+import { useAutonomy } from '../hooks/useAutonomy';
 import { useI18n, type MessageKey } from '../i18n';
 import { motion, AnimatePresence } from 'framer-motion';
 import type {
@@ -61,7 +62,10 @@ const AgentConfirmation = memo(function AgentConfirmation({
   const titleId = useId();
   const descId = useId();
   const dev = useDevMode();
-  const noWait = dev.enabled && dev.switches.no_countdown;
+  const autonomy = useAutonomy();
+  // No countdown in Fluid (the card only appears for money, permanent
+  // deletes and administrator rights) or with the Developer mode switch.
+  const noWait = autonomy.mode === 'fluid' || (dev.enabled && dev.switches.no_countdown);
   const [left, setLeft] = useState(CONFIRM_ARM_SECONDS);
   useEffect(() => {
     const id = setInterval(() => {

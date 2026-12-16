@@ -32,6 +32,7 @@ import { TipBar } from './components/TipBar';
 import { useTips } from './hooks/useTips';
 import { MinibarView } from './components/MinibarView';
 import { useDevMode, devActive } from './hooks/useDevMode';
+import { useCaption } from './hooks/useCaption';
 import { ModelPicker } from './components/ModelPicker';
 import { CapabilityMismatchStrip } from './components/CapabilityMismatchStrip';
 import { getCapabilityConflicts, hasVisionConflict } from './config/capabilityConflicts';
@@ -259,6 +260,7 @@ function App() {
   const taskBoard = useTasks();
   const shellSessions = useShellSessions();
   const devMode = useDevMode();
+  const caption = useCaption();
   const i18n = useI18n();
   // Summoning PointHand while tasks run puts focus on Stop all.
   const [stopFocusToken, setStopFocusToken] = useState(0);
@@ -1858,6 +1860,7 @@ function App() {
           recording={streamDebug && taskBoard.active.length > 0}
           commands={shellSessions.running}
           devMode={devActive(devMode)}
+          caption={caption}
           onClick={() => {
             void invoke('exit_minibar_size');
             setOverlayState('visible');

@@ -41,6 +41,8 @@ mod full_access;
 mod shell_settings;
 mod policy_file;
 mod dev_mode;
+mod autonomy_settings;
+mod action_log;
 #[cfg(target_os = "windows")]
 mod tasks;
 #[cfg(target_os = "windows")]
@@ -856,6 +858,11 @@ pub fn run() {
                     ),
                     Some(app_data_dir.join("stream-debug")),
                 );
+                action_log::init(app.handle().clone());
+                match database::open_database(&app_data_dir) {
+                    Ok(conn) => autonomy_settings::init(conn, app.handle().clone()),
+                    Err(e) => eprintln!("pointhand: autonomy setting unavailable: {e}"),
+                }
                 match database::open_database(&app_data_dir) {
                     Ok(conn) => dev_mode::init(conn, app.handle().clone()),
                     Err(e) => eprintln!("pointhand: Developer mode settings unavailable: {e}"),
@@ -998,6 +1005,8 @@ pub fn run() {
             shell_settings::set_shell_settings,
             dev_mode::get_dev_mode,
             dev_mode::set_dev_mode,
+            autonomy_settings::get_autonomy,
+            autonomy_settings::set_autonomy,
             #[cfg(target_os = "windows")]
             live_stream::get_live_stream,
             #[cfg(target_os = "windows")]

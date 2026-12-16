@@ -21,6 +21,14 @@ words = [
   "paylaş*", "onayla*", "onay", "transfer*", "havale*", "eft", "imzala*", "izin", "kabul",
 ]
 
+[money_actions]
+# Sensitive words that move money (rule payment_target). In Fluid mode these
+# still ask; the other sensitive words run with a caption.
+words = [
+  "pay", "payment", "buy", "purchase", "order", "checkout", "transfer",
+  "öde", "ödeme", "öden", "ödeyin", "satın", "sipariş*", "transfer*", "havale*", "eft",
+]
+
 [apps]
 # Process names without .exe, lower case.
 messaging = [

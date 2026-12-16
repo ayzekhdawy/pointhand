@@ -24,6 +24,11 @@ to = "R1"
 
 [[relax]]
 switch = "shell_deletes"
+rule = "shell_delete_scope"
+to = "R1"
+
+[[relax]]
+switch = "shell_deletes"
 rule = "shell_ask"
 id = "delete_folder"
 to = "R1"

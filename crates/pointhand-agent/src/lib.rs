@@ -12,6 +12,7 @@
 //! on top of `pointhand-core`, which keeps the input mutex, the allow-list and
 //! the elevated-window refusal as the final guard.
 
+pub mod autonomy;
 pub mod confirm;
 pub mod coordinator;
 pub mod devmode;
