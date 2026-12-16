@@ -13,7 +13,8 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::{
-    CloseHandle, SetHandleInformation, HANDLE, HANDLE_FLAGS, HANDLE_FLAG_INHERIT, WAIT_OBJECT_0,
+    CloseHandle, SetHandleInformation, HANDLE, HANDLE_FLAGS, HANDLE_FLAG_INHERIT,
+    INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
 };
 use windows::Win32::Security::SECURITY_ATTRIBUTES;
 use windows::Win32::Storage::FileSystem::ReadFile;
@@ -313,6 +314,13 @@ fn spawn(spec: &RunSpec, cmdline: &str, job: &Owned, want_pty: bool) -> Result<C
                 .map_err(|e| format!("attributes: {e}"))?;
                 let mut si = STARTUPINFOEXW::default();
                 si.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
+                // Without this the child can inherit this process's
+                // redirected stdio (as under a test runner or a service)
+                // instead of attaching to the pseudo console.
+                si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+                si.StartupInfo.hStdInput = INVALID_HANDLE_VALUE;
+                si.StartupInfo.hStdOutput = INVALID_HANDLE_VALUE;
+                si.StartupInfo.hStdError = INVALID_HANDLE_VALUE;
                 si.lpAttributeList = list;
                 CreateProcessW(
                     PCWSTR::null(),
@@ -515,6 +523,10 @@ pub fn run_observed(
         }
         // SAFETY: waiting on our own process handle.
         if unsafe { WaitForSingleObject(process.raw(), 50) } == WAIT_OBJECT_0 {
+            // A kill ends the process before this loop sees the flag.
+            if stop.load(Ordering::Acquire) {
+                end = Some(End::Stopped);
+            }
             break;
         }
         if stop.load(Ordering::Acquire) {
