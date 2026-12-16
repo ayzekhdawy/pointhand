@@ -49,6 +49,7 @@ mod action_log;
 #[cfg(target_os = "windows")]
 mod tasks;
 #[cfg(target_os = "windows")]
+mod updater;
 mod usage;
 mod voice;
 #[cfg(target_os = "windows")]
@@ -678,6 +679,13 @@ pub fn run() {
                 .with_denylist(&["main"])
                 .build(),
         );
+    let context = tauri::generate_context!();
+    #[cfg(feature = "updater")]
+    let builder = if updater::configured(context.config()) {
+        builder.plugin(tauri_plugin_updater::Builder::new().build())
+    } else {
+        builder
+    };
 
     builder
         .setup(|app| {
@@ -689,17 +697,32 @@ pub fn run() {
                 MenuItem::with_id(app, "pause_all", "Pause all tasks", true, None::<&str>)?;
             let resume_item =
                 MenuItem::with_id(app, "resume_all", "Resume all tasks", true, None::<&str>)?;
+            let tasks_item = MenuItem::with_id(app, "tasks", "Tasks", true, None::<&str>)?;
+            let settings_item =
+                MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+            let update_item = MenuItem::with_id(
+                app,
+                "update",
+                "Check for updates",
+                updater::configured(app.config()),
+                None::<&str>,
+            )?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let tray_menu = Menu::with_items(
                 app,
                 &[
                     &show_item,
-                    &stop_item,
                     &pause_item,
                     &resume_item,
+                    &stop_item,
+                    &tasks_item,
+                    &settings_item,
+                    &update_item,
                     &quit_item,
                 ],
             )?;
+            app.manage(updater::UpdateMenu(update_item.clone()));
+            updater::start_background(app.handle());
 
             let tray_icon = tauri::image::Image::from_bytes(include_bytes!("../icons/128x128.png"))
                 .expect("Failed to load tray icon");
@@ -711,9 +734,17 @@ pub fn run() {
                 .menu(&tray_menu)
                 .show_menu_on_left_click(true)
                 .on_menu_event(|app, event| match event.id.as_ref() {
-                    "show" => {
+                    // The Tasks panel lives in the ask bar.
+                    "show" | "tasks" => {
                         show_overlay(app, crate::context::ActivationContext::empty());
                     }
+                    "settings" => {
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let _ = open_settings_window(app).await;
+                        });
+                    }
+                    "update" => updater::tray_clicked(app),
                     #[cfg(target_os = "windows")]
                     "stop_all" => match app.try_state::<Arc<tasks::TaskRuntime>>() {
                         Some(rt) => rt.stop_all(),
@@ -1081,6 +1112,8 @@ pub fn run() {
             live_stream::set_live_stream,
             #[cfg(target_os = "windows")]
             tasks::answer_worker,
+            updater::update_check,
+            updater::update_install,
             usage::usage_summary,
             usage::set_usage_cap,
             usage::reveal_price_table,
@@ -1141,7 +1174,7 @@ pub fn run() {
             // Search pipeline
             search::search_pipeline,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app_handle, event| {
             if let RunEvent::WindowEvent {

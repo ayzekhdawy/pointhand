@@ -71,7 +71,7 @@ function Row({ label, line, currency }: { label: string; line: UsageLine; curren
       <span className="flex-1 min-w-0" style={{ color: 'var(--ph-color-text-secondary)' }}>
         {describe(line.counters)}
       </span>
-      <span>{line.cost === null ? 'no price' : '≈ ' + formatMoney(line.cost, currency)}</span>
+      <span title="Estimate">{line.cost === null ? 'no price' : '≈ ' + formatMoney(line.cost, currency)}</span>
     </div>
   );
 }
@@ -147,7 +147,7 @@ export function UsageSection() {
               <span>Nothing yet this month.</span>
             )}
             <span>
-              Total this month: <strong>≈ {formatMoney(summary.month_total, currency)}</strong>
+              Total this month (estimate): <strong>≈ {formatMoney(summary.month_total, currency)}</strong>
             </span>
             <label className="flex items-center gap-2 pt-1">
               <span>Monthly cap ({currency})</span>
@@ -171,7 +171,8 @@ export function UsageSection() {
               </span>
             ) : null}
             <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-              Estimates from your price table (defaults taken {summary.taken}). Your provider&apos;s bill is what counts.
+              All costs are estimates: the prices in your table (defaults taken {summary.taken}) and the number of tokens
+              counted for each screen frame are approximations. Your provider&apos;s bill is what counts.
             </span>
             {summary.prices_error ? (
               <span role="alert" style={{ color: 'var(--ph-color-danger)' }}>

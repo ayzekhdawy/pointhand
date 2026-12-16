@@ -393,6 +393,10 @@ Handshake: `hello{version, features, nonce}` → `challenge{version, features, n
 
 App side: `app/src-tauri/src/full_access.rs` stores consent (`fa.copy_version` = `COPY_VERSION`, `fa.consent_ts`, `fa.enabled`) in `app_config`, exposes `fa_status`, `fa_consent`, `fa_disable`, `fa_connect`, `fa_pair_start`, `fa_pair_confirm`, `fa_pair_cancel`, `fa_unpair`, sets `pointhand_agent::tools::set_shell_available`, and runs the worker's `run_command` (policy class from `Policy::classify`; R2 is approved by the worker before execution and gets a token). The UI is `settings/tabs/FullAccessTab.tsx` with the `fa.*` strings.
 
+## Updates and channels
+
+The Cargo feature updater (default) adds tauri-plugin-updater; the Store build is compiled with --no-default-features. updater.rs registers the plugin only when tauri.conf carries plugins.updater.pubkey (added by the release workflow), checks 60 s after start and every 24 h, and relabels the tray item. update_install refuses while any task is not finished (queued, running, waiting for the user, paused), because installing restarts the app. The downloaded package is verified by the updater against the public key before it runs.
+
 ## Packaged MCP server
 
 pointhand-mcp.exe is a Node single executable application, built by client/scripts/build-sea.mjs. The steps:

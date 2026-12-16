@@ -14,6 +14,8 @@ import { invoke } from '@tauri-apps/api/core';
 import pointhandLogo from '../../../src-tauri/icons/128x128.png';
 import pkg from '../../../package.json';
 import { Section, ConfirmDialog } from '../components';
+import { UpdatesSection } from './UpdatesSection';
+import { StartupSection } from './StartupSection';
 import styles from '../../styles/settings.module.css';
 import type { RawAppConfig } from '../types';
 
@@ -85,6 +87,8 @@ export function AboutTab({ onSaved, onReload }: AboutTabProps) {
         </div>
       </div>
 
+      <UpdatesSection />
+      <StartupSection />
       <Section heading="File">
         <div className={styles.aboutLinkRow}>
           <button
