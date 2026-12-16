@@ -19,3 +19,12 @@ Alpha 2 exposes `emergency_stop` over MCP. It signals the native event outside t
 ## Shell commands (MCP `run_command`)
 
 Every command is classified by `crates/pointhand-agent/policy/shell-rules.toml` before it runs. `POINTHAND_SHELL=readonly` (default) runs only R0 reads; `on` runs R0/R1 and asks for R2 in a native Windows dialog owned by the host, titled `PointHand: confirm command`; PointHand's own input refuses that window (and its buttons), so the agent cannot approve itself. No answer means no. R3 (elevation, Defender/UAC off, wiping, credential dumping, stopping PointHand) is always refused. Commands run unelevated in a Job Object with a cleaned environment; the whole tree is killed on timeout, Stop, double Escape or `emergency_stop`. A command that waits for input is stopped, never answered.
+
+## Full Access add-on
+
+- Transport: named pipe `\\.\pipe\PointHand.FullAccess.<SID>` with a protected DACL for the current user only, `PIPE_REJECT_REMOTE_CLIENTS`, created as the first instance (a second server cannot squat the name).
+- Peer checks: the add-on gets the client PID (`GetNamedPipeClientProcessId`) and accepts only the PointHand Store package or `PointHand.exe` / `pointhand-app.exe` with a valid Authenticode signature from the same signer as the add-on; the app checks the add-on the same way. Unsigned builds refuse every peer unless `POINTHAND_FULLACCESS_DEV=1` is set on both sides.
+- Pairing: 32-byte secret, 6-digit code derived from it and both nonces, confirmed by the user in the app; stored in Credential Manager on each side. Sessions: HMAC-SHA256 challenge-response in both directions; protocol versioned (`hello{version, features}`).
+- Commands: the add-on runs its own classifier. R3 is refused even with a token; R2 needs a single-use token (HMAC over SHA-256 of the command, folder, task id, expiry ≤ 60 s and a nonce). Runs use the P5b-2 runner (Job Object, cleaned environment, no elevation, prompts never answered).
+- Kill switches: shared stop event, the add-on's own double-Escape hook (physical keys only, nothing recorded), and closing the app connection.
+- Log: `%LOCALAPPDATA%\PointHand\FullAccess\audit.jsonl`, secrets masked, local only.

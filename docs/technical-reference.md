@@ -343,3 +343,11 @@ Each refuse and ask rule in `shell-rules.toml` carries `yes` and `no` examples t
 | on | run | run | dialog | `refused` |
 
 The dialog is a `MessageBoxW` (Yes/No, No default, topmost) on its own thread, titled `PointHand: confirm command #<pid>-<n>`; after `POINTHAND_SHELL_CONFIRM_S` (5–600, default 60) or a stop it is closed with No and the call fails with `confirmation_timeout` or the stop message. `ensure_reachable` in pointhand-core refuses input to any window whose root title starts with `pointhand_core::CONFIRM_TITLE_PREFIX` (`protected_window`). Results: `exit_code`, `end` (`exited`/`timed_out`/`stopped`/`waiting_for_input`), `output`, `truncated`, `total_bytes`, `duration_ms`, `cwd`, `policy` {risk, rule, reason}, `confirmed`. The host watches `Local\PointHand.StopAll` and kills every running command's job on a stop. The MCP client waits `timeout_s` + confirmation time + 30 s.
+
+## Full Access add-on
+
+Crate `crates/pointhand-fullaccess` (lib `pointhand_fullaccess`, bin `PointHandFullAccess`). Modules: `proto` (messages, HMAC, tokens, pairing code), `gate` (the add-on's own admit rule), `audit`, `wire` (JSON lines, 1 MiB cap), `escape` (double-press detector), and on Windows `win` (SID, DACL, signer and package checks), `server`, `client`, `hook`.
+
+Handshake: `hello{version, features, nonce}` → `challenge{version, features, nonce, paired, addon_version}` → either `auth{mac}` → `ready{mac}`, or `pair_start` → `pair_offer{secret}` (+ code window) → `pair_confirm{mac}` → `ready{mac}`. Requests carry `req`: `run{command, shell, cwd, timeout_s, task_id, token?}` streams `started{id, risk, rule}`, `output{data}` and ends with `exit{…}` or `refused{message}`; `kill{id}`, `stop_all`, `status`, `audit_query{limit}`, `audit_clear`, `unpair`, `ping`.
+
+App side: `app/src-tauri/src/full_access.rs` stores consent (`fa.copy_version` = `COPY_VERSION`, `fa.consent_ts`, `fa.enabled`) in `app_config`, exposes `fa_status`, `fa_consent`, `fa_disable`, `fa_connect`, `fa_pair_start`, `fa_pair_confirm`, `fa_pair_cancel`, `fa_unpair`, sets `pointhand_agent::tools::set_shell_available`, and runs the worker's `run_command` (policy class from `Policy::classify`; R2 is approved by the worker before execution and gets a token). The UI is `settings/tabs/FullAccessTab.tsx` with the `fa.*` strings.

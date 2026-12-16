@@ -5,9 +5,6 @@
 //! The pane shows each command and its live output; whatever runs commands
 //! (the Full Access client) emits these events and registers a stopper.
 
-// The producer is the Full Access client (next PR in the stack).
-#![allow(dead_code)]
-
 use std::sync::{Mutex, OnceLock};
 
 use serde::Serialize;

@@ -48,6 +48,7 @@ time = { version = "0.3", features = ["std"] }
 async-trait = "0.1"
 
 [target.'cfg(target_os = "windows")'.dependencies]
+pointhand-fullaccess = { path = "../../crates/pointhand-fullaccess" }
 pointhand-core = { path = "../../crates/pointhand-core" }
 pointhand-stream = { path = "../../crates/pointhand-stream" }
 windows = { version = "0.61", features = [

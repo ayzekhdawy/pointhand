@@ -436,7 +436,16 @@ impl Utf8 {
 
 /// Runs a command to the end. on_output gets the raw terminal stream (for
 /// the pane); the Outcome carries the plain capped text (for the model).
-pub fn run(spec: &RunSpec, mut on_output: impl FnMut(&str)) -> Result<Outcome, String> {
+pub fn run(spec: &RunSpec, on_output: impl FnMut(&str)) -> Result<Outcome, String> {
+    run_observed(spec, |_| {}, on_output)
+}
+
+/// Like [run], and tells on_start the command's id (for [kill]) once it runs.
+pub fn run_observed(
+    spec: &RunSpec,
+    on_start: impl FnOnce(u64),
+    mut on_output: impl FnMut(&str),
+) -> Result<Outcome, String> {
     let started = Instant::now();
     let timeout = spec.timeout.min(MAX_TIMEOUT);
     let exe = executable(spec.shell, &|k| std::env::var(k).ok(), &|p| {
@@ -458,6 +467,7 @@ pub fn run(spec: &RunSpec, mut on_output: impl FnMut(&str)) -> Result<Outcome, S
             stop: stop.clone(),
         },
     );
+    on_start(id);
 
     let (tx, rx) = mpsc::channel::<Vec<u8>>();
     let Child {

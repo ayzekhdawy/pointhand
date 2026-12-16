@@ -110,8 +110,41 @@ fn worker_tools() -> Vec<ToolSpec> {
     ]
 }
 
+static SHELL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The app sets this while the Full Access add-on is paired, connected and
+/// switched on; only then does the worker get run_command.
+pub fn set_shell_available(on: bool) {
+    SHELL.store(on, std::sync::atomic::Ordering::Release);
+}
+
+pub fn shell_available() -> bool {
+    SHELL.load(std::sync::atomic::Ordering::Acquire)
+}
+
+/// The shell tool (Full Access). The command policy judges every command;
+/// risky ones ask the user first, refused ones never run.
+pub fn shell_tool() -> ToolSpec {
+    spec(
+        "run_command",
+        "Run one PowerShell or cmd command on this PC (Full Access) and get its exit code and output. Prefer the native file and system tools when they fit. Reads run at once; changes outside the PointHand Workspace folder, deletes, installs, network and registry changes ask the user first; requests for administrator rights, turning off security, wiping or reading passwords are refused. Never pass passwords; a command that waits for input is stopped.",
+        json!({
+            "command": { "type": "string", "description": "The exact command line." },
+            "shell": { "type": "string", "enum": ["powershell", "cmd"], "description": "Default powershell." },
+            "cwd": { "type": "string", "description": r"Working folder (default %USERPROFILE%\Documents\PointHand Workspace)." },
+            "timeout_s": { "type": "integer", "minimum": 1, "maximum": 1800, "description": "Default 120." }
+        }),
+        &["command"],
+    )
+}
+
 /// The worker's table: the desktop tools above, then the worker tools.
 pub fn table() -> Vec<ToolSpec> {
+    table_with(shell_available())
+}
+
+/// The table with or without the shell tool.
+pub fn table_with(shell: bool) -> Vec<ToolSpec> {
     let all = mcp_tools();
     let mut out: Vec<ToolSpec> = WORKER_DESKTOP_TOOLS
         .iter()
@@ -119,6 +152,9 @@ pub fn table() -> Vec<ToolSpec> {
         .collect();
     out.extend(worker_tools());
     out.extend(system_tools());
+    if shell {
+        out.push(shell_tool());
+    }
     out
 }
 
@@ -185,7 +221,11 @@ pub fn is_read_only(name: &str) -> bool {
 
 /// Scheduling class of one call.
 pub fn needs(name: &str, args: &Value) -> Needs {
-    if is_worker_tool(name) || is_read_only(name) || crate::paths::is_system_tool(name) {
+    if is_worker_tool(name)
+        || is_read_only(name)
+        || crate::paths::is_system_tool(name)
+        || name == "run_command"
+    {
         return Needs::None;
     }
     if args.get("background").and_then(Value::as_bool) == Some(true) {
@@ -264,6 +304,18 @@ mod tests {
         assert_eq!(
             needs("click", &json!({ "background": false })),
             Needs::Foreground
+        );
+    }
+
+    #[test]
+    fn run_command_is_offered_only_while_full_access_is_on() {
+        assert!(!table_with(false).iter().any(|t| t.name == "run_command"));
+        let t = table_with(true);
+        let spec = t.iter().find(|t| t.name == "run_command").expect("offered");
+        assert_eq!(spec.input_schema["required"], json!(["command"]));
+        assert_eq!(
+            needs("run_command", &json!({"command": "dir"})),
+            Needs::None
         );
     }
 }

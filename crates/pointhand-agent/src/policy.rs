@@ -250,6 +250,19 @@ impl Policy {
             let scope = ctx.scope.clone().unwrap_or_default();
             return crate::paths::classify(tool, args, &scope);
         }
+        // Shell commands are judged by the command policy (shell-rules.toml).
+        if tool == "run_command" {
+            let scope = ctx.scope.clone().unwrap_or_default();
+            let command = args.get("command").and_then(Value::as_str).unwrap_or("");
+            let root = scope.roots.first().cloned().unwrap_or_default();
+            let cwd = args.get("cwd").and_then(Value::as_str).unwrap_or(&root);
+            return crate::shell::classify_command(
+                command,
+                cwd,
+                &scope,
+                &crate::shell::ShellLists::default(),
+            );
+        }
         if tools::is_worker_tool(tool) || tools::is_read_only(tool) {
             return Decision::new(Risk::R0, "read", "Reads the screen or talks to you");
         }
@@ -728,5 +741,34 @@ mod tests {
         assert_eq!(fold("İSTANBUL"), "istanbul");
         assert_eq!(fold("IŞIK"), "işik");
         assert_eq!(chord("Shift + Del"), vec!["delete", "shift"]);
+    }
+
+    #[test]
+    fn shell_commands_use_the_command_policy() {
+        let p = Policy::standard();
+        let ctx = ActionContext::default();
+        assert_eq!(
+            p.classify("run_command", &json!({"command": "git status"}), &ctx)
+                .risk,
+            Risk::R0
+        );
+        assert_eq!(
+            p.classify(
+                "run_command",
+                &json!({"command": "Start-Process cmd -Verb RunAs"}),
+                &ctx
+            )
+            .risk,
+            Risk::R3
+        );
+        assert_eq!(
+            p.classify(
+                "run_command",
+                &json!({"command": r"Remove-Item C:\Temp\a.txt"}),
+                &ctx
+            )
+            .risk,
+            Risk::R2
+        );
     }
 }

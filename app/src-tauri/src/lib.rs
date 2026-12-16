@@ -37,6 +37,8 @@ mod keys;
 mod command_log;
 mod shell_events;
 #[cfg(target_os = "windows")]
+mod full_access;
+#[cfg(target_os = "windows")]
 mod tasks;
 #[cfg(target_os = "windows")]
 mod live_stream;
@@ -819,6 +821,10 @@ pub fn run() {
                     Ok(Ok(())) => {}
                     Ok(Err(e)) | Err(e) => eprintln!("pointhand: command log unavailable: {e}"),
                 }
+                match database::open_database(&app_data_dir) {
+                    Ok(conn) => full_access::init(conn, app.handle().clone()),
+                    Err(e) => eprintln!("pointhand: Full Access settings unavailable: {e}"),
+                }
                 let max_workers = tasks::max_workers(
                     database::get_config(&db_conn, "agent_max_workers").ok().flatten(),
                 );
@@ -961,6 +967,22 @@ pub fn run() {
             command_log::clear_command_log,
             command_log::export_command_log,
             shell_events::stop_shell_command,
+            #[cfg(target_os = "windows")]
+            full_access::fa_status,
+            #[cfg(target_os = "windows")]
+            full_access::fa_consent,
+            #[cfg(target_os = "windows")]
+            full_access::fa_disable,
+            #[cfg(target_os = "windows")]
+            full_access::fa_connect,
+            #[cfg(target_os = "windows")]
+            full_access::fa_pair_start,
+            #[cfg(target_os = "windows")]
+            full_access::fa_pair_confirm,
+            #[cfg(target_os = "windows")]
+            full_access::fa_pair_cancel,
+            #[cfg(target_os = "windows")]
+            full_access::fa_unpair,
             #[cfg(target_os = "windows")]
             live_stream::get_live_stream,
             #[cfg(target_os = "windows")]

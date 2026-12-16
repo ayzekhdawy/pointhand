@@ -431,6 +431,15 @@ impl Executor for HostExecutor {
         if let (Some(o), Some(id)) = (args.as_object_mut(), current) {
             o.entry("window_id").or_insert(json!(id));
         }
+        if tool == "run_command" {
+            if let Some(o) = args.as_object_mut() {
+                o.remove("window_id");
+            }
+            let risk = pointhand_agent::policy::Policy::standard()
+                .classify(tool, &args, &ActionContext::default())
+                .risk;
+            return crate::full_access::run_for_task(&args, risk).await;
+        }
         let input = !matches!(needs(tool, &args), Needs::None);
         let logged = matches!(tool, "fs_delete" | "process_stop").then(|| args.clone());
         let started = std::time::Instant::now();

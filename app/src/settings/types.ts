@@ -81,6 +81,7 @@ export type SettingsTabId =
   | 'agent'
   | 'gateway'
   | 'shell'
+  | 'fullaccess'
   | 'sound'
   | 'about';
 
