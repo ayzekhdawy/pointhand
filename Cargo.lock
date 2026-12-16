@@ -325,9 +325,12 @@ dependencies = [
 name = "pointhand-host"
 version = "0.2.0"
 dependencies = [
+ "pointhand-agent",
  "pointhand-core",
+ "pointhand-shell-host",
  "serde",
  "serde_json",
+ "windows",
 ]
 
 [[package]]

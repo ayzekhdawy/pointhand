@@ -13,5 +13,10 @@ path = "src/main.rs"
 
 [dependencies]
 pointhand-core.workspace = true
+pointhand-agent = { path = "../pointhand-agent" }
+pointhand-shell-host = { path = "../pointhand-shell-host" }
 serde.workspace = true
 serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Win32_UI_WindowsAndMessaging"] }

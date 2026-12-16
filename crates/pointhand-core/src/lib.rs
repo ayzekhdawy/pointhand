@@ -255,6 +255,16 @@ pub fn send_user_chord(chord: &str) -> Result<(), String> {
     desktop::send_user_chord(chord)
 }
 
+/// Title prefix of PointHand's own confirmation dialogs (MCP run_command).
+/// PointHand never sends input to a window whose title starts with it, so an
+/// agent cannot answer its own confirmation.
+pub const CONFIRM_TITLE_PREFIX: &str = "PointHand: confirm command";
+
+/// True for a window title that belongs to a PointHand confirmation dialog.
+pub fn is_confirmation_title(title: &str) -> bool {
+    title.starts_with(CONFIRM_TITLE_PREFIX)
+}
+
 /// Methods that still answer after a stop (status, shutdown, ending a recording).
 pub fn allowed_while_stopped(method: &str) -> bool {
     matches!(
@@ -542,6 +552,13 @@ pub fn watch_stop_event() {
 #[cfg(test)]
 mod api_tests {
     use super::*;
+
+    #[test]
+    fn confirmation_titles_are_recognised() {
+        assert!(is_confirmation_title("PointHand: confirm command #12-1"));
+        assert!(!is_confirmation_title("Untitled - Notepad"));
+        assert!(!is_confirmation_title("PointHand"));
+    }
 
     #[test]
     fn only_status_and_shutdown_methods_answer_after_a_stop() {

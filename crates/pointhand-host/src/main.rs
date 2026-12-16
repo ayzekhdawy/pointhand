@@ -15,6 +15,8 @@ use serde_json::Value;
 
 use pointhand_core::Session;
 
+mod run_command;
+
 #[derive(Deserialize)]
 struct Request {
     id: i64,
@@ -51,6 +53,9 @@ fn main() {
     }
     let _input_guard = pointhand_core::InputGuard::start();
     thread::spawn(pointhand_core::watch_stop_event);
+    // A stop anywhere in the session also kills running shell commands.
+    thread::spawn(pointhand_shell_host::runner::watch_shared_stop);
+    let shell_mode = run_command::Mode::from_env();
 
     let mut session = match Session::new() {
         Ok(session) => session,
@@ -114,7 +119,20 @@ fn main() {
             );
             continue;
         }
-        let outcome = pointhand_core::execute(&mut session, &request.method, &request.params);
+        let outcome = match request.method.as_str() {
+            "run_command" => run_command::run(&request.params, shell_mode),
+            "guard_status" => {
+                pointhand_core::execute(&mut session, "guard_status", &request.params).map(
+                    |mut v| {
+                        if let Some(o) = v.as_object_mut() {
+                            o.insert("shell".into(), Value::from(shell_mode.name()));
+                        }
+                        v
+                    },
+                )
+            }
+            method => pointhand_core::execute(&mut session, method, &request.params),
+        };
         let response = match outcome {
             Ok(result) => Response {
                 id: request.id,

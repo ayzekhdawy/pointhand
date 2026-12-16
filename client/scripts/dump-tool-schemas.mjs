@@ -17,7 +17,7 @@ export async function listTools() {
   const child = spawn(process.execPath, [resolve(here, "../dist/index.js")], {
     stdio: ["pipe", "pipe", "inherit"],
     // tools/list never starts the host, so any existing file satisfies the lookup.
-    env: { ...process.env, POINTHAND_UPDATE_CHECK: "0", POINTHAND_HOST: process.execPath },
+    env: { ...process.env, POINTHAND_UPDATE_CHECK: "0", POINTHAND_SHELL: "readonly", POINTHAND_HOST: process.execPath },
   });
   let buf = "";
   const pending = new Map();

@@ -18,9 +18,9 @@ use windows::Win32::System::Threading::{
     GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    IsIconic, IsWindow, IsZoomed, PostMessageW, SetWindowPos, ShowWindow, SWP_NOACTIVATE,
-    SWP_NOZORDER, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE,
-    WM_CLOSE,
+    GetAncestor, IsIconic, IsWindow, IsZoomed, PostMessageW, SetWindowPos, ShowWindow, GA_ROOT,
+    SWP_NOACTIVATE, SWP_NOZORDER, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOWMINNOACTIVE,
+    SW_SHOWNOACTIVATE, WM_CLOSE,
 };
 
 use super::{describe, executable_name, note_action, virtual_screen, wants_background, Session};
@@ -173,6 +173,7 @@ impl Session {
 /// than PointHand. Windows drops that input silently, so nothing would happen.
 /// Unknown levels keep the old behaviour and let the input through.
 pub(super) fn ensure_reachable(window: isize) -> Result<(), String> {
+    ensure_not_confirmation(window)?;
     let Some(info) = describe(window) else {
         return Ok(());
     };
@@ -186,6 +187,27 @@ pub(super) fn ensure_reachable(window: isize) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// Refuse input to a PointHand confirmation dialog (or any control in it):
+/// only the person at the PC answers those.
+fn ensure_not_confirmation(window: isize) -> Result<(), String> {
+    if window == 0 {
+        return Ok(());
+    }
+    // SAFETY: plain window queries; a stale handle yields null or an empty title.
+    let root = unsafe { GetAncestor(HWND(window as *mut std::ffi::c_void), GA_ROOT) };
+    let root = if root.0.is_null() {
+        window
+    } else {
+        root.0 as isize
+    };
+    match describe(root) {
+        Some(info) if crate::is_confirmation_title(&info.title) => Err(
+            "protected_window: that is a PointHand confirmation; only the user answers it. No input was sent.".into(),
+        ),
+        _ => Ok(()),
+    }
 }
 
 fn blocked_by_integrity(own: u32, target: u32) -> bool {

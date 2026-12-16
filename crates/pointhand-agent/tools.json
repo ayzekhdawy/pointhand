@@ -679,7 +679,7 @@
   },
   {
     "name": "emergency_stop",
-    "description": "Stop PointHand immediately, including an active drawing or batch, and release injected inputs. Bypasses the input queue. Restart the MCP server to resume; guard_status remains available.",
+    "description": "Stop PointHand immediately everywhere in this Windows session, like the app's Stop button and double Escape: this server (including an active drawing or batch, releasing injected inputs), other PointHand MCP servers, the desktop app's tasks and any running shell commands with their child processes. Bypasses the input queue. Restart the MCP server to resume; guard_status remains available.",
     "inputSchema": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "type": "object",
@@ -1167,6 +1167,44 @@
       },
       "required": [
         "key"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "run_command",
+    "description": "Run one cmd or PowerShell command on this PC and return its exit code and plain-text output (64 KB head + 16 KB tail). PointHand's command policy judges it first: reads run; with POINTHAND_SHELL=readonly (the default) only reads run. With POINTHAND_SHELL=on, changes inside the PointHand Workspace folder run, other changes (deletes, installs, network, registry, git push) ask the user in a Windows dialog (no answer means no), and turning off security, requesting administrator rights, wiping or dumping passwords are always refused. Never elevated; a command that waits for input is stopped and reported, PointHand never types passwords. The whole process tree is killed on timeout or emergency_stop. The child gets a cleaned environment without keys.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000,
+          "description": "The exact command line."
+        },
+        "shell": {
+          "type": "string",
+          "enum": [
+            "powershell",
+            "cmd"
+          ],
+          "description": "PowerShell 7 when installed, else Windows PowerShell 5.1 (default), or cmd."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Absolute working folder. Default: Documents\\PointHand Workspace."
+        },
+        "timeout_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1800,
+          "description": "Seconds before the command and its children are killed (default 120)."
+        }
+      },
+      "required": [
+        "command"
       ],
       "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"

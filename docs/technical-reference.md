@@ -331,3 +331,15 @@ Each refuse and ask rule in `shell-rules.toml` carries `yes` and `no` examples t
 `app/src-tauri/src/command_log.rs` keeps `command_audit` in the app database: time, task id, origin (`front` / `worker` / `mcp`), tool, the command masked with `shell::mask_command`, folder, risk class, decision (`auto` for R0/R1, `approved` / `rejected` for R2, `refused` for R3), exit code and duration. Native `fs_delete` and `process_stop` are logged from the task executor. The newest 50,000 rows are kept. Tauri commands: `list_command_log`, `clear_command_log`, `export_command_log` (`json` or `csv`; CSV cells starting with = + - @ get a leading apostrophe).
 
 `shell_events.rs` defines the `pointhand://shell` event (`started` / `output` / `ended`) that feeds `TerminalPane` and the `stop_shell_command` hook behind its Stop buttons. The pane keeps the newest 200,000 characters per command and 12 finished tabs; `src/lib/ansi.ts` renders colours and drops other control sequences. The runner that emits these events arrives with the Full Access client.
+
+## MCP run_command
+
+`crates/pointhand-host/src/run_command.rs` handles the host method `run_command` (`command`, `shell` = `powershell`|`cmd`, `cwd`, `timeout_s` 1–1800, default 120). The working folder defaults to `%USERPROFILE%\Documents\PointHand Workspace` (created when missing). `pointhand_agent::shell::classify_command` gives the risk; `gate` maps mode × risk:
+
+| mode | R0 | R1 | R2 | R3 |
+|---|---|---|---|---|
+| off | refused (tool hidden) | refused | refused | refused |
+| readonly (default) | run | `shell_readonly` | `shell_readonly` | `refused` |
+| on | run | run | dialog | `refused` |
+
+The dialog is a `MessageBoxW` (Yes/No, No default, topmost) on its own thread, titled `PointHand: confirm command #<pid>-<n>`; after `POINTHAND_SHELL_CONFIRM_S` (5–600, default 60) or a stop it is closed with No and the call fails with `confirmation_timeout` or the stop message. `ensure_reachable` in pointhand-core refuses input to any window whose root title starts with `pointhand_core::CONFIRM_TITLE_PREFIX` (`protected_window`). Results: `exit_code`, `end` (`exited`/`timed_out`/`stopped`/`waiting_for_input`), `output`, `truncated`, `total_bytes`, `duration_ms`, `cwd`, `policy` {risk, rule, reason}, `confirmed`. The host watches `Local\PointHand.StopAll` and kills every running command's job on a stop. The MCP client waits `timeout_s` + confirmation time + 30 s.

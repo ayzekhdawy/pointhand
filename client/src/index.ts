@@ -85,6 +85,33 @@ server.registerTool("emergency_stop", {
   }
 });
 
+// POINTHAND_SHELL: off | readonly (default) | on. Off hides the tool.
+const shellMode = (() => {
+  const v = (process.env.POINTHAND_SHELL ?? "").trim().toLowerCase();
+  if (["off", "0", "false"].includes(v)) return "off";
+  if (["on", "1", "true"].includes(v)) return "on";
+  return "readonly";
+})();
+const confirmSeconds = Math.min(600, Math.max(5, Number.parseInt(process.env.POINTHAND_SHELL_CONFIRM_S ?? "", 10) || 60));
+
+if (shellMode !== "off") {
+  server.registerTool("run_command", {
+    description:
+      "Run one cmd or PowerShell command on this PC and return its exit code and plain-text output (64 KB head + 16 KB tail). " +
+      "PointHand's command policy judges it first: reads run; with POINTHAND_SHELL=readonly (the default) only reads run. " +
+      "With POINTHAND_SHELL=on, changes inside the PointHand Workspace folder run, other changes (deletes, installs, network, registry, git push) " +
+      "ask the user in a Windows dialog (no answer means no), and turning off security, requesting administrator rights, wiping or dumping passwords are always refused. " +
+      "Never elevated; a command that waits for input is stopped and reported, PointHand never types passwords. " +
+      "The whole process tree is killed on timeout or emergency_stop. The child gets a cleaned environment without keys.",
+    inputSchema: {
+      command: z.string().min(1).max(8000).describe("The exact command line."),
+      shell: z.enum(["powershell", "cmd"]).optional().describe("PowerShell 7 when installed, else Windows PowerShell 5.1 (default), or cmd."),
+      cwd: z.string().optional().describe("Absolute working folder. Default: Documents\\PointHand Workspace."),
+      timeout_s: z.number().int().min(1).max(1800).optional().describe("Seconds before the command and its children are killed (default 120)."),
+    },
+  }, async (args) => run("run_command", args, ((args.timeout_s ?? 120) + confirmSeconds + 30) * 1000));
+}
+
 server.registerTool("get_system_info", {
   description: "Physical-pixel virtual desktop bounds, monitor/work-area rectangles, per-monitor effective DPI and host architecture.",
   inputSchema: {},
