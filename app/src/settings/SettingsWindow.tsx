@@ -27,6 +27,7 @@ import { DisplayTab } from './tabs/DisplayTab';
 import { AgentTab } from './tabs/AgentTab';
 import { GatewayTab } from './tabs/GatewayTab';
 import { SoundTab } from './tabs/SoundTab';
+import { ShellTab } from './tabs/ShellTab';
 import { AboutTab } from './tabs/AboutTab';
 import { SavedPill } from './components';
 import styles from '../styles/settings.module.css';
@@ -109,6 +110,24 @@ const TABS: ReadonlyArray<{
       >
         <path d="M12 2a5 5 0 0 1 5 5v1a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5z" />
         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+      </svg>
+    ),
+  },
+  {
+    id: 'shell',
+    label: 'Shell',
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <polyline points="4 17 10 11 4 5" />
+        <line x1="12" y1="19" x2="20" y2="19" />
       </svg>
     ),
   },
@@ -426,6 +445,7 @@ export function SettingsWindow() {
                 onSaved={handleSaved}
               />
             ) : null}
+            {activeTab === 'shell' ? <ShellTab /> : null}
             {activeTab === 'gateway' ? (
               <GatewayTab
                 config={config}

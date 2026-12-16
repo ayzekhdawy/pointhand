@@ -99,5 +99,15 @@ describe('MinibarView', () => {
     rerender(<MinibarView status="executing" lastMessage={null} onClick={vi.fn()} running recording />);
     expect(screen.getByRole('img', { name: 'Saving screen frames for debugging' })).toBeTruthy();
   });
+  it('shows how many shell commands are running', () => {
+    render(<MinibarView status={null} lastMessage={null} onClick={() => {}} commands={2} />);
+    expect(screen.getByRole('status').textContent).toBe('2');
+    expect(screen.getByLabelText('2 command(s) running')).toBeTruthy();
+  });
+
+  it('hides the commands chip when none run', () => {
+    render(<MinibarView status={null} lastMessage={null} onClick={() => {}} />);
+    expect(screen.queryByLabelText(/command\(s\) running/)).toBeNull();
+  });
 });
 

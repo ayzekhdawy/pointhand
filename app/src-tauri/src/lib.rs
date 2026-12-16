@@ -34,6 +34,8 @@ mod window_materials;
 #[cfg(target_os = "windows")]
 mod agent;
 mod keys;
+mod command_log;
+mod shell_events;
 #[cfg(target_os = "windows")]
 mod tasks;
 #[cfg(target_os = "windows")]
@@ -813,6 +815,10 @@ pub fn run() {
                 let agent_state = app.state::<Arc<agent::AgentState>>().inner().clone();
                 let task_conn = database::open_database(&app_data_dir)
                     .expect("failed to open the task board");
+                match database::open_database(&app_data_dir).map(command_log::init) {
+                    Ok(Ok(())) => {}
+                    Ok(Err(e)) | Err(e) => eprintln!("pointhand: command log unavailable: {e}"),
+                }
                 let max_workers = tasks::max_workers(
                     database::get_config(&db_conn, "agent_max_workers").ok().flatten(),
                 );
@@ -951,6 +957,10 @@ pub fn run() {
             tasks::answer_confirmation,
             #[cfg(target_os = "windows")]
             tasks::show_confirmation_target,
+            command_log::list_command_log,
+            command_log::clear_command_log,
+            command_log::export_command_log,
+            shell_events::stop_shell_command,
             #[cfg(target_os = "windows")]
             live_stream::get_live_stream,
             #[cfg(target_os = "windows")]

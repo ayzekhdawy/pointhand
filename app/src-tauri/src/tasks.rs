@@ -432,7 +432,21 @@ impl Executor for HostExecutor {
             o.entry("window_id").or_insert(json!(id));
         }
         let input = !matches!(needs(tool, &args), Needs::None);
+        let logged = matches!(tool, "fs_delete" | "process_stop").then(|| args.clone());
+        let started = std::time::Instant::now();
         let result = host(tool, args).await.map(compact_result);
+        if let Some(a) = logged {
+            let risk = pointhand_agent::paths::classify(
+                tool,
+                &a,
+                &pointhand_agent::paths::Scope::default(),
+            )
+            .risk;
+            let ms = started.elapsed().as_millis() as u64;
+            if let Some(e) = crate::command_log::native_entry(tool, &a, risk, result.is_ok(), ms) {
+                crate::command_log::log(&e);
+            }
+        }
         if input {
             crate::live_stream::mark_action();
         }

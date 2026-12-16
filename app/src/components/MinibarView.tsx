@@ -17,6 +17,8 @@ interface MinibarViewProps {
   onPauseToggle?: () => void;
   /** Debug recording is saving screen frames to disk. */
   recording?: boolean;
+  /** Shell commands running now (opens the terminal pane on click). */
+  commands?: number;
 }
 
 const statusDotColors: Record<string, string> = {
@@ -31,7 +33,7 @@ const statusDotColors: Record<string, string> = {
 const cornerBtn =
   'absolute w-5 h-5 rounded-full flex items-center justify-center text-[9px] leading-none text-white shadow focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ph-color-text)] cursor-pointer';
 
-export function MinibarView({ status, onClick, running = false, paused = false, onStop, onPauseToggle, recording = false }: MinibarViewProps) {
+export function MinibarView({ status, onClick, running = false, paused = false, onStop, onPauseToggle, recording = false, commands = 0 }: MinibarViewProps) {
   const { t } = useI18n();
   const dotColor = status ? statusDotColors[status] ?? 'bg-[var(--ph-color-text-secondary)]' : 'bg-[var(--ph-color-success)]';
   const isPulsing = status === 'executing' || status === 'analyzing' || status === 'capturing';
@@ -101,6 +103,16 @@ export function MinibarView({ status, onClick, running = false, paused = false, 
           title={t('minibar.recording')}
           className="absolute top-0 left-0 w-3 h-3 rounded-full bg-[var(--ph-color-danger)] border-2 border-surface-base"
         />
+      ) : null}
+      {commands > 0 ? (
+        <span
+          role="status"
+          aria-label={t('minibar.commands', { n: commands })}
+          title={t('minibar.commands', { n: commands })}
+          className="absolute bottom-0 left-0 min-w-3 h-3 px-0.5 rounded-full text-[8px] leading-3 text-center font-bold bg-[var(--ph-color-warning)] text-black border border-surface-base"
+        >
+          {commands}
+        </span>
       ) : null}
       {running && onStop ? (
         <button

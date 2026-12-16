@@ -22,6 +22,8 @@ import { useAgentMode } from './hooks/useAgentMode';
 import { useModelSelection } from './hooks/useModelSelection';
 import { AgentIndicator } from './components/AgentIndicator';
 import { TasksPanel } from './components/TasksPanel';
+import { TerminalPane } from './components/TerminalPane';
+import { useShellSessions } from './hooks/useShellSessions';
 import { useTasks } from './hooks/useTasks';
 import { useI18n } from './i18n';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
@@ -254,6 +256,7 @@ function App() {
   const modelSelection = useModelSelection();
 
   const taskBoard = useTasks();
+  const shellSessions = useShellSessions();
   const i18n = useI18n();
   // Summoning PointHand while tasks run puts focus on Stop all.
   const [stopFocusToken, setStopFocusToken] = useState(0);
@@ -1772,6 +1775,13 @@ function App() {
                   stopFocusToken={stopFocusToken}
                 />
 
+                {/* Shell commands: live output, Copy, Stop */}
+                <TerminalPane
+                  state={shellSessions.state}
+                  dispatch={shellSessions.dispatch}
+                  onStop={(id) => void shellSessions.stop(id)}
+                />
+
                 {/* Tip Bar — shown in chat mode */}
                 {isChatMode && tipVisible && (
                   <TipBar tip={tip} tipKey={tipKey} />
@@ -1844,6 +1854,7 @@ function App() {
           onStop={() => void taskBoard.stopAll()}
           onPauseToggle={() => void (taskBoard.allPaused ? taskBoard.resumeAll() : taskBoard.pauseAll())}
           recording={streamDebug && taskBoard.active.length > 0}
+          commands={shellSessions.running}
           onClick={() => {
             void invoke('exit_minibar_size');
             setOverlayState('visible');

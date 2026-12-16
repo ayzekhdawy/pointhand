@@ -325,3 +325,9 @@ Not yet: sampling uses the core's capture call rather than a dedicated Direct3D 
 
 Each refuse and ask rule in `shell-rules.toml` carries `yes` and `no` examples that the tests run.
 
+
+## Command log and terminal pane (app)
+
+`app/src-tauri/src/command_log.rs` keeps `command_audit` in the app database: time, task id, origin (`front` / `worker` / `mcp`), tool, the command masked with `shell::mask_command`, folder, risk class, decision (`auto` for R0/R1, `approved` / `rejected` for R2, `refused` for R3), exit code and duration. Native `fs_delete` and `process_stop` are logged from the task executor. The newest 50,000 rows are kept. Tauri commands: `list_command_log`, `clear_command_log`, `export_command_log` (`json` or `csv`; CSV cells starting with = + - @ get a leading apostrophe).
+
+`shell_events.rs` defines the `pointhand://shell` event (`started` / `output` / `ended`) that feeds `TerminalPane` and the `stop_shell_command` hook behind its Stop buttons. The pane keeps the newest 200,000 characters per command and 12 finished tabs; `src/lib/ansi.ts` renders colours and drops other control sequences. The runner that emits these events arrives with the Full Access client.

@@ -80,6 +80,7 @@ export type SettingsTabId =
   | 'display'
   | 'agent'
   | 'gateway'
+  | 'shell'
   | 'sound'
   | 'about';
 
