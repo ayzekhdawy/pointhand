@@ -12,7 +12,7 @@ use pointhand_agent::secrets::SecretStore;
 use pointhand_shell_host::runner::{self, RunSpec};
 use pointhand_shell_host::shells::ShellKind;
 use serde_json::{json, Value};
-use tokio::io::{split, AsyncBufRead, BufReader};
+use tokio::io::{split, AsyncBufRead, AsyncReadExt, BufReader};
 use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 use tokio::sync::mpsc;
 use windows::Win32::Foundation::HANDLE;
@@ -95,6 +95,15 @@ async fn session(pipe: NamedPipeServer, cfg: Arc<Config>) -> Result<(), String> 
     }
     drop(tx);
     let _ = tokio::time::timeout(Duration::from_secs(2), writer).await;
+    if result.is_err() {
+        // Closing at once can drop the unread error; wait (briefly) until
+        // the app has read it and hung up.
+        let _ = tokio::time::timeout(Duration::from_secs(2), async {
+            let mut buf = [0u8; 256];
+            while matches!(r.read(&mut buf).await, Ok(n) if n > 0) {}
+        })
+        .await;
+    }
     result
 }
 
@@ -110,8 +119,9 @@ async fn handle<R: AsyncBufRead + Unpin>(
     pid: u32,
     cfg: &Arc<Config>,
 ) -> Result<(), String> {
-    win::verify_peer(pid, cfg.dev, Peer::App)?;
+    // Read the hello first so a refusal below reaches the app as a message.
     let hello = expect(r).await?;
+    win::verify_peer(pid, cfg.dev, Peer::App)?;
     if kind(&hello) != "hello" || hello["version"].as_u64() != Some(PROTOCOL_VERSION) {
         return Err(format!(
             "version_mismatch: this add-on speaks protocol {PROTOCOL_VERSION}"
