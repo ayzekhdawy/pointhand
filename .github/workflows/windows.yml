@@ -85,10 +85,18 @@ jobs:
       - name: Installer build carries the voice bundle
         shell: pwsh
         run: |
-          $py = 'src-tauri/target/release/voice/python/python.exe'
-          if (-not (Test-Path $py)) { throw "voice bundle missing from the build: $py" }
-          & $py -I -m pointhand_voice --version
-          Get-Item src-tauri/target/release/bundle/nsis/*.exe | ForEach-Object { "{0} {1:N0} MB" -f $_.Name, ($_.Length / 1MB) }
+          # Check what the user actually gets: unpack the installer and run
+          # the bundled interpreter from it.
+          $setup = Get-Item src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          "{0} {1:N0} MB" -f $setup.Name, ($setup.Length / 1MB)
+          $dir = Join-Path $env:RUNNER_TEMP 'nsis-unpacked'
+          & "C:/Program Files/7-Zip/7z.exe" x -y -bd -bso0 "-o$dir" $setup.FullName
+          if ($LASTEXITCODE -ne 0) { throw "could not unpack $($setup.Name)" }
+          $py = Get-ChildItem $dir -Recurse -Filter python.exe | Where-Object { $_.FullName -match '[\\/]voice[\\/]python[\\/]python\.exe$' } | Select-Object -First 1
+          if (-not $py) { throw "voice bundle missing from the installer" }
+          & $py.FullName -I -m pointhand_voice --version
+          if ($LASTEXITCODE -ne 0) { throw "bundled voice sidecar did not start" }
+          "unpacked {0:N0} MB" -f ((Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
       - uses: actions/upload-artifact@v4
         with:
           name: pointhand-app-nsis
