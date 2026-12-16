@@ -3,7 +3,10 @@
 </h1>
 
 <p align="center">
-  <img src="public/pointhand-logo.png" alt="PointHand logo" width="300" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/brand/pointhand-icon-dark.svg" />
+    <img src="../assets/brand/pointhand-icon-light.svg" alt="PointHand logo" width="160" />
+  </picture>
 </p>
 
 <p align="center">
