@@ -102,6 +102,9 @@ jobs:
           $tools
           if ($LASTEXITCODE -ne 0) { throw "the packaged MCP server did not answer" }
           "packaged MCP server: {0} tools" -f $tools.Count
+          Start-Sleep -Seconds 2
+          $left = Get-Process -Name pointhand-mcp, pointhand-computer-use -ErrorAction SilentlyContinue
+          if ($left) { "still running after close: {0}" -f (($left | ForEach-Object { $_.Name }) -join ', '); $left | Stop-Process -Force }
       - name: Remove the test package
         if: always()
         shell: pwsh
