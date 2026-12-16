@@ -46,6 +46,7 @@ mod integrations;
 mod policy_file;
 mod dev_mode;
 mod autonomy_settings;
+mod phone_settings;
 mod ollama_pull;
 mod role_providers;
 mod behavior;
@@ -889,6 +890,10 @@ pub fn run() {
                     Err(e) => eprintln!("pointhand: allowed apps unavailable: {e}"),
                 }
                 match database::open_database(&app_data_dir) {
+                    Ok(conn) => phone_settings::init(conn),
+                    Err(e) => eprintln!("pointhand: phone settings unavailable: {e}"),
+                }
+                match database::open_database(&app_data_dir) {
                     Ok(conn) => hotkeys::init(conn),
                     Err(e) => eprintln!("pointhand: shortcut settings unavailable: {e}"),
                 }
@@ -1113,6 +1118,13 @@ pub fn run() {
             dev_mode::set_dev_mode,
             autonomy_settings::get_autonomy,
             autonomy_settings::set_autonomy,
+            phone_settings::phone_status,
+            phone_settings::phone_download_platform_tools,
+            phone_settings::phone_pair,
+            phone_settings::phone_connect,
+            phone_settings::phone_disconnect,
+            phone_settings::phone_view_frame,
+            phone_settings::set_phone_blocked_packages,
             #[cfg(target_os = "windows")]
             voice::get_voice_settings,
             #[cfg(target_os = "windows")]

@@ -15,6 +15,7 @@ pub mod adb;
 pub mod devices;
 pub mod fake;
 pub mod input;
+pub mod manina;
 pub mod phone;
 pub mod ui;
 

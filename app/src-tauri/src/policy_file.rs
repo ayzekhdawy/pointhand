@@ -13,6 +13,7 @@ pub fn current() -> UserPolicy {
         shell: crate::shell_settings::current(),
         dev: crate::dev_mode::current(),
         autonomy: crate::autonomy_settings::current(),
+        phone: crate::phone_settings::current(),
         ..UserPolicy::default()
     }
 }

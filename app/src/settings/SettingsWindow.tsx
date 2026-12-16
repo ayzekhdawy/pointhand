@@ -30,6 +30,7 @@ import { GatewayTab } from './tabs/GatewayTab';
 import { SoundTab } from './tabs/SoundTab';
 import { ShellTab } from './tabs/ShellTab';
 import { FullAccessTab } from './tabs/FullAccessTab';
+import { PhonesTab } from './tabs/PhonesTab';
 import { IntegrationsTab } from './tabs/IntegrationsTab';
 import { DeveloperTab } from './tabs/DeveloperTab';
 import { AboutTab } from './tabs/AboutTab';
@@ -167,6 +168,24 @@ const TABS: ReadonlyArray<{
       >
         <rect x="3" y="11" width="18" height="11" rx="2" />
         <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+      </svg>
+    ),
+  },
+  {
+    id: 'phones',
+    label: 'Phones',
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <rect x="6" y="2" width="12" height="20" rx="2.5" />
+        <line x1="11" y1="18" x2="13" y2="18" />
       </svg>
     ),
   },
@@ -523,6 +542,7 @@ export function SettingsWindow() {
             {activeTab === 'memory' ? <MemoryTab /> : null}
             {activeTab === 'fullaccess' ? <FullAccessTab onOpenTab={setActiveTab} /> : null}
             {activeTab === 'integrations' ? <IntegrationsTab /> : null}
+            {activeTab === 'phones' ? <PhonesTab /> : null}
             {activeTab === 'developer' ? <DeveloperTab /> : null}
             {activeTab === 'shell' ? <ShellTab /> : null}
             {activeTab === 'gateway' ? (

@@ -90,6 +90,7 @@ export type SettingsTabId =
   | 'integrations'
   | 'shell'
   | 'fullaccess'
+  | 'phones'
   | 'developer'
   | 'sound'
   | 'about';
