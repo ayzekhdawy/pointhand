@@ -55,6 +55,7 @@ fn main() {
     thread::spawn(pointhand_core::watch_stop_event);
     // A stop anywhere in the session also kills running shell commands.
     thread::spawn(pointhand_shell_host::runner::watch_shared_stop);
+    pointhand_agent::devmode::set_observer(run_command::log_relaxation);
     let shell_mode = run_command::Mode::from_env();
 
     let mut session = match Session::new() {

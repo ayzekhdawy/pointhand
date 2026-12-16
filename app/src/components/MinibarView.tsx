@@ -19,6 +19,8 @@ interface MinibarViewProps {
   recording?: boolean;
   /** Shell commands running now (opens the terminal pane on click). */
   commands?: number;
+  /** A Developer mode relaxation is on. */
+  devMode?: boolean;
 }
 
 const statusDotColors: Record<string, string> = {
@@ -33,7 +35,7 @@ const statusDotColors: Record<string, string> = {
 const cornerBtn =
   'absolute w-5 h-5 rounded-full flex items-center justify-center text-[9px] leading-none text-white shadow focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ph-color-text)] cursor-pointer';
 
-export function MinibarView({ status, onClick, running = false, paused = false, onStop, onPauseToggle, recording = false, commands = 0 }: MinibarViewProps) {
+export function MinibarView({ status, onClick, running = false, paused = false, onStop, onPauseToggle, recording = false, commands = 0, devMode = false }: MinibarViewProps) {
   const { t } = useI18n();
   const dotColor = status ? statusDotColors[status] ?? 'bg-[var(--ph-color-text-secondary)]' : 'bg-[var(--ph-color-success)]';
   const isPulsing = status === 'executing' || status === 'analyzing' || status === 'capturing';
@@ -103,6 +105,16 @@ export function MinibarView({ status, onClick, running = false, paused = false, 
           title={t('minibar.recording')}
           className="absolute top-0 left-0 w-3 h-3 rounded-full bg-[var(--ph-color-danger)] border-2 border-surface-base"
         />
+      ) : null}
+      {devMode ? (
+        <span
+          role="img"
+          aria-label={t('minibar.devMode')}
+          title={t('minibar.devMode')}
+          className="absolute bottom-0 right-0 h-3 px-0.5 rounded-full text-[7px] leading-3 font-bold bg-[var(--ph-color-danger)] text-white border border-surface-base"
+        >
+          DEV
+        </span>
       ) : null}
       {commands > 0 ? (
         <span

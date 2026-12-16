@@ -25,5 +25,6 @@ pub mod secrets;
 pub mod shell;
 pub mod stream;
 pub mod tools;
+pub mod user_policy;
 pub mod verify;
 pub mod worker;

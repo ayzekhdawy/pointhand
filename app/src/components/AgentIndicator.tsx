@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Logan Nguyen, 2026 ayzekhdawy. Modified for PointHand.
 import { memo, useEffect, useId, useState } from 'react';
+import { useDevMode } from '../hooks/useDevMode';
 import { useI18n, type MessageKey } from '../i18n';
 import { motion, AnimatePresence } from 'framer-motion';
 import type {
@@ -59,6 +60,8 @@ const AgentConfirmation = memo(function AgentConfirmation({
   const { t } = useI18n();
   const titleId = useId();
   const descId = useId();
+  const dev = useDevMode();
+  const noWait = dev.enabled && dev.switches.no_countdown;
   const [left, setLeft] = useState(CONFIRM_ARM_SECONDS);
   useEffect(() => {
     const id = setInterval(() => {
@@ -72,7 +75,7 @@ const AgentConfirmation = memo(function AgentConfirmation({
     }, 1000);
     return () => clearInterval(id);
   }, []);
-  const armed = left === 0;
+  const armed = noWait || left === 0;
   const line = targetLine(confirmation.target);
   const canShow = confirmation.target?.element_index != null && confirmation.target?.window_id != null;
   // Screen readers announce the title and the action; focus starts on Deny so

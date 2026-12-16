@@ -30,6 +30,7 @@ export interface StreamMetrics {
 }
 
 interface StreamStatus {
+  settings?: { enabled: boolean };
   running: boolean;
   metrics: StreamMetrics | null;
 }
@@ -69,6 +70,11 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
         if (alive && s && s['agent_max_workers']) setMaxWorkers(s['agent_max_workers']);
         if (alive && s && s['agent_auto_resume'] === 'false') setAutoResume(false);
         if (alive && s && s['live_stream'] === 'true') setLiveStream(true);
+        if (alive && s && s['live_stream'] === undefined) {
+          // Never chosen: show what applies (Developer mode may turn it on).
+          const st = await invoke<StreamStatus>('get_live_stream').catch(() => null);
+          if (alive && st?.settings?.enabled) setLiveStream(true);
+        }
         if (alive && s && STREAM_SIZES.includes(s['live_stream_long_edge'])) setStreamSize(s['live_stream_long_edge']);
         if (alive && s && s['live_stream_debug'] === 'true') setStreamDebug(true);
       } catch {

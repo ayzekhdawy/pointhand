@@ -45,6 +45,8 @@ pub enum Decision {
     Rejected,
     /// R3: refused; nothing ran.
     Refused,
+    /// Developer mode relaxed the policy for this action.
+    Relaxed,
 }
 
 fn origin_str(o: Origin) -> &'static str {
@@ -61,6 +63,7 @@ fn decision_str(d: Decision) -> &'static str {
         Decision::Approved => "approved",
         Decision::Rejected => "rejected",
         Decision::Refused => "refused",
+        Decision::Relaxed => "relaxed",
     }
 }
 

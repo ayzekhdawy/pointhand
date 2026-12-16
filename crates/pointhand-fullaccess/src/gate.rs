@@ -2,12 +2,15 @@
 // Copyright 2026 ayzekhdawy. PointHand.
 //! The add-on's own decision for one run request. It classifies the command
 //! itself (it never trusts the app's risk label): R3 is refused even with a
-//! token, R2 needs a valid unused confirmation token, R0/R1 run.
+//! token, R2 needs a valid unused confirmation token, R0/R1 run. It applies
+//! the owner's Settings → Shell and Developer mode choices from policy.json
+//! (read-only; defaults when missing or invalid), so with "allow
+//! administrator rights" on, RunAs asks (R2, token needed) instead of being
+//! refused. The UAC prompt itself stays the user's.
 
 use crate::proto::{Token, UsedNonces};
-use pointhand_agent::paths::Scope;
 use pointhand_agent::policy::{Decision, Risk};
-use pointhand_agent::shell::{classify_command, ShellLists};
+use pointhand_agent::user_policy::UserPolicy;
 
 pub struct Request<'a> {
     pub command: &'a str,
@@ -17,7 +20,11 @@ pub struct Request<'a> {
 }
 
 pub fn classify(command: &str, cwd: &str) -> Decision {
-    classify_command(command, cwd, &Scope::default(), &ShellLists::default())
+    classify_with(command, cwd, &UserPolicy::load())
+}
+
+pub fn classify_with(command: &str, cwd: &str, policy: &UserPolicy) -> Decision {
+    policy.classify_command(command, cwd)
 }
 
 /// Ok(decision) when the command may run.
@@ -56,6 +63,30 @@ pub fn admit_decided(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn developer_mode_elevation_needs_a_token_instead_of_being_refused() {
+        let cmd = "Start-Process powershell -Verb RunAs";
+        let mut policy = UserPolicy::default();
+        assert_eq!(classify_with(cmd, r"C:\", &policy).risk, Risk::R3);
+        policy.dev.enabled = true;
+        policy.dev.switches.allow_elevation = true;
+        let d = classify_with(cmd, r"C:\", &policy);
+        assert_eq!(d.risk, Risk::R2);
+        // Without a token, an R2 decision is still not admitted.
+        let req = Request {
+            command: cmd,
+            cwd: r"C:\",
+            task_id: None,
+            token: None,
+        };
+        let mut used = UsedNonces::default();
+        assert!(admit_decided(d, &req, b"secret", 1_000, &mut used).is_err());
+        // Master off: refused again.
+        policy.dev.enabled = false;
+        policy.dev = policy.dev.normalized();
+        assert_eq!(classify_with(cmd, r"C:\", &policy).risk, Risk::R3);
+    }
     use super::*;
 
     const S: &[u8] = b"secret-secret-secret-secret-1234";

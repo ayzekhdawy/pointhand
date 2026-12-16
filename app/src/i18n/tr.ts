@@ -74,6 +74,7 @@ export const tr: Record<MessageKey, string> = {
   'tasks.state.failed': 'Başarısız',
   'tasks.state.cancelled': 'Durduruldu',
   'minibar.commands': '{n} komut çalışıyor',
+  'minibar.devMode': 'Geliştirici modu açık: bazı güvenlik kuralları gevşetildi',
   'shell.region': 'Komutlar',
   'shell.tabs': 'Bu oturumun komutları',
   'shell.running': 'Çalışıyor…',

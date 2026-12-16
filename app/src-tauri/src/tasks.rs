@@ -73,6 +73,7 @@ fn shell_context() -> ActionContext {
     ActionContext {
         scope: Some(crate::shell_settings::scope()),
         shell_lists: Some(crate::shell_settings::lists()),
+        dev: crate::dev_mode::effective(),
         ..Default::default()
     }
 }
@@ -429,7 +430,7 @@ impl Executor for HostExecutor {
             allow_list: None,
             scope: Some(crate::shell_settings::scope()),
             shell_lists: Some(crate::shell_settings::lists()),
-            dev: Default::default(),
+            dev: crate::dev_mode::effective(),
         }
     }
 

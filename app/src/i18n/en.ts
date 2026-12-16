@@ -72,6 +72,7 @@ export const en = {
   'tasks.state.failed': 'Failed',
   'tasks.state.cancelled': 'Stopped',
   'minibar.commands': '{n} command(s) running',
+  'minibar.devMode': 'Developer mode is on: some safety rules are relaxed',
   'shell.region': 'Commands',
   'shell.tabs': 'Commands of this session',
   'shell.running': 'Running…',

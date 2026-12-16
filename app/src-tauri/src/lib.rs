@@ -39,6 +39,8 @@ mod shell_events;
 #[cfg(target_os = "windows")]
 mod full_access;
 mod shell_settings;
+mod policy_file;
+mod dev_mode;
 #[cfg(target_os = "windows")]
 mod tasks;
 #[cfg(target_os = "windows")]
@@ -854,6 +856,10 @@ pub fn run() {
                     ),
                     Some(app_data_dir.join("stream-debug")),
                 );
+                match database::open_database(&app_data_dir) {
+                    Ok(conn) => dev_mode::init(conn, app.handle().clone()),
+                    Err(e) => eprintln!("pointhand: Developer mode settings unavailable: {e}"),
+                }
             }
             app.manage(history::Database(std::sync::Mutex::new(db_conn)));
 
@@ -990,6 +996,8 @@ pub fn run() {
             full_access::fa_unpair,
             shell_settings::get_shell_settings,
             shell_settings::set_shell_settings,
+            dev_mode::get_dev_mode,
+            dev_mode::set_dev_mode,
             #[cfg(target_os = "windows")]
             live_stream::get_live_stream,
             #[cfg(target_os = "windows")]

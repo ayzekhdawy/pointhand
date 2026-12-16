@@ -335,6 +335,23 @@ not R3 and the add-on's would be R2. Entries are trimmed and validated
 (exact allow commands, absolute folders, at most 200 per list, 300
 characters each).
 
+Developer mode (`app/src-tauri/src/dev_mode.rs`, config key `dev.mode`,
+types in `pointhand_agent::devmode`) stores the master switch and six
+switches. `DevMode::effective()` is empty while the master switch is off, and
+`normalized()` clears every switch when it is turned off. The policy applies
+`policy/dev-overlay.toml`: an entry names a switch, a decision rule id, and
+optionally a shell rule `id` (`elevation`, `delete_folder`, `package_install`
+in `shell-rules.toml`) and a `when` pattern; it only ever lowers R3 to R2 or
+R2 to R1, and its reason starts with "Developer mode". The observer set with
+`devmode::set_observer` receives every relaxation; the app writes it to the
+command log (deduplicated for 2 s), the MCP host to stderr. `live_screen_default`
+and `no_countdown` are read by the app (live screen when the `live_stream` key
+was never set; the confirmation card's Allow button). The app writes
+`pointhand_agent::user_policy::UserPolicy` (version 1: `shell` and `dev`) to
+`%APPDATA%\com.pointhand.app\policy.json` after every change; the MCP host
+and the Full Access add-on load it for each command and fall back to the
+defaults part by part when it is invalid.
+
 
 ## Command log and terminal pane (app)
 

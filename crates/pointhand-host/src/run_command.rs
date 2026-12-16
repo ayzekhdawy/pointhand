@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use pointhand_agent::paths::{normalize, Scope};
 use pointhand_agent::policy::{Decision, Risk};
-use pointhand_agent::shell::{classify_command, ShellLists};
+use pointhand_agent::user_policy::UserPolicy;
 use serde_json::{json, Value};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -166,13 +166,22 @@ pub fn resolve_cwd(
     }
 }
 
+/// Classifies with the owner's Settings → Shell and Developer mode choices
+/// (policy.json, read-only; defaults when missing or invalid).
 pub fn classify(params: &Params, cwd: &str) -> Decision {
-    classify_command(
-        &params.command,
-        cwd,
-        &Scope::default(),
-        &ShellLists::default(),
-    )
+    classify_with(params, cwd, &UserPolicy::load())
+}
+
+pub fn classify_with(params: &Params, cwd: &str, policy: &UserPolicy) -> Decision {
+    policy.classify_command(&params.command, cwd)
+}
+
+/// Developer mode relaxations go to the MCP client's log (stderr), masked.
+pub fn log_relaxation(r: &pointhand_agent::devmode::Relaxation) {
+    eprintln!(
+        "pointhand: developer mode {}: {} relaxed {:?} to {:?}: {}",
+        r.switch, r.rule, r.from, r.to, r.subject
+    );
 }
 
 /// Dialog text: exactly what will run, where, and why it asks.
@@ -349,6 +358,27 @@ mod win {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_owners_choices_apply_to_mcp_commands() {
+        let p = Params {
+            command: "Start-Process powershell -Verb RunAs".into(),
+            shell: Shell::PowerShell,
+            cwd: None,
+            timeout: Duration::from_secs(5),
+        };
+        let mut policy = UserPolicy::default();
+        assert_eq!(classify_with(&p, r"C:\", &policy).risk, Risk::R3);
+        policy.dev.enabled = true;
+        policy.dev.switches.allow_elevation = true;
+        assert_eq!(classify_with(&p, r"C:\", &policy).risk, Risk::R2);
+        let git = Params {
+            command: "git status".into(),
+            ..p
+        };
+        policy.shell.deny = vec!["git*".into()];
+        assert_eq!(classify_with(&git, r"C:\", &policy).risk, Risk::R3);
+    }
     use super::*;
 
     fn env(k: &str) -> Option<String> {

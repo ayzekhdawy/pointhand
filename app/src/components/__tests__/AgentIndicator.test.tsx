@@ -4,6 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import React from 'react';
 import { AgentIndicator, targetLine } from '../AgentIndicator';
+import { emitTauriEvent } from '../../testUtils/mocks/tauri';
 
 // Mock framer-motion
 vi.mock('framer-motion', () => ({
@@ -281,5 +282,27 @@ describe('AgentIndicator', () => {
     expect(targetLine(null)).toBeNull();
     expect(targetLine({ window_id: null, element_index: null, role: null, element: 'OK', app: '', title: '' })).toBe('"OK"');
     expect(targetLine({ window_id: null, element_index: null, role: null, element: null, app: 'notepad.exe', title: '' })).toBe('notepad.exe');
+  });
+  it('arms Allow at once when Developer mode turns the countdown off, and waits again when off', async () => {
+    const props = {
+      isActive: true,
+      status: 'waiting_confirmation' as const,
+      lastAction: null,
+      reasoning: null,
+      pendingConfirmation: { action_id: 'a3', action: 'click on "Send"', description: 'Sends' },
+      onStop: () => {},
+      onConfirm: () => {},
+      onReject: () => {},
+    };
+    const { unmount } = render(<AgentIndicator {...props} />);
+    const allow = screen.getByRole('button', { name: 'Allow' }) as HTMLButtonElement;
+    expect(allow.disabled).toBe(true);
+    await act(async () => {});
+    act(() => emitTauriEvent('pointhand://devmode', { enabled: true, switches: { no_countdown: true } }));
+    expect(allow.disabled).toBe(false);
+    unmount();
+    // Master off (the app's default): a new card waits again.
+    render(<AgentIndicator {...props} pendingConfirmation={{ ...props.pendingConfirmation, action_id: 'a4' }} />);
+    expect((screen.getByRole('button', { name: 'Allow' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

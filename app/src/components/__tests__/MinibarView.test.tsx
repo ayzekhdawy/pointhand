@@ -109,5 +109,11 @@ describe('MinibarView', () => {
     render(<MinibarView status={null} lastMessage={null} onClick={() => {}} />);
     expect(screen.queryByLabelText(/command\(s\) running/)).toBeNull();
   });
+  it('shows the Developer mode badge only while a relaxation is on', () => {
+    const { rerender } = render(<MinibarView status={null} lastMessage={null} onClick={() => {}} />);
+    expect(screen.queryByRole('img', { name: /Developer mode/ })).toBeNull();
+    rerender(<MinibarView status={null} lastMessage={null} onClick={() => {}} devMode />);
+    expect(screen.getByRole('img', { name: /Developer mode/ }).textContent).toBe('DEV');
+  });
 });
 
