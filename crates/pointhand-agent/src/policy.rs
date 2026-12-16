@@ -80,6 +80,8 @@ pub struct ActionContext {
     pub scope: Option<crate::paths::Scope>,
     /// The user's always-allowed and blocked shell commands (Settings → Shell).
     pub shell_lists: Option<crate::shell::ShellLists>,
+    /// Developer mode switches that apply now (all off by default).
+    pub dev: crate::devmode::DevSwitches,
 }
 
 #[derive(Deserialize)]
@@ -247,6 +249,31 @@ impl Policy {
     }
 
     pub fn classify(&self, tool: &str, args: &Value, ctx: &ActionContext) -> Decision {
+        let decision = self.classify_base(tool, args, ctx);
+        // Developer mode: an app outside the allow-list asks first, but
+        // every other rule still applies to it.
+        if decision.rule == "not_allowed" && ctx.dev.relax_allow_list {
+            let unlisted = ActionContext {
+                allow_list: None,
+                ..ctx.clone()
+            };
+            let rest = self.classify_base(tool, args, &unlisted);
+            let app = ctx
+                .window
+                .as_ref()
+                .map(|w| w.process.as_str())
+                .unwrap_or("");
+            let relaxed = crate::devmode::Overlay::standard().apply(&ctx.dev, decision, "", app);
+            return if rest.risk > relaxed.risk {
+                rest
+            } else {
+                relaxed
+            };
+        }
+        decision
+    }
+
+    fn classify_base(&self, tool: &str, args: &Value, ctx: &ActionContext) -> Decision {
         // Native system tools are judged by what they touch, not the window.
         if crate::paths::is_system_tool(tool) {
             let scope = ctx.scope.clone().unwrap_or_default();
@@ -259,7 +286,7 @@ impl Policy {
             let root = scope.roots.first().cloned().unwrap_or_default();
             let cwd = args.get("cwd").and_then(Value::as_str).unwrap_or(&root);
             let lists = ctx.shell_lists.clone().unwrap_or_default();
-            return crate::shell::classify_command(command, cwd, &scope, &lists);
+            return crate::shell::classify_command_dev(command, cwd, &scope, &lists, &ctx.dev);
         }
         if tools::is_worker_tool(tool) || tools::is_read_only(tool) {
             return Decision::new(Risk::R0, "read", "Reads the screen or talks to you");
@@ -784,5 +811,44 @@ mod tests {
         assert_eq!(p.classify("run_command", &args, &ctx).risk, Risk::R3);
         let plain = p.classify("run_command", &args, &ActionContext::default());
         assert_eq!(plain.risk, Risk::R0);
+    }
+
+    #[test]
+    fn developer_mode_relaxes_the_allow_list_but_keeps_other_rules() {
+        let p = Policy::standard();
+        let mut c = win("paint.exe", "Paint");
+        c.allow_list = Some(vec!["notepad.exe".into()]);
+        assert_eq!(rule("click", json!({}), &c), ("not_allowed", Risk::R3));
+        c.dev.relax_allow_list = true;
+        let d = p.classify("click", &json!({}), &c);
+        assert_eq!((d.rule, d.risk), ("not_allowed", Risk::R2));
+        assert!(d.reason.starts_with("Developer mode"));
+        // A password field in that app is still refused.
+        let c = with_el(c, "Password", true);
+        assert_eq!(
+            p.classify("type_text", &json!({"text": "x"}), &c).risk,
+            Risk::R3
+        );
+        // Other switches do not touch the allow-list.
+        let mut c = win("paint.exe", "Paint");
+        c.allow_list = Some(vec!["notepad.exe".into()]);
+        c.dev.shell_deletes = true;
+        assert_eq!(rule("click", json!({}), &c).1, Risk::R3);
+    }
+
+    #[test]
+    fn developer_mode_reaches_run_command() {
+        let p = Policy::standard();
+        let args = json!({"command": "Start-Process powershell -Verb RunAs"});
+        let off = p.classify("run_command", &args, &ActionContext::default());
+        assert_eq!(off.risk, Risk::R3);
+        let ctx = ActionContext {
+            dev: crate::devmode::DevSwitches {
+                allow_elevation: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert_eq!(p.classify("run_command", &args, &ctx).risk, Risk::R2);
     }
 }

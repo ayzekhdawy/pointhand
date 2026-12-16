@@ -25,6 +25,8 @@ use std::sync::OnceLock;
 use regex::Regex;
 use serde::Deserialize;
 
+use crate::devmode::DevSwitches;
+
 use crate::paths::{in_scope, normalize, PathRules, Scope};
 use crate::policy::{Decision, Risk};
 
@@ -66,6 +68,9 @@ struct ProjectSection {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct RuleText {
+    /// Optional stable id, for Developer mode overlays.
+    #[serde(default)]
+    pub id: String,
     pub pattern: String,
     pub reason: String,
     #[serde(default)]
@@ -551,6 +556,7 @@ struct Ctx<'a> {
     paths: &'a PathRules,
     env: &'a dyn Fn(&str) -> Option<String>,
     depth: usize,
+    dev: &'a DevSwitches,
 }
 
 impl Ctx<'_> {
@@ -577,10 +583,14 @@ impl Ctx<'_> {
             );
         }
         if delete {
-            return d(
-                Risk::R2,
-                "shell_delete",
-                format!("deletes {raw} for good (not to the Recycle Bin)"),
+            return self.relax(
+                d(
+                    Risk::R2,
+                    "shell_delete",
+                    format!("deletes {raw} for good (not to the Recycle Bin)"),
+                ),
+                "",
+                raw,
             );
         }
         if in_scope(&p, self.scope, self.env) {
@@ -607,6 +617,51 @@ impl Ctx<'_> {
                 format!("reads private data ({raw})"),
             )
         })
+    }
+
+    /// The worst path decision for a command that changes files.
+    fn write_paths(&self, args: &[&str], largs: &[String], s: &Simple, delete: bool) -> Decision {
+        let mut out = d(Risk::R1, "shell_write_scope", "changes files");
+        let mut skip = false;
+        let mut any = false;
+        for (a, la) in args.iter().zip(largs) {
+            if skip {
+                skip = false;
+                continue;
+            }
+            if la.starts_with('-') {
+                skip = self.rules.value_flags.iter().any(|f| f == la);
+                continue;
+            }
+            any = true;
+            out = worse(out, self.path_write(a, delete));
+        }
+        // An unquoted path with spaces arrives as several words.
+        let joined = path_words(args, largs, &self.rules.value_flags);
+        if joined.contains(' ') {
+            if let Some(p) = resolve_path(&joined, self.cwd, self.env) {
+                if self.paths.is_private(&p) || self.paths.is_system(&p) {
+                    out = worse(out, self.path_write(&joined, delete));
+                }
+            }
+        }
+        if !any && s.redirects.is_empty() {
+            out = worse(
+                out,
+                d(
+                    Risk::R2,
+                    "shell_path_unclear",
+                    "changes files PointHand cannot name",
+                ),
+            );
+        }
+        out
+    }
+
+    /// The decision, relaxed by an active Developer mode switch if
+    /// policy/dev-overlay.toml lists it.
+    fn relax(&self, decision: Decision, id: &str, text: &str) -> Decision {
+        crate::devmode::Overlay::standard().apply(self.dev, decision, id, text)
     }
 
     fn cwd_in_scope(&self) -> bool {
@@ -728,10 +783,14 @@ impl Ctx<'_> {
         sub: &Ctx,
     ) -> Decision {
         if let Some(r) = self.rules.refuse.iter().find(|r| r.matches(text)) {
-            return d(
-                Risk::R3,
-                "shell_refuse",
-                format!("Refused: {}", r.text.reason),
+            return self.relax(
+                d(
+                    Risk::R3,
+                    "shell_refuse",
+                    format!("Refused: {}", r.text.reason),
+                ),
+                &r.text.id,
+                text,
             );
         }
         // Nested shells: judge what they run.
@@ -768,7 +827,18 @@ impl Ctx<'_> {
             return d(Risk::R2, "shell_interactive", "opens a new shell");
         }
         if let Some(r) = self.rules.ask.iter().find(|r| r.matches(text)) {
-            return d(Risk::R2, "shell_ask", r.text.reason.clone());
+            let asked = self.relax(
+                d(Risk::R2, "shell_ask", r.text.reason.clone()),
+                &r.text.id,
+                text,
+            );
+            // Commands that change files are also judged by their paths, so
+            // a folder delete in Windows or private data is still refused.
+            if self.rules.write.iter().any(|w| w == name) {
+                let delete = self.rules.deletes.iter().any(|w| w == name);
+                return worse(asked, self.write_paths(args, largs, s, delete));
+            }
+            return asked;
         }
         if name.ends_with(".ps1")
             || name.ends_with(".vbs")
@@ -783,41 +853,7 @@ impl Ctx<'_> {
         }
         if self.rules.write.iter().any(|w| w == name) {
             let delete = self.rules.deletes.iter().any(|w| w == name);
-            let mut out = d(Risk::R1, "shell_write_scope", "changes files");
-            let mut skip = false;
-            let mut any = false;
-            for (a, la) in args.iter().zip(largs) {
-                if skip {
-                    skip = false;
-                    continue;
-                }
-                if la.starts_with('-') {
-                    skip = self.rules.value_flags.iter().any(|f| f == la);
-                    continue;
-                }
-                any = true;
-                out = worse(out, self.path_write(a, delete));
-            }
-            // An unquoted path with spaces arrives as several words.
-            let joined = path_words(args, largs, &self.rules.value_flags);
-            if joined.contains(' ') {
-                if let Some(p) = resolve_path(&joined, self.cwd, self.env) {
-                    if self.paths.is_private(&p) || self.paths.is_system(&p) {
-                        out = worse(out, self.path_write(&joined, delete));
-                    }
-                }
-            }
-            if !any && s.redirects.is_empty() {
-                out = worse(
-                    out,
-                    d(
-                        Risk::R2,
-                        "shell_path_unclear",
-                        "changes files PointHand cannot name",
-                    ),
-                );
-            }
-            return out;
+            return self.write_paths(args, largs, s, delete);
         }
         if name == "git" {
             let rest = largs.join(" ");
@@ -866,10 +902,14 @@ impl Ctx<'_> {
                     "runs a project command in your PointHand folder",
                 )
             } else {
-                d(
-                    Risk::R2,
-                    "shell_project_outside",
-                    "runs a project command outside your PointHand folders",
+                self.relax(
+                    d(
+                        Risk::R2,
+                        "shell_project_outside",
+                        "runs a project command outside your PointHand folders",
+                    ),
+                    "",
+                    text,
                 )
             };
         }
@@ -935,6 +975,50 @@ pub fn classify_command_with(
     paths: &PathRules,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Decision {
+    classify_command_full(
+        command,
+        cwd,
+        scope,
+        lists,
+        rules,
+        paths,
+        env,
+        &DevSwitches::default(),
+    )
+}
+
+/// Like classify_command, with the Developer mode switches that apply
+/// (policy/dev-overlay.toml).
+pub fn classify_command_dev(
+    command: &str,
+    cwd: &str,
+    scope: &Scope,
+    lists: &ShellLists,
+    dev: &DevSwitches,
+) -> Decision {
+    classify_command_full(
+        command,
+        cwd,
+        scope,
+        lists,
+        ShellRules::standard(),
+        PathRules::standard(),
+        &|n| std::env::var(n).ok(),
+        dev,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn classify_command_full(
+    command: &str,
+    cwd: &str,
+    scope: &Scope,
+    lists: &ShellLists,
+    rules: &ShellRules,
+    paths: &PathRules,
+    env: &dyn Fn(&str) -> Option<String>,
+    dev: &DevSwitches,
+) -> Decision {
     let text = normalize_command(command);
     if text.is_empty() {
         return d(Risk::R0, "shell_empty", "does nothing");
@@ -953,6 +1037,7 @@ pub fn classify_command_with(
         paths,
         env,
         depth: 0,
+        dev,
     };
     let decision = ctx.line(command);
     if decision.risk == Risk::R2 {
@@ -1325,5 +1410,155 @@ mod tests {
         assert_eq!(words, vec!["echo", "a b", "c d", "e f"]);
         assert!(split(lex("  ")).is_empty());
         assert_eq!(risk(""), Risk::R0);
+    }
+
+    fn dev_at(cmd: &str, cwd: &str, dev: DevSwitches) -> Decision {
+        classify_command_full(
+            cmd,
+            cwd,
+            &Scope::default(),
+            &ShellLists::default(),
+            ShellRules::standard(),
+            PathRules::standard(),
+            &env,
+            &dev,
+        )
+    }
+
+    fn on(f: impl Fn(&mut DevSwitches)) -> DevSwitches {
+        let mut d = DevSwitches::default();
+        f(&mut d);
+        d
+    }
+
+    const HOME: &str = r"C:\Users\ayse";
+
+    #[test]
+    fn dev_allow_elevation_on_and_off() {
+        let dev = on(|d| d.allow_elevation = true);
+        for cmd in [
+            "Start-Process powershell -Verb RunAs",
+            "runas /user:administrator cmd",
+            "sudo winget install x",
+            "gsudo npm i -g x",
+        ] {
+            assert_eq!(
+                dev_at(cmd, HOME, DevSwitches::default()).risk,
+                Risk::R3,
+                "{cmd}"
+            );
+            let d = dev_at(cmd, HOME, dev);
+            assert_eq!(d.risk, Risk::R2, "{cmd}");
+            assert!(d.reason.contains("Developer mode"));
+        }
+        // Other refusals stay refused.
+        for cmd in [
+            "vssadmin delete shadows /all",
+            "set-mppreference -disablerealtimemonitoring $true",
+            "taskkill /im pointhand.exe /f",
+        ] {
+            assert_eq!(dev_at(cmd, HOME, dev).risk, Risk::R3, "{cmd}");
+        }
+        // A command nested in an elevated shell is still judged.
+        assert_eq!(
+            dev_at("powershell -Command vssadmin delete shadows", HOME, dev).risk,
+            Risk::R3
+        );
+    }
+
+    #[test]
+    fn dev_shell_deletes_on_and_off() {
+        let dev = on(|d| d.shell_deletes = true);
+        let file = r"Remove-Item D:\proj\old.txt";
+        let folder = r"Remove-Item D:\proj\build -Recurse -Force";
+        assert_eq!(
+            dev_at(file, r"D:\proj", DevSwitches::default()).risk,
+            Risk::R2
+        );
+        assert_eq!(
+            dev_at(folder, r"D:\proj", DevSwitches::default()).risk,
+            Risk::R2
+        );
+        assert_eq!(dev_at(file, r"D:\proj", dev).risk, Risk::R1);
+        assert_eq!(dev_at(folder, r"D:\proj", dev).risk, Risk::R1);
+        assert_eq!(dev_at("del notes.txt", r"D:\proj", dev).risk, Risk::R1);
+        // Windows and private data are never relaxed, with or without -Recurse.
+        for cmd in [
+            r"Remove-Item C:\Windows\Temp\x -Recurse",
+            r"del C:\Windows\System32\drivers\etc\hosts",
+            r"Remove-Item C:\Users\ayse\.ssh -Recurse",
+        ] {
+            assert_eq!(dev_at(cmd, HOME, dev).risk, Risk::R3, "{cmd}");
+        }
+        // A delete PointHand cannot name still asks.
+        assert_eq!(
+            dev_at("Get-ChildItem *.tmp | Remove-Item", r"D:\proj", dev).risk,
+            Risk::R2
+        );
+    }
+
+    #[test]
+    fn recursive_deletes_of_protected_folders_are_refused_by_default() {
+        assert_eq!(risk(r"Remove-Item C:\Windows -Recurse -Force"), Risk::R3);
+        assert_eq!(risk(r"Remove-Item C:\Users\ayse\.ssh -Recurse"), Risk::R3);
+        let dd = c("rm -r build");
+        assert_eq!(dd.risk, Risk::R2);
+    }
+
+    #[test]
+    fn dev_package_installs_on_and_off() {
+        let dev = on(|d| d.package_installs = true);
+        for cmd in [
+            "pip install requests",
+            "python -m pip install requests",
+            "npm install -g typescript",
+        ] {
+            assert_eq!(
+                dev_at(cmd, r"D:\proj", DevSwitches::default()).risk,
+                Risk::R2,
+                "{cmd}"
+            );
+            assert_eq!(dev_at(cmd, r"D:\proj", dev).risk, Risk::R1, "{cmd}");
+        }
+        assert_eq!(
+            dev_at("npm install", r"D:\proj", DevSwitches::default()).risk,
+            Risk::R2
+        );
+        assert_eq!(dev_at("npm install", r"D:\proj", dev).risk, Risk::R1);
+        // Other software installs and project commands still ask.
+        for cmd in [
+            "winget install vlc",
+            "msiexec /i x.msi",
+            "npm run build",
+            "cargo build",
+        ] {
+            assert_eq!(dev_at(cmd, r"D:\proj", dev).risk, Risk::R2, "{cmd}");
+        }
+        // A chain takes the worst part.
+        assert_eq!(
+            dev_at("pip install x; vssadmin delete shadows", r"D:\proj", dev).risk,
+            Risk::R3
+        );
+    }
+
+    #[test]
+    fn non_policy_switches_change_no_shell_decision() {
+        let dev = on(|d| {
+            d.live_screen_default = true;
+            d.no_countdown = true;
+            d.relax_allow_list = true;
+        });
+        for cmd in [
+            "Start-Process powershell -Verb RunAs",
+            "Remove-Item a.txt",
+            "pip install x",
+            "git status",
+        ] {
+            assert_eq!(
+                dev_at(cmd, r"D:\proj", dev),
+                dev_at(cmd, r"D:\proj", DevSwitches::default()),
+                "{cmd}"
+            );
+        }
     }
 }

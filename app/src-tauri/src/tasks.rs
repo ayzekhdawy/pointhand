@@ -429,6 +429,7 @@ impl Executor for HostExecutor {
             allow_list: None,
             scope: Some(crate::shell_settings::scope()),
             shell_lists: Some(crate::shell_settings::lists()),
+            dev: Default::default(),
         }
     }
 

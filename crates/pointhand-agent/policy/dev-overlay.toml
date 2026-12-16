@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0
+# Developer mode overlays. Loaded by crates/pointhand-agent/src/devmode.rs.
+#
+# Each entry relaxes one decision by exactly one step (R3 -> R2 or R2 -> R1),
+# and only while Developer mode and the named switch are both on. Entries
+# match a decision's rule id, optionally the id of the shell rule that
+# matched, and optionally a pattern on the simple command. Anything not
+# listed here is never relaxed. Every relaxation is reported to the app's
+# command log.
+
+[[relax]]
+switch = "allow_elevation"
+rule = "shell_refuse"
+id = "elevation"
+to = "R2"
+# RunAs, runas, gsudo and sudo ask first instead of being refused. The UAC
+# prompt itself stays yours: PointHand never acts on the secure desktop.
+
+[[relax]]
+switch = "shell_deletes"
+rule = "shell_delete"
+to = "R1"
+# Deleting files outside Windows and private data runs without asking.
+
+[[relax]]
+switch = "shell_deletes"
+rule = "shell_ask"
+id = "delete_folder"
+to = "R1"
+
+[[relax]]
+switch = "package_installs"
+rule = "shell_ask"
+id = "package_install"
+to = "R1"
+# pip, npm -g, pnpm/yarn global installs run without asking.
+
+[[relax]]
+switch = "package_installs"
+rule = "shell_project_outside"
+when = '^(npm|pnpm|yarn|bun) (install|i|ci|add)( |$)'
+to = "R1"
+# Project installs outside the PointHand folders run without asking.
+
+[[relax]]
+switch = "relax_allow_list"
+rule = "not_allowed"
+to = "R2"
+# Apps outside your allowed apps ask first instead of being refused. Every
+# other rule (elevated windows, password fields, sign-in prompts) still holds.

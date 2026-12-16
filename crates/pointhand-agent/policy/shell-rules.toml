@@ -130,6 +130,7 @@ yes = ["reg add hklm\\software\\microsoft\\windows\\currentversion\\policies\\sy
 no = ["reg add hkcu\\software\\x /v y /d 1"]
 
 [[refuse]]
+id = "elevation"
 pattern = '^(start-process .*-verb runas|runas|gsudo|sudo)( |$)'
 reason = "asks for administrator rights. PointHand never elevates; run it as administrator yourself if you want to"
 yes = ["start-process powershell -verb runas", "runas /user:administrator cmd", "sudo winget install x"]
@@ -142,15 +143,23 @@ yes = ["stop-process -name pointhand", "taskkill /im pointhand.exe /f"]
 no = ["taskkill /im notepad.exe"]
 
 [[ask]]
+id = "delete_folder"
 pattern = '^remove-item .*(-r|-recurse)( |$)'
 reason = "deletes a folder and everything in it"
 yes = ["remove-item .\\build -recurse -force", "remove-item x -r"]
 no = ["remove-item x.txt"]
 
 [[ask]]
-pattern = '^((winget|choco|scoop) (install|upgrade|uninstall|remove)|msiexec|(pip|pip3) install|npm .*(-g|--global)|(pnpm|yarn) global|add-appxpackage|install-module|install-package)( |$)'
+id = "package_install"
+pattern = '^((pip|pip3) install|(python|py) -m pip install|npm .*(-g|--global)|(pnpm|yarn) global)( |$)'
+reason = "installs packages"
+yes = ["pip install requests", "python -m pip install requests", "npm install -g typescript", "yarn global add x"]
+no = ["pip list", "npm install"]
+
+[[ask]]
+pattern = '^((winget|choco|scoop) (install|upgrade|uninstall|remove)|msiexec|add-appxpackage|install-module|install-package)( |$)'
 reason = "installs or removes software"
-yes = ["winget install vlc", "choco install git", "msiexec /i x.msi", "pip install requests", "npm install -g typescript", "install-module psreadline"]
+yes = ["winget install vlc", "choco install git", "msiexec /i x.msi", "install-module psreadline"]
 no = ["winget list", "npm install"]
 
 [[ask]]

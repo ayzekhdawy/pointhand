@@ -14,6 +14,7 @@
 
 pub mod confirm;
 pub mod coordinator;
+pub mod devmode;
 pub mod elements;
 pub mod observe;
 pub mod paths;
