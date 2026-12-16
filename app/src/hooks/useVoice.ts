@@ -11,7 +11,14 @@ import { listen } from '@tauri-apps/api/event';
 
 export const VOICE_EVENT = 'pointhand://voice';
 export const TRANSCRIPT_EVENT = 'pointhand://voice-transcript';
+export const NOTICE_EVENT = 'pointhand://voice-notice';
 export const TRANSCRIPT_MS = 4000;
+export const NOTICE_MS = 5000;
+
+export type VoiceMode = 'assistant' | 'dictation';
+/** Why dictated text was not typed (the text itself never reaches the UI). */
+export type DictationNotice = 'dictation_refused' | 'dictation_declined' | 'dictation_failed';
+const DICTATION_NOTICES: DictationNotice[] = ['dictation_refused', 'dictation_declined', 'dictation_failed'];
 
 export type VoiceStateName =
   | 'off'
@@ -40,6 +47,10 @@ export interface VoiceStatus {
   needs_key?: boolean;
   /** Local mode: models still to download. */
   missing_models?: string[];
+  /** "assistant" or "dictation" while a session runs, "" when off. */
+  mode?: string;
+  /** The local Whisper model dictation uses is downloaded. */
+  dictation_ready?: boolean;
 }
 
 const NAMES: VoiceStateName[] = ['off', 'connecting', 'listening', 'thinking', 'acting', 'paused', 'error'];
@@ -61,6 +72,8 @@ export function useVoice() {
   const [state, setState] = useState<VoiceState>({ state: 'off' });
   const [transcript, setTranscript] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
+  const [mode, setMode] = useState<VoiceMode>('assistant');
+  const [notice, setNotice] = useState<DictationNotice | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -68,6 +81,7 @@ export function useVoice() {
       if (s) {
         setStatus(s);
         setState(toVoiceState(s.state));
+        if (s.mode === 'dictation' || s.mode === 'assistant') setMode(s.mode);
       }
     } catch {
       // Voice is unavailable on this build.
@@ -77,6 +91,7 @@ export function useVoice() {
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let noticeTimer: ReturnType<typeof setTimeout> | undefined;
     const unlisten: (() => void)[] = [];
     void refresh();
     Promise.resolve()
@@ -89,6 +104,13 @@ export function useVoice() {
             setTranscript(text);
             clearTimeout(timer);
             timer = setTimeout(() => setTranscript(null), TRANSCRIPT_MS);
+          }),
+          listen<{ code?: unknown }>(NOTICE_EVENT, (e) => {
+            const code = DICTATION_NOTICES.find((c) => c === e.payload?.code);
+            if (!code) return;
+            setNotice(code);
+            clearTimeout(noticeTimer);
+            noticeTimer = setTimeout(() => setNotice(null), NOTICE_MS);
           }),
         ]),
       )
@@ -103,14 +125,17 @@ export function useVoice() {
     return () => {
       live = false;
       clearTimeout(timer);
+      clearTimeout(noticeTimer);
       for (const u of unlisten) u();
     };
   }, [refresh]);
 
-  const start = useCallback(async (): Promise<StartResult> => {
+  const start = useCallback(async (as: VoiceMode = 'assistant'): Promise<StartResult> => {
     try {
-      await invoke('voice_start');
+      if (as === 'dictation') await invoke('voice_start', { mode: 'dictation' });
+      else await invoke('voice_start');
       setMuted(false);
+      setMode(as);
       return 'started';
     } catch (e) {
       const why = String(e);
@@ -145,5 +170,20 @@ export function useVoice() {
     await refresh();
   }, [refresh]);
 
-  return { status, state, transcript, muted, start, stop, toggleMute, acceptDisclosure, refresh };
+  const dictate = useCallback(() => start('dictation'), [start]);
+
+  return {
+    status,
+    state,
+    transcript,
+    muted,
+    mode,
+    notice,
+    start,
+    dictate,
+    stop,
+    toggleMute,
+    acceptDisclosure,
+    refresh,
+  };
 }

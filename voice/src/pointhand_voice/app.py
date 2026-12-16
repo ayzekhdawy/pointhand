@@ -25,7 +25,7 @@ from .bridge import Bridge, BridgeRejected, websocket_connector
 from .config import VoiceConfig, parse_config
 from .processors import AudioGate, EventObserver, FrameInjector, MicGate
 from .ratelimit import FrameRateLimiter
-from .local import LocalUnavailable, ScreenToContext, preflight
+from .local import LocalUnavailable, ScreenToContext, build_dictation_stack, preflight
 from .services import (
     ProviderStack,
     build_stack,
@@ -49,7 +49,7 @@ EXIT_LOCAL_UNAVAILABLE = 6
 
 def local_preflight(cfg: VoiceConfig) -> None:
     if cfg.provider == "local" and cfg.local is not None:
-        preflight(cfg.local)
+        preflight(cfg.local, dictation=cfg.mode == "dictation")
 
 
 def local_audio_transport(cfg: VoiceConfig) -> Any:
@@ -60,7 +60,7 @@ def local_audio_transport(cfg: VoiceConfig) -> Any:
     return LocalAudioTransport(
         LocalAudioTransportParams(
             audio_in_enabled=True,
-            audio_out_enabled=True,
+            audio_out_enabled=cfg.mode != "dictation",
             audio_in_sample_rate=info.in_sample_rate,
             audio_out_sample_rate=info.out_sample_rate,
             input_device_index=cfg.input_device,
@@ -81,6 +81,41 @@ class Session:
     parts: list[Any] = field(default_factory=list)
 
 
+DictationFactory = Callable[..., list[Any]]
+
+
+def _dictation_stack(cfg: VoiceConfig, *, vad: Any) -> list[Any]:
+    assert cfg.local is not None
+    return build_dictation_stack(cfg.local, vad=vad)
+
+
+def build_dictation_session(
+    cfg: VoiceConfig,
+    bridge: Bridge,
+    *,
+    transport_factory: TransportFactory = local_audio_transport,
+    stack_factory: DictationFactory = _dictation_stack,
+    vad: Any | None = None,
+) -> Session:
+    """mic -> mic gate -> VAD -> Whisper. No model, no tools, no speaker:
+    the transcript events are all PointHand needs to type the text."""
+    transport = transport_factory(cfg)
+    vad = vad or SileroVADAnalyzer()
+    mic = MicGate()
+    injector = FrameInjector(FrameRateLimiter(1.0))
+    gate = AudioGate()
+    parts = [transport.input(), mic, *stack_factory(cfg, vad=vad)]
+    observer = EventObserver(bridge.send_event)
+    task = PipelineWorker(
+        Pipeline(parts),
+        params=PipelineParams(enable_metrics=False),
+        observers=[observer],
+        idle_timeout_secs=None,
+        processor_unusable_policy=ProcessorUnusablePolicy.CANCEL,
+    )
+    return Session(cfg, task, observer, injector, mic, gate, None, parts)
+
+
 def build_session(
     cfg: VoiceConfig,
     bridge: Bridge,
@@ -97,6 +132,8 @@ def build_session(
     aggregator. Local: VAD -> Whisper before the aggregator, Piper after the
     model.
     """
+    if cfg.mode == "dictation" and service_factory is None and stack_factory is None:
+        return build_dictation_session(cfg, bridge, transport_factory=transport_factory, vad=vad)
     transport = transport_factory(cfg)
     vad = vad or SileroVADAnalyzer()
     if stack_factory is not None:
@@ -171,7 +208,7 @@ class Controller:
             session.mic.muted = False
         elif action == "stop_speaking":
             await session.task.queue_frame(InterruptionFrame())
-        elif action == "notify":
+        elif action == "notify" and session.cfg.mode != "dictation":
             # PointHand's status report (marked as such in the text); the model
             # tells the user at this pause.
             await session.task.queue_frame(

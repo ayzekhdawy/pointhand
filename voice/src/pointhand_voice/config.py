@@ -45,6 +45,9 @@ class VoiceConfig:
     output_device: int | None = None
     max_fps: float | None = None
     local: LocalConfig | None = None
+    # "assistant" (talk to PointHand) or "dictation" (speech -> text only,
+    # local Whisper, no model, no speaker output).
+    mode: str = "assistant"
 
 
 LOCAL_STT = ("whisper-base", "whisper-small")
@@ -113,6 +116,11 @@ def parse_config(msg: dict[str, Any]) -> VoiceConfig:
         raise ProtocolError("config needs a provider")
     if provider == "local" and "local" not in session:
         raise ProtocolError("the local provider needs a local section")
+    mode = session.get("mode", "assistant")
+    if mode not in ("assistant", "dictation"):
+        raise ProtocolError("mode must be assistant or dictation")
+    if mode == "dictation" and provider != "local":
+        raise ProtocolError("dictation runs on the local provider")
     api_key = session.get("api_key", "")
     if not isinstance(api_key, str):
         raise ProtocolError("api_key must be a string")
@@ -139,4 +147,5 @@ def parse_config(msg: dict[str, Any]) -> VoiceConfig:
         output_device=_opt_device(session, "output_device"),
         max_fps=float(max_fps) if max_fps is not None else None,
         local=parse_local(session["local"]) if provider == "local" else None,
+        mode=mode,
     )

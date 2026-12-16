@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n';
-import type { StartResult, VoiceState, VoiceStatus } from '../hooks/useVoice';
+import type { DictationNotice, StartResult, VoiceMode, VoiceState, VoiceStatus } from '../hooks/useVoice';
 
 type Notice = 'disclosure' | 'no_key' | 'not_installed' | 'models_missing';
 
@@ -18,6 +18,12 @@ const ERROR_KEYS: Record<string, MessageKey> = {
   ollama_model_missing: 'voice.error.ollama_model_missing',
   models_missing: 'voice.error.models_missing',
   ollama_url: 'voice.error.ollama_url',
+};
+
+const DICTATION_KEYS: Record<DictationNotice, MessageKey> = {
+  dictation_refused: 'voice.dictation.refused',
+  dictation_declined: 'voice.dictation.declined',
+  dictation_failed: 'voice.dictation.failed',
 };
 
 const NOTICE_KEYS: Record<Exclude<Notice, 'disclosure'>, MessageKey> = {
@@ -32,7 +38,18 @@ interface VoiceButtonProps {
   start: () => Promise<StartResult>;
   stop: () => Promise<void>;
   acceptDisclosure: () => Promise<void>;
+  /** Starts dictation (speech typed into the focused field). */
+  dictate?: () => Promise<StartResult>;
+  mode?: VoiceMode;
+  dictationNotice?: DictationNotice | null;
 }
+
+const PEN_ICON = (
+  <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M4 16l1-4 8-8 3 3-8 8-4 1z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+    <path d="M11.5 5.5l3 3" stroke="currentColor" strokeWidth="1.6" />
+  </svg>
+);
 
 const MIC_ICON = (
   <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -60,10 +77,20 @@ export function Waveform({ active }: { active: boolean }) {
   );
 }
 
-export function VoiceButton({ status, state, start, stop, acceptDisclosure }: VoiceButtonProps) {
+export function VoiceButton({
+  status,
+  state,
+  start,
+  stop,
+  acceptDisclosure,
+  dictate,
+  mode = 'assistant',
+  dictationNotice,
+}: VoiceButtonProps) {
   const { t } = useI18n();
   const [notice, setNotice] = useState<Notice | null>(null);
   const on = state.state !== 'off' && state.state !== 'error';
+  const dictating = on && mode === 'dictation';
   const active = state.state === 'listening' || state.state === 'acting';
 
   async function toggle() {
@@ -73,6 +100,12 @@ export function VoiceButton({ status, state, start, stop, acceptDisclosure }: Vo
     }
     const r = await start();
     setNotice(r === 'started' || r === 'error' ? null : r);
+  }
+
+  async function startDictation() {
+    if (!dictate) return;
+    const r = await dictate();
+    setNotice(r === 'started' || r === 'error' || r === 'disclosure' ? null : r);
   }
 
   async function agree() {
@@ -85,20 +118,43 @@ export function VoiceButton({ status, state, start, stop, acceptDisclosure }: Vo
   const provider = status?.provider_name || 'the voice provider';
   const errorKey = state.state === 'error' && state.code ? ERROR_KEYS[state.code] : undefined;
   const errorText =
-    state.state === 'error' ? (errorKey ? t(errorKey, { detail: state.message ?? '' }) : state.message) : undefined;
+    state.state === 'error'
+      ? errorKey
+        ? t(errorKey, { detail: state.message ?? '' })
+        : state.message
+      : dictationNotice
+        ? t(DICTATION_KEYS[dictationNotice])
+        : undefined;
+  const stopLabel = dictating ? t('voice.dictation.stop') : t('voice.stop');
   return (
     <span className="relative shrink-0 flex items-center gap-1">
       <button
         type="button"
         onClick={() => void toggle()}
         aria-pressed={on}
-        aria-label={on ? t('voice.stop') : t('voice.start')}
-        title={on ? t('voice.stop') : t('voice.start')}
+        aria-label={on ? stopLabel : t('voice.start')}
+        title={on ? stopLabel : t('voice.start')}
         className={'w-7 h-7 flex items-center justify-center rounded-lg transition-colors duration-150 cursor-pointer outline-none ' + (on ? 'text-[var(--ph-color-danger)]' : 'text-text-secondary hover:text-text-primary hover:bg-white/8')}
       >
-        {MIC_ICON}
+        {dictating ? PEN_ICON : MIC_ICON}
       </button>
+      {!on && dictate ? (
+        <button
+          type="button"
+          onClick={() => void startDictation()}
+          aria-label={t('voice.dictation.start')}
+          title={t('voice.dictation.start')}
+          className="w-7 h-7 flex items-center justify-center rounded-lg transition-colors duration-150 cursor-pointer outline-none text-text-secondary hover:text-text-primary hover:bg-white/8"
+        >
+          {PEN_ICON}
+        </button>
+      ) : null}
       {on ? <Waveform active={active} /> : null}
+      {dictating ? (
+        <span className="text-[11px]" style={{ color: 'var(--ph-color-text-secondary)' }}>
+          {t('voice.dictation.on')}
+        </span>
+      ) : null}
       {errorText && !notice ? (
         <span role="alert" className="max-w-48 truncate text-[11px]" title={errorText} style={{ color: 'var(--ph-color-danger)' }}>
           {errorText}

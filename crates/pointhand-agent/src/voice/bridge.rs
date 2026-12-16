@@ -63,6 +63,8 @@ struct Inner {
     active_tools: AtomicUsize,
     /// Open confirmation cards and when they were shown, newest last.
     asked: Mutex<Vec<(u64, tokio::time::Instant)>>,
+    /// Dictated utterances, typed one after another in order.
+    dictation: mpsc::UnboundedSender<String>,
     shutdown: CancellationToken,
 }
 
@@ -77,6 +79,7 @@ impl PipecatBridge {
     pub async fn bind(front: Arc<FrontAgent>, session: Value) -> io::Result<Self> {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
         let port = listener.local_addr()?.port();
+        let (dictation_tx, dictation_rx) = mpsc::unbounded_channel();
         let inner = Arc::new(Inner {
             port,
             token: Mutex::new(String::new()),
@@ -91,9 +94,11 @@ impl PipecatBridge {
             muted: AtomicBool::new(false),
             active_tools: AtomicUsize::new(0),
             asked: Mutex::new(Vec::new()),
+            dictation: dictation_tx,
             shutdown: CancellationToken::new(),
         });
         tokio::spawn(accept_loop(inner.clone(), listener));
+        tokio::spawn(dictation_loop(inner.clone(), dictation_rx));
         tokio::spawn(news_loop(inner.clone()));
         Ok(Self { inner })
     }
@@ -398,6 +403,69 @@ fn answer_by_voice(inner: &Inner, text: &str) {
     }
 }
 
+fn dictating(inner: &Inner) -> bool {
+    inner
+        .session
+        .lock()
+        .unwrap()
+        .get("mode")
+        .and_then(Value::as_str)
+        == Some("dictation")
+}
+
+fn dictation_language(inner: &Inner) -> String {
+    let session = inner.session.lock().unwrap();
+    session
+        .pointer("/local/language")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string()
+}
+
+/// Types dictated utterances in order, a space between them unless the last
+/// one ended a line. A refused or declined one is reported to the UI.
+async fn dictation_loop(inner: Arc<Inner>, mut rx: mpsc::UnboundedReceiver<String>) {
+    let mut after_line = true;
+    loop {
+        let text = tokio::select! {
+            _ = inner.shutdown.cancelled() => break,
+            next = rx.recv() => match next { Some(t) => t, None => break },
+        };
+        let clean = super::dictation::cleanup(&text, &dictation_language(&inner));
+        if clean.is_empty() {
+            continue;
+        }
+        let typed = if after_line {
+            clean
+        } else {
+            format!(" {clean}")
+        };
+        let outcome = inner.front.dictate(&typed).await;
+        if outcome.get("ok").and_then(Value::as_bool) == Some(true) {
+            after_line = typed.ends_with('\n');
+            continue;
+        }
+        let code = if outcome.get("refused").is_some() {
+            "dictation_refused"
+        } else if outcome.get("declined").is_some() {
+            "dictation_declined"
+        } else {
+            "dictation_failed"
+        };
+        let message = outcome
+            .get("reason")
+            .or_else(|| outcome.get("error"))
+            .and_then(Value::as_str)
+            .unwrap_or("The text was not typed.")
+            .to_string();
+        let _ = inner.events.send(VoiceEvent::Error {
+            message,
+            fatal: false,
+            code: Some(code.into()),
+        });
+    }
+}
+
 fn on_event(inner: &Inner, event: VoiceEvent) {
     match &event {
         VoiceEvent::UserSpeaking(on) => {
@@ -413,6 +481,10 @@ fn on_event(inner: &Inner, event: VoiceEvent) {
             }
         }
         VoiceEvent::Interrupted => inner.front.interrupted(),
+        // While dictating, words are text to type, never an answer to a card.
+        VoiceEvent::TranscriptFinal(text) if dictating(inner) => {
+            let _ = inner.dictation.send(text.clone());
+        }
         VoiceEvent::TranscriptFinal(text) => answer_by_voice(inner, text),
         VoiceEvent::Error {
             message,

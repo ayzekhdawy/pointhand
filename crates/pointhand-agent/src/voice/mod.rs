@@ -8,6 +8,7 @@
 //! executor as a typed request.
 
 pub mod bridge;
+pub mod dictation;
 pub mod front;
 pub mod protocol;
 pub mod supervisor;

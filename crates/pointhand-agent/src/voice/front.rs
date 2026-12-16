@@ -248,6 +248,36 @@ impl FrontAgent {
         }
     }
 
+    /// Dictation: types text into the focused field. No model is involved
+    /// and the typing rules stay the same as for any typed request: password
+    /// fields are refused, a line break in a chat or text in a terminal asks
+    /// first.
+    pub async fn dictate(&self, text: &str) -> Value {
+        if text.is_empty() {
+            return json!({ "skipped": true });
+        }
+        let args = json!({ "text": text });
+        let ctx = self.host.context("type_text".into(), args.clone()).await;
+        let decision = self.policy.classify("type_text", &args, &ctx);
+        match gate(decision.risk, false) {
+            Gate::Refuse => return json!({ "refused": true, "reason": decision.reason }),
+            Gate::Confirm { .. } => {
+                let approved = self
+                    .host
+                    .confirm("type_text".into(), args.clone(), decision.reason.clone())
+                    .await;
+                if !approved {
+                    return json!({ "declined": true });
+                }
+            }
+            Gate::Run => {}
+        }
+        match self.host.execute("type_text".into(), args).await {
+            Ok(_) => json!({ "ok": true }),
+            Err(error) => json!({ "ok": false, "error": error }),
+        }
+    }
+
     async fn wait_turn_end(&self) -> bool {
         let mut rx = self.speaking.subscribe();
         let ended = matches!(

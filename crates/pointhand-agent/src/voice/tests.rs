@@ -22,6 +22,7 @@ use crate::worker::Outcome;
 struct FakeHost {
     coordinator: Mutex<Option<Coordinator>>,
     executed: Mutex<Vec<String>>,
+    typed: Mutex<Vec<String>>,
     confirms: AtomicUsize,
     approve: AtomicBool,
     password: AtomicBool,
@@ -32,7 +33,10 @@ impl FrontHost for FakeHost {
         let ctx = self.sync_context();
         Box::pin(async move { ctx })
     }
-    fn execute(&self, tool: String, _args: Value) -> BoxFut<Result<Value, String>> {
+    fn execute(&self, tool: String, args: Value) -> BoxFut<Result<Value, String>> {
+        if let Some(text) = args.get("text").and_then(Value::as_str) {
+            self.typed.lock().unwrap().push(text.to_string());
+        }
         self.executed.lock().unwrap().push(tool);
         Box::pin(async { Ok(json!("done")) })
     }
@@ -718,4 +722,71 @@ async fn the_users_spoken_yes_answers_a_card_but_the_assistants_voice_does_not()
         .unwrap()
         .unwrap();
     assert_eq!(verdict, Verdict::Approved);
+}
+
+// ---- dictation ----
+
+#[tokio::test]
+async fn dictation_types_tidied_text_in_order_and_never_answers_a_card() {
+    let host = Arc::new(FakeHost::default());
+    let front = agent(host.clone());
+    let bridge = PipecatBridge::bind(
+        front.clone(),
+        json!({"provider": "local", "mode": "dictation", "local": {"language": "tr"}}),
+    )
+    .await
+    .unwrap();
+    let token = bridge.rotate_token();
+    let mut ws = connect(bridge.port()).await;
+    ws.send(hello(&token)).await.unwrap();
+    next_json(&mut ws).await;
+    let c = front.coordinator().clone();
+    let card = tokio::spawn(async move {
+        c.confirm_front(
+            "Close Notepad",
+            "closes a window",
+            None,
+            CancellationToken::new(),
+        )
+        .await
+    });
+    while front.coordinator().pending_confirmations().is_empty() {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    tokio::time::sleep(crate::confirm::ECHO_WINDOW + Duration::from_millis(50)).await;
+    for text in ["eee merhaba virgül", "evet", "iyi günler nokta"] {
+        ws.send(Message::text(
+            json!({"type": "event", "v": 1, "name": "transcript_final", "data": {"text": text}})
+                .to_string(),
+        ))
+        .await
+        .unwrap();
+    }
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while host.typed.lock().unwrap().len() < 3 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        *host.typed.lock().unwrap(),
+        vec!["Merhaba,", " Evet", " İyi günler."]
+    );
+    assert_eq!(
+        front.coordinator().pending_confirmations().len(),
+        1,
+        "dictated yes answered a card"
+    );
+    card.abort();
+}
+
+#[tokio::test]
+async fn dictation_into_a_password_field_is_refused() {
+    let host = Arc::new(FakeHost::default());
+    host.password.store(true, Ordering::SeqCst);
+    let front = agent(host.clone());
+    let outcome = front.dictate("hunter2").await;
+    assert_eq!(outcome["refused"], true);
+    assert!(host.typed.lock().unwrap().is_empty());
 }

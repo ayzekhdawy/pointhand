@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { invoke, emitTauriEvent } from '../../testUtils/mocks/tauri';
-import { useVoice, toVoiceState, VOICE_EVENT, TRANSCRIPT_EVENT, TRANSCRIPT_MS } from '../useVoice';
+import { useVoice, toVoiceState, VOICE_EVENT, TRANSCRIPT_EVENT, TRANSCRIPT_MS, NOTICE_EVENT, NOTICE_MS } from '../useVoice';
 
 const STATUS = {
   state: { state: 'off' },
@@ -69,5 +69,27 @@ describe('useVoice', () => {
       r = await result.current.start();
     });
     expect(r).toBe('disclosure');
+  });
+
+  it('starts dictation and shows why text was not typed, never the text', async () => {
+    vi.useFakeTimers();
+    try {
+      invoke.mockImplementation(async (cmd: string) => (cmd === 'voice_status' ? STATUS : undefined));
+      const { result } = renderHook(() => useVoice());
+      await settle();
+      await act(async () => {
+        await result.current.dictate();
+      });
+      expect(invoke).toHaveBeenCalledWith('voice_start', { mode: 'dictation' });
+      expect(result.current.mode).toBe('dictation');
+      act(() => emitTauriEvent(NOTICE_EVENT, { code: 'dictation_refused', text: 'secret' }));
+      expect(result.current.notice).toBe('dictation_refused');
+      act(() => emitTauriEvent(NOTICE_EVENT, { code: '<script>' }));
+      expect(result.current.notice).toBe('dictation_refused');
+      act(() => vi.advanceTimersByTime(NOTICE_MS + 10));
+      expect(result.current.notice).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

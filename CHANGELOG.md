@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Dictation: press the pen next to the mic and PointHand types what you say into the field you are in. It runs on this PC with the local Whisper model (no internet, no key), tidies the text first (drops "um"/"ııı", understands "virgül", "soru işareti", "yeni satır", "comma", "new line" and so on, adds capitals), never types into password fields, and asks before a line break in a chat. What you dictate never answers a confirmation card.
 - The installer now includes everything voice needs (its own Python 3.12 and the voice libraries), so nothing extra has to be installed. Local voice models stay optional downloads.
 - Settings → Agent → Provider per role: background tasks (the Tasks panel and tasks the voice assistant starts) can use a different provider and model from typed requests, for example Ollama on this PC. With the Local voice profile, one click moves background tasks to Ollama too.
 - Settings → Agent → Autonomy: "Always ask, even in Fluid" switches per category (sending messages, uncertain shell commands, deleting files, changing files outside your PointHand folders, stopping programs, reading private files, opening apps, sensitive buttons and shortcuts). They only add confirmation cards; they never remove one.

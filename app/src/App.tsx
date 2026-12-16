@@ -1821,6 +1821,9 @@ function App() {
                         start={voice.start}
                         stop={voice.stop}
                         acceptDisclosure={voice.acceptDisclosure}
+                        dictate={voice.dictate}
+                        mode={voice.mode}
+                        dictationNotice={voice.notice}
                       />
                     ) : null
                   }

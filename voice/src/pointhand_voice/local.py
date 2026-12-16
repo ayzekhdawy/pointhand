@@ -102,10 +102,11 @@ def check_ollama(url: str, model: str, *, timeout: float = 2.0) -> None:
         )
 
 
-def check_models(cfg: LocalConfig) -> None:
+def check_models(cfg: LocalConfig, *, dictation: bool = False) -> None:
+    needed = (cfg.stt_model,) if dictation else (cfg.stt_model, "piper-runtime", cfg.voice)
     missing = [
         models.component(cid).title
-        for cid in (cfg.stt_model, "piper-runtime", cfg.voice)
+        for cid in needed
         if not models.is_installed(cfg.root, cid)
     ]
     if missing:
@@ -115,9 +116,10 @@ def check_models(cfg: LocalConfig) -> None:
         )
 
 
-def preflight(cfg: LocalConfig) -> None:
-    check_models(cfg)
-    check_ollama(cfg.ollama_url, cfg.llm_model)
+def preflight(cfg: LocalConfig, *, dictation: bool = False) -> None:
+    check_models(cfg, dictation=dictation)
+    if not dictation:
+        check_ollama(cfg.ollama_url, cfg.llm_model)
 
 
 def voice_sample_rate(voice_json: Path) -> int:
@@ -268,10 +270,8 @@ def _encode_jpeg(frame: InputImageRawFrame) -> bytes | None:
         return None
 
 
-def build_local_stack(cfg: LocalConfig, *, vad: Any, system_prompt: str = "") -> dict[str, Any]:
-    """The Pipecat processors for the local mode, after the preflight passed."""
-    from pipecat.processors.audio.vad_processor import VADProcessor
-    from pipecat.services.ollama.llm import OLLamaLLMService
+def build_local_stt(cfg: LocalConfig) -> Any:
+    """Whisper from the verified local folder."""
     from pipecat.services.whisper.stt import WhisperSTTService
 
     # Belt and braces: the model folders are local, nothing may reach the hub.
@@ -281,7 +281,22 @@ def build_local_stack(cfg: LocalConfig, *, vad: Any, system_prompt: str = "") ->
         from pipecat.transcriptions.language import Language
 
         stt_settings.language = Language(cfg.language)
-    stt = WhisperSTTService(settings=stt_settings, device="cpu", compute_type="int8")
+    return WhisperSTTService(settings=stt_settings, device="cpu", compute_type="int8")
+
+
+def build_dictation_stack(cfg: LocalConfig, *, vad: Any) -> list[Any]:
+    """Dictation: VAD -> Whisper. The transcripts go to PointHand, which types them."""
+    from pipecat.processors.audio.vad_processor import VADProcessor
+
+    return [VADProcessor(vad_analyzer=vad), build_local_stt(cfg)]
+
+
+def build_local_stack(cfg: LocalConfig, *, vad: Any, system_prompt: str = "") -> dict[str, Any]:
+    """The Pipecat processors for the local mode, after the preflight passed."""
+    from pipecat.processors.audio.vad_processor import VADProcessor
+    from pipecat.services.ollama.llm import OLLamaLLMService
+
+    stt = build_local_stt(cfg)
     llm = OLLamaLLMService(
         base_url=check_loopback(cfg.ollama_url) + "/v1",
         settings=OLLamaLLMService.Settings(

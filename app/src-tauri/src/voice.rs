@@ -32,6 +32,8 @@ use crate::tasks::{HostExecutor, TaskRuntime};
 
 pub const VOICE_EVENT: &str = "pointhand://voice";
 pub const TRANSCRIPT_EVENT: &str = "pointhand://voice-transcript";
+/// Short notices for the UI, e.g. dictated text that was not typed.
+pub const NOTICE_EVENT: &str = "pointhand://voice-notice";
 const KEY: &str = "voice.settings";
 /// Bump when the disclosure text changes so the user sees it again.
 pub const DISCLOSURE_VERSION: u32 = 1;
@@ -213,6 +215,8 @@ fn missing_models(dir: Option<&std::path::Path>, local: &LocalVoiceSettings) -> 
 }
 
 struct Session {
+    /// Dictation: speech is typed into the focused field, no model.
+    dictation: bool,
     bridge: PipecatBridge,
     supervisor: Supervisor,
     forwarder: tauri::async_runtime::JoinHandle<()>,
@@ -253,16 +257,28 @@ pub struct VoiceStatus {
     pub needs_key: bool,
     /// Local mode only: the models it needs that are not downloaded yet.
     pub missing_models: Vec<String>,
+    /// "assistant" or "dictation" while a session runs, "" when off.
+    pub mode: String,
+    /// The Whisper model dictation needs is downloaded.
+    pub dictation_ready: bool,
 }
 
 fn status_now() -> VoiceStatus {
     let s = load();
-    let state = SESSION
+    let (state, mode) = SESSION
         .lock()
         .unwrap()
         .as_ref()
-        .map(|x| x.bridge.state().borrow().clone())
-        .unwrap_or(VoiceState::Off);
+        .map(|x| {
+            let mode = if x.dictation {
+                "dictation"
+            } else {
+                "assistant"
+            };
+            (x.bridge.state().borrow().clone(), mode.to_string())
+        })
+        .unwrap_or((VoiceState::Off, String::new()));
+    let models = APP.get().and_then(models_dir);
     VoiceStatus {
         state,
         provider_name: PROVIDERS
@@ -277,10 +293,14 @@ fn status_now() -> VoiceStatus {
         installed: APP.get().and_then(launch).is_some(),
         needs_key: !s.is_local(),
         missing_models: if s.is_local() {
-            missing_models(APP.get().and_then(models_dir).as_deref(), &s.local)
+            missing_models(models.as_deref(), &s.local)
         } else {
             Vec::new()
         },
+        dictation_ready: models
+            .as_deref()
+            .is_some_and(|d| model_installed(d, &s.local.stt_model)),
+        mode,
         provider: s.provider,
     }
 }
@@ -435,6 +455,26 @@ fn session_config(
     config
 }
 
+/// Dictation: local Whisper only, no tools, no prompt, no speaker. Nothing
+/// leaves this PC.
+fn dictation_config(settings: &VoiceSettings, models: Option<&std::path::Path>) -> Value {
+    let l = &settings.local;
+    json!({
+        "provider": "local",
+        "mode": "dictation",
+        "api_key": "",
+        "system_prompt": "",
+        "tools": [],
+        "input_device": settings.input_device,
+        "local": {
+            "models_dir": models.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
+            "stt_model": l.stt_model,
+            "language": l.language,
+            "voice": l.voice(),
+        },
+    })
+}
+
 fn emit_state(app: &AppHandle, state: &VoiceState) {
     let _ = app.emit(VOICE_EVENT, state);
 }
@@ -444,16 +484,30 @@ pub async fn voice_start(
     app: AppHandle,
     runtime: tauri::State<'_, Arc<TaskRuntime>>,
     agent: tauri::State<'_, Arc<crate::agent::AgentState>>,
+    mode: Option<String>,
 ) -> Result<(), String> {
-    if SESSION.lock().unwrap().is_some() {
-        return Ok(());
+    let dictation = mode.as_deref() == Some("dictation");
+    let running = SESSION.lock().unwrap().as_ref().map(|s| s.dictation);
+    match running {
+        Some(d) if d == dictation => return Ok(()),
+        Some(_) => voice_stop(),
+        None => {}
     }
     let settings = load();
-    if !settings.disclosed() {
+    let models = models_dir(&app);
+    if dictation
+        && !models
+            .as_deref()
+            .is_some_and(|d| model_installed(d, &settings.local.stt_model))
+    {
+        return Err("models_missing".into());
+    }
+    if !dictation && !settings.disclosed() {
         return Err("disclosure".into());
     }
-    let models = models_dir(&app);
-    let api_key = if settings.is_local() {
+    let api_key = if dictation {
+        String::new()
+    } else if settings.is_local() {
         if !missing_models(models.as_deref(), &settings.local).is_empty() {
             return Err("models_missing".into());
         }
@@ -483,7 +537,12 @@ pub async fn voice_start(
         runtime.coordinator.clone(),
         pointhand_agent::tools::shell_available(),
     ));
-    let bridge = PipecatBridge::bind(front, session_config(&settings, api_key, models.as_deref()))
+    let config = if dictation {
+        dictation_config(&settings, models.as_deref())
+    } else {
+        session_config(&settings, api_key, models.as_deref())
+    };
+    let bridge = PipecatBridge::bind(front, config)
         .await
         .map_err(|e| e.to_string())?;
     let supervisor = Supervisor::start(
@@ -512,6 +571,13 @@ pub async fn voice_start(
                         Ok(VoiceEvent::TranscriptFinal(text)) => {
                             let _ = app.emit(TRANSCRIPT_EVENT, json!({ "text": text, "final": true }));
                         }
+                        // Dictated text that was not typed (password field,
+                        // declined card). The reason only, never the text.
+                        Ok(VoiceEvent::Error { fatal: false, code: Some(code), .. })
+                            if code.starts_with("dictation_") =>
+                        {
+                            let _ = app.emit(NOTICE_EVENT, json!({ "code": code }));
+                        }
                         Ok(_) => {}
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
                         Err(_) => break,
@@ -522,6 +588,7 @@ pub async fn voice_start(
         })
     };
     *SESSION.lock().unwrap() = Some(Session {
+        dictation,
         bridge,
         supervisor,
         forwarder,
@@ -551,9 +618,14 @@ pub fn voice_mute(on: bool) -> bool {
         .unwrap_or(false)
 }
 
-/// A voice session is on (the live screen may stream for it).
+/// A voice session that watches the screen is on (dictation does not need
+/// the live screen).
 pub fn active() -> bool {
-    SESSION.lock().unwrap().is_some()
+    SESSION
+        .lock()
+        .unwrap()
+        .as_ref()
+        .is_some_and(|s| !s.dictation)
 }
 
 /// A live-screen frame for the voice provider (in memory only).
@@ -683,6 +755,20 @@ mod tests {
         for (_, key, _) in PROVIDERS.iter().filter(|p| !p.1.is_empty()) {
             assert!(crate::keys::secret_name(key).is_ok(), "{key}");
         }
+    }
+
+    #[test]
+    fn dictation_config_is_local_without_tools_or_prompt() {
+        let mut s = VoiceSettings::default();
+        s.local.language = "en".into();
+        let c = dictation_config(&s, Some(std::path::Path::new("models")));
+        assert_eq!(c["provider"], "local");
+        assert_eq!(c["mode"], "dictation");
+        assert_eq!(c["api_key"], "");
+        assert_eq!(c["tools"], json!([]));
+        assert_eq!(c["local"]["language"], "en");
+        assert_eq!(c["local"]["stt_model"], "whisper-small");
+        assert!(c["local"].get("ollama_url").is_none());
     }
 
     #[test]

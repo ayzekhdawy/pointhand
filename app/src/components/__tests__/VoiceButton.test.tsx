@@ -86,4 +86,46 @@ describe('VoiceButton', () => {
     );
     expect(screen.getByRole('alert').textContent).toBe('Voice stopped working.');
   });
+
+  it('offers dictation when off and shows it while dictating', async () => {
+    const dictate = vi.fn().mockResolvedValue('started');
+    const { rerender } = render(
+      <VoiceButton status={status} state={{ state: 'off' }} start={vi.fn()} stop={vi.fn()} acceptDisclosure={vi.fn()} dictate={dictate} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /dictate/i }));
+    await waitFor(() => expect(dictate).toHaveBeenCalledOnce());
+    const stop = vi.fn().mockResolvedValue(undefined);
+    rerender(
+      <VoiceButton
+        status={status}
+        state={{ state: 'listening' }}
+        start={vi.fn()}
+        stop={stop}
+        acceptDisclosure={vi.fn()}
+        dictate={dictate}
+        mode="dictation"
+        dictationNotice="dictation_refused"
+      />,
+    );
+    expect(screen.getByText('Dictating')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /dictate:/i })).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('password');
+    fireEvent.click(screen.getByRole('button', { name: /stop dictation/i }));
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it('dictation without the Whisper model points to the download', async () => {
+    render(
+      <VoiceButton
+        status={status}
+        state={{ state: 'off' }}
+        start={vi.fn()}
+        stop={vi.fn()}
+        acceptDisclosure={vi.fn()}
+        dictate={vi.fn().mockResolvedValue('models_missing')}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /dictate/i }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Settings');
+  });
 });
