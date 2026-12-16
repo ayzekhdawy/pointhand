@@ -29,18 +29,92 @@ pub enum AutonomyMode {
     Careful,
 }
 
+/// "Always ask" switches: R2 categories that keep their confirmation card
+/// in Fluid. They can only add cards, never remove one; Careful already
+/// asks for every R2 action.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AlwaysAsk {
+    /// Pressing Enter or a new line in a messaging app (sending).
+    pub messages: bool,
+    /// Shell commands PointHand cannot tell are safe, and typing in terminals.
+    pub shell: bool,
+    /// Deleting files (to the Recycle Bin or inside the workspace).
+    pub delete: bool,
+    /// Creating or changing files outside the workspace.
+    pub outside_files: bool,
+    /// Stopping a running program.
+    pub stop_programs: bool,
+    /// Reading private files (browser data, keys, mail stores).
+    pub private_files: bool,
+    /// Opening applications.
+    pub open_apps: bool,
+    /// Sensitive buttons and shortcuts (send, buy, sign in, delete keys).
+    pub sensitive: bool,
+}
+
+impl AlwaysAsk {
+    pub const NONE: Self = Self {
+        messages: false,
+        shell: false,
+        delete: false,
+        outside_files: false,
+        stop_programs: false,
+        private_files: false,
+        open_apps: false,
+        sensitive: false,
+    };
+
+    /// The category of an R2 rule, if it has one.
+    pub fn category(rule: &str) -> Option<&'static str> {
+        Some(match rule {
+            "enter_in_messaging" | "newline_in_messaging" => "messages",
+            "terminal_typing"
+            | "shell_ask"
+            | "shell_unknown"
+            | "shell_write_outside"
+            | "shell_project_outside" => "shell",
+            "delete" | "shell_delete_scope" | "delete_permanent_scope" => "delete",
+            "file_outside_scope" => "outside_files",
+            "process_stop" => "stop_programs",
+            "private_read" => "private_files",
+            "launch_app" => "open_apps",
+            "sensitive_target" | "sensitive_chord" => "sensitive",
+            _ => return None,
+        })
+    }
+
+    /// Whether this switch set keeps the card for the rule.
+    pub fn covers(&self, rule: &str) -> bool {
+        match Self::category(rule) {
+            Some("messages") => self.messages,
+            Some("shell") => self.shell,
+            Some("delete") => self.delete,
+            Some("outside_files") => self.outside_files,
+            Some("stop_programs") => self.stop_programs,
+            Some("private_files") => self.private_files,
+            Some("open_apps") => self.open_apps,
+            Some("sensitive") => self.sensitive,
+            _ => false,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Autonomy {
     pub mode: AutonomyMode,
+    pub always_ask: AlwaysAsk,
 }
 
 impl Autonomy {
     pub const FLUID: Self = Self {
         mode: AutonomyMode::Fluid,
+        always_ask: AlwaysAsk::NONE,
     };
     pub const CAREFUL: Self = Self {
         mode: AutonomyMode::Careful,
+        always_ask: AlwaysAsk::NONE,
     };
 
     pub fn is_fluid(&self) -> bool {
@@ -115,7 +189,11 @@ impl AutonomyRules {
 
     /// The decision under the chosen autonomy.
     pub fn apply(&self, d: Decision, autonomy: &Autonomy, dev: &DevSwitches) -> Decision {
-        if !autonomy.is_fluid() || d.risk != Risk::R2 || self.still_asks(d.rule, dev) {
+        if !autonomy.is_fluid()
+            || d.risk != Risk::R2
+            || self.still_asks(d.rule, dev)
+            || autonomy.always_ask.covers(d.rule)
+        {
             return d;
         }
         let reason = if self.is_listed(d.rule) {
@@ -313,5 +391,72 @@ mod tests {
             &dec(Risk::R2, "shell_ask"),
             &dec(Risk::R2, "shell_unknown")
         ));
+    }
+
+    #[test]
+    fn always_ask_keeps_the_card_for_its_category_in_fluid() {
+        let r = AutonomyRules::standard();
+        let off = DevSwitches::default();
+        let mut a = Autonomy::FLUID;
+        a.always_ask.messages = true;
+        for rule in ["enter_in_messaging", "newline_in_messaging"] {
+            assert_eq!(
+                r.apply(dec(Risk::R2, rule), &a, &off).risk,
+                Risk::R2,
+                "{rule}"
+            );
+        }
+        // Other categories still run directly.
+        assert_eq!(
+            r.apply(dec(Risk::R2, "launch_app"), &a, &off).risk,
+            Risk::R1
+        );
+        // Switches never lift a card or a refusal.
+        assert_eq!(
+            r.apply(dec(Risk::R3, "password_field"), &a, &off).risk,
+            Risk::R3
+        );
+        assert_eq!(
+            r.apply(dec(Risk::R2, "payment_window"), &Autonomy::FLUID, &off)
+                .risk,
+            Risk::R2
+        );
+    }
+
+    #[test]
+    fn every_fluid_rule_has_an_always_ask_category() {
+        for rule in RUNS_IN_FLUID {
+            assert!(AlwaysAsk::category(rule).is_some(), "{rule}");
+            let all = AlwaysAsk {
+                messages: true,
+                shell: true,
+                delete: true,
+                outside_files: true,
+                stop_programs: true,
+                private_files: true,
+                open_apps: true,
+                sensitive: true,
+            };
+            let a = Autonomy {
+                mode: AutonomyMode::Fluid,
+                always_ask: all,
+            };
+            assert_eq!(
+                AutonomyRules::standard()
+                    .apply(dec(Risk::R2, rule), &a, &DevSwitches::default())
+                    .risk,
+                Risk::R2,
+                "{rule}"
+            );
+        }
+    }
+
+    #[test]
+    fn stored_autonomy_without_switches_still_parses() {
+        let a: Autonomy = serde_json::from_str(r#"{"mode":"careful"}"#).unwrap();
+        assert_eq!(a, Autonomy::CAREFUL);
+        let a: Autonomy =
+            serde_json::from_str(r#"{"mode":"fluid","always_ask":{"shell":true}}"#).unwrap();
+        assert!(a.always_ask.shell && !a.always_ask.delete);
     }
 }

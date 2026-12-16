@@ -204,6 +204,7 @@ export function VoiceSection() {
   const [key, setKey] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [tasksLocal, setTasksLocal] = useState(false);
   const provider = VOICE_PROVIDERS.find((p) => p.id === settings.provider) ?? VOICE_PROVIDERS[0];
   const local = provider.id === 'local';
 
@@ -248,6 +249,18 @@ export function VoiceSection() {
     void save({ ...settings, local: { ...settings.local, ...patch } });
   }
 
+  async function keepTasksLocal() {
+    try {
+      await invoke('set_role_providers', {
+        settings: { background: { provider: 'ollama', model: settings.local.ollama_model, base_url: '' } },
+      });
+      setTasksLocal(true);
+      setError(null);
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
   async function saveKey() {
     try {
       await invoke('set_api_key', { provider: provider.key, key });
@@ -283,8 +296,20 @@ export function VoiceSection() {
           ))}
         </div>
         <span style={{ color: 'var(--ph-color-text-secondary)' }}>
-          Background tasks use the model in Settings → Agent{local ? ' (choose Ollama there to stay fully local)' : ''}.
+          Background tasks use the provider set in Settings → Agent → Provider per role.
         </span>
+        {local ? (
+          <span className="flex items-center gap-2">
+            <button
+              type="button"
+              className="px-2 py-1 rounded-md cursor-pointer border border-surface-border"
+              onClick={() => void keepTasksLocal()}
+            >
+              Run background tasks on Ollama too
+            </button>
+            {tasksLocal ? <span role="status">Background tasks now use Ollama ({settings.local.ollama_model}).</span> : null}
+          </span>
+        ) : null}
         {local ? (
           <>
             <label className="flex items-center gap-2">

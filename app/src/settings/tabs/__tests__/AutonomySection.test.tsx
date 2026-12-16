@@ -53,4 +53,24 @@ describe('AutonomySection', () => {
     expect(toAutonomy({ mode: 'careful' })).toEqual(CAREFUL);
     expect(toAutonomy({ mode: 'yolo' })).toEqual(FLUID);
   });
+
+  it('always-ask switches are saved and kept when the mode changes', async () => {
+    render(<AutonomySection />);
+    const box = (await screen.findByLabelText(/Sending messages/)) as HTMLInputElement;
+    await waitFor(() => expect(box.disabled).toBe(false));
+    fireEvent.click(box);
+    await waitFor(() => expect(stored).toEqual({ mode: 'fluid', always_ask: { messages: true } }));
+    fireEvent.click(screen.getByLabelText(/Careful/));
+    await waitFor(() => expect(stored).toEqual({ mode: 'careful', always_ask: { messages: true } }));
+    expect(screen.queryByLabelText(/Sending messages/)).toBeNull();
+    fireEvent.click(screen.getByLabelText(/Fluid/));
+    expect(((await screen.findByLabelText(/Sending messages/)) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('reads only known switches', () => {
+    expect(toAutonomy({ mode: 'fluid', always_ask: { shell: true, bogus: true, delete: 'yes' } })).toEqual({
+      mode: 'fluid',
+      always_ask: { shell: true },
+    });
+  });
 });

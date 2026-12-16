@@ -403,6 +403,12 @@ Providers (chosen in Settings → Sound → Voice; profiles Balanced = `gemini_l
 
 Rust side (`crates/pointhand-agent/src/voice/`): `protocol` (same messages, version 1, constant-time token check, `new_token`), `bridge::PipecatBridge` (server on 127.0.0.1:0, `rotate_token` per process, hello within 10 s, config, tool calls to the front agent, events to the lease and `VoiceState` = off/connecting/listening/thinking/acting/paused/error, `send_frame`, `mute`, `stop_speaking`, `notify`, `shutdown`), `supervisor` (`Spawner` trait, `ProcessSpawner` with a cleaned environment and no window, restarts 1/2/4 s, max 3 in a row, healthy after 60 s), `front` (`FrontAgent`, `gate`: R0/R1 run, R2 waits for the turn end and confirms, R3 refused; 5 direct actions per turn; barge-in generation; `Notes` voiced at pauses), and the `RealtimeProvider` trait that `PipecatBridge` implements. Prompt: `crates/pointhand-agent/prompts/front.md`.
 
+### Provider per role and always ask
+
+Roles: typed requests use the Agent provider; background tasks (`delegate_task` from the Tasks panel and from the voice front agent) use `role_providers::background` (config key `agent.roles`, `{"background":{"provider","model","base_url"}}`; an empty provider means the Agent provider; keys stay in Credential Manager); the voice front agent is the voice profile. Commands `get_role_providers` / `set_role_providers`.
+
+`Autonomy.always_ask` (`messages, shell, delete, outside_files, stop_programs, private_files, open_apps, sensitive`, all off by default) keeps the R2 card in Fluid for every rule in that category (`AlwaysAsk::category` maps each Fluid rule; a test checks every rule Fluid runs has one). The switches are mirrored to policy.json with the mode, written to the command log, and can only add cards.
+
 ### Local voice mode
 
 Works with no API key and no internet once the models are on disk. Before a local session starts, the sidecar checks that the models are installed and that Ollama answers on 127.0.0.1 with the chosen model. If not, it sends an `error` event with `fatal: true` and a `code` (`models_missing`, `ollama_not_running`, `ollama_model_missing`, `ollama_url`) plus a clear English message (for example "Ollama is not running. Start Ollama (install it from ollama.com if needed), then try again."), then exits with code 6. The supervisor does not restart after exit codes 2, 4 and 6. The UI translates known codes (Turkish and English).

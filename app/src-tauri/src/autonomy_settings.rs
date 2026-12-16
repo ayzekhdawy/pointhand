@@ -34,10 +34,29 @@ pub fn current() -> Autonomy {
     *cache().read().unwrap()
 }
 
-pub fn describe(a: &Autonomy) -> &'static str {
-    match a.mode {
+pub fn describe(a: &Autonomy) -> String {
+    let base = match a.mode {
         AutonomyMode::Fluid => "Autonomy: Fluid (only money, permanent deletes outside the workspace and administrator rights ask)",
         AutonomyMode::Careful => "Autonomy: Careful (asks before every sensitive action)",
+    };
+    let s = a.always_ask;
+    let on: Vec<&str> = [
+        (s.messages, "messages"),
+        (s.shell, "shell"),
+        (s.delete, "delete"),
+        (s.outside_files, "outside_files"),
+        (s.stop_programs, "stop_programs"),
+        (s.private_files, "private_files"),
+        (s.open_apps, "open_apps"),
+        (s.sensitive, "sensitive"),
+    ]
+    .into_iter()
+    .filter_map(|(v, n)| v.then_some(n))
+    .collect();
+    if on.is_empty() {
+        base.to_string()
+    } else {
+        format!("{base}; always ask: {}", on.join(", "))
     }
 }
 
@@ -69,7 +88,7 @@ pub fn set_autonomy(autonomy: Autonomy) -> Result<Autonomy, String> {
             task_id: None,
             origin: Origin::Worker,
             tool: "autonomy".into(),
-            command: describe(&autonomy).into(),
+            command: describe(&autonomy),
             cwd: String::new(),
             risk: Risk::R0,
             decision: Decision::Auto,
@@ -106,5 +125,8 @@ mod tests {
     fn both_modes_are_described_for_the_log() {
         assert!(describe(&Autonomy::FLUID).contains("Fluid"));
         assert!(describe(&Autonomy::CAREFUL).contains("Careful"));
+        let mut a = Autonomy::FLUID;
+        a.always_ask.shell = true;
+        assert!(describe(&a).ends_with("always ask: shell"));
     }
 }

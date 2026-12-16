@@ -395,7 +395,8 @@ impl FrontHost for VoiceHost {
     }
 
     fn delegate(&self, goal: &str, _title: Option<&str>) -> Result<u64, String> {
-        let config = self.agent.get_provider_config().unwrap_or_default();
+        let config =
+            crate::role_providers::background(self.agent.get_provider_config().unwrap_or_default());
         self.runtime.delegate(goal, config)
     }
 }

@@ -891,14 +891,15 @@ pub fn start(
 
 type Rt<'a> = tauri::State<'a, Arc<TaskRuntime>>;
 
-/// Starts a background task with the agent provider from Settings.
+/// Starts a background task with the background-task provider (Settings →
+/// Agent → Provider per role; the Agent provider unless set).
 #[tauri::command]
 pub async fn delegate_task(
     runtime: Rt<'_>,
     agent: tauri::State<'_, Arc<crate::agent::AgentState>>,
     goal: String,
 ) -> Result<u64, String> {
-    let config = agent.get_provider_config().unwrap_or_default();
+    let config = crate::role_providers::background(agent.get_provider_config().unwrap_or_default());
     runtime.delegate(&goal, config)
 }
 

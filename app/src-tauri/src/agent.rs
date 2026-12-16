@@ -185,7 +185,7 @@ pub fn for_each_window(
     n
 }
 
-fn parse_provider(provider: &str) -> Result<providers::Provider, String> {
+pub(crate) fn parse_provider(provider: &str) -> Result<providers::Provider, String> {
     match provider.to_lowercase().as_str() {
         "ollama" => Ok(providers::Provider::Ollama),
         "openai" => Ok(providers::Provider::OpenAI),

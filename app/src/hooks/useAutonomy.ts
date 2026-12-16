@@ -10,17 +10,44 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
 export type AutonomyMode = 'fluid' | 'careful';
+
+/** R2 categories that keep their card in Fluid ("always ask"). */
+export const ALWAYS_ASK_KEYS = [
+  'messages',
+  'shell',
+  'delete',
+  'outside_files',
+  'stop_programs',
+  'private_files',
+  'open_apps',
+  'sensitive',
+] as const;
+export type AlwaysAskKey = (typeof ALWAYS_ASK_KEYS)[number];
+export type AlwaysAsk = Partial<Record<AlwaysAskKey, boolean>>;
+
 export interface Autonomy {
   mode: AutonomyMode;
+  /** Present only when at least one switch is on. */
+  always_ask?: AlwaysAsk;
 }
 
 export const FLUID: Autonomy = { mode: 'fluid' };
 export const CAREFUL: Autonomy = { mode: 'careful' };
 export const AUTONOMY_EVENT = 'pointhand://autonomy';
 
+/** The switches that are on, or undefined when none is. */
+export function toAlwaysAsk(v: unknown): AlwaysAsk | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const on: AlwaysAsk = {};
+  for (const k of ALWAYS_ASK_KEYS) if ((v as Record<string, unknown>)[k] === true) on[k] = true;
+  return Object.keys(on).length ? on : undefined;
+}
+
 /** Anything but an explicit "careful" is Fluid, the default. */
 export function toAutonomy(v: unknown): Autonomy {
-  return v && typeof v === 'object' && (v as { mode?: unknown }).mode === 'careful' ? CAREFUL : FLUID;
+  const base = v && typeof v === 'object' && (v as { mode?: unknown }).mode === 'careful' ? CAREFUL : FLUID;
+  const always = v && typeof v === 'object' ? toAlwaysAsk((v as { always_ask?: unknown }).always_ask) : undefined;
+  return always ? { ...base, always_ask: always } : base;
 }
 
 export function useAutonomy(): Autonomy {

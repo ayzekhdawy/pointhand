@@ -98,4 +98,22 @@ describe('VoiceSection', () => {
     expect(screen.queryByText('Turkish voice (dfki, medium)')).toBeNull();
     expect(mockInvoke).not.toHaveBeenCalledWith('has_api_key', { provider: '' });
   });
+
+  it('local mode can move background tasks to Ollama too', async () => {
+    mockInvoke.mockImplementation(async (cmd: string, args?: { settings?: unknown }) => {
+      if (cmd === 'get_voice_settings')
+        return { provider: 'local', max_fps: 1, input_device: null, output_device: null, disclosure_version: 0, local: { stt_model: 'whisper-small', language: 'tr', ollama_model: 'qwen2.5:3b', vision_model: '' } };
+      if (cmd === 'set_voice_settings') return args?.settings;
+      if (cmd === 'voice_models') return MODELS;
+      return undefined;
+    });
+    render(<VoiceSection />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Run background tasks on Ollama too' }));
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith('set_role_providers', {
+        settings: { background: { provider: 'ollama', model: 'qwen2.5:3b', base_url: '' } },
+      }),
+    );
+    expect(await screen.findByText(/Background tasks now use Ollama/)).toBeTruthy();
+  });
 });

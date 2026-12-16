@@ -42,6 +42,7 @@ mod shell_settings;
 mod policy_file;
 mod dev_mode;
 mod autonomy_settings;
+mod role_providers;
 mod action_log;
 #[cfg(target_os = "windows")]
 mod tasks;
@@ -870,6 +871,10 @@ pub fn run() {
                     Err(e) => eprintln!("pointhand: Developer mode settings unavailable: {e}"),
                 }
                 match database::open_database(&app_data_dir) {
+                    Ok(conn) => role_providers::init(conn),
+                    Err(e) => eprintln!("pointhand: role settings unavailable: {e}"),
+                }
+                match database::open_database(&app_data_dir) {
                     Ok(conn) => voice::init(conn, app.handle().clone()),
                     Err(e) => eprintln!("pointhand: voice settings unavailable: {e}"),
                 }
@@ -1037,6 +1042,8 @@ pub fn run() {
             live_stream::set_live_stream,
             #[cfg(target_os = "windows")]
             tasks::answer_worker,
+            role_providers::get_role_providers,
+            role_providers::set_role_providers,
             keys::set_api_key,
             keys::has_api_key,
             keys::clear_api_key,
