@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: Apache-2.0
+# Release build (direct channel): signed NSIS installer, optional MSI, signed
+# update manifest, as a DRAFT GitHub release the owner reviews and publishes.
+# Secrets come from the owner (repository secrets); none is written to disk
+# except the certificate, which is imported and deleted at once.
+#   Updater:  TAURI_UPDATER_PUBKEY, TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+#   Signing (either):
+#     certificate:            WINDOWS_CERTIFICATE (base64 .pfx), WINDOWS_CERTIFICATE_PASSWORD
+#     Azure Trusted Signing:  AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET,
+#                             AZURE_TRUSTED_SIGNING_ENDPOINT, _ACCOUNT, _PROFILE
+# Without them the build is unsigned and does not update itself.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      msi:
+        description: Also build an MSI (for companies; installs per machine)
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+      AZURE_TRUSTED_SIGNING_ACCOUNT: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT }}
+      AZURE_TRUSTED_SIGNING_PROFILE: ${{ secrets.AZURE_TRUSTED_SIGNING_PROFILE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - name: Import the code-signing certificate
+        if: ${{ env.AZURE_TRUSTED_SIGNING_ENDPOINT == '' }}
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if (-not $env:WINDOWS_CERTIFICATE) { "No certificate secret: unsigned build."; exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP 'cert.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          try {
+            $pw = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+            $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $pw
+          } finally { Remove-Item $pfx -Force }
+          "WINDOWS_CERT_THUMBPRINT=$($cert.Thumbprint)" | Out-File -Append $env:GITHUB_ENV
+      - name: Install the Azure Trusted Signing tool
+        if: ${{ env.AZURE_TRUSTED_SIGNING_ENDPOINT != '' }}
+        run: cargo install trusted-signing-cli --locked
+      - run: bun install --frozen-lockfile
+        working-directory: app
+      - run: uv sync --locked
+        working-directory: voice
+      - run: uv run --locked python scripts/build_bundle.py --out ../voice-bundle
+        working-directory: voice
+      - run: npm ci
+        working-directory: client
+      - run: npm run build && node scripts/build-sea.mjs ../mcp-bundle
+        working-directory: client
+      - run: ./scripts/build-windows.ps1
+      - name: Sign pointhand-mcp.exe and the host
+        shell: pwsh
+        run: |
+          Copy-Item bin/windows/x64/pointhand-computer-use.exe mcp-bundle/
+          $files = Get-ChildItem mcp-bundle -Filter *.exe
+          if ($env:AZURE_TRUSTED_SIGNING_ENDPOINT) {
+            foreach ($f in $files) { trusted-signing-cli -e $env:AZURE_TRUSTED_SIGNING_ENDPOINT -a $env:AZURE_TRUSTED_SIGNING_ACCOUNT -c $env:AZURE_TRUSTED_SIGNING_PROFILE -d PointHand $f.FullName; if ($LASTEXITCODE) { throw "signing $($f.Name) failed" } }
+          } elseif ($env:WINDOWS_CERT_THUMBPRINT) {
+            $signtool = Get-ChildItem "C:/Program Files (x86)/Windows Kits/10/bin" -Recurse -Filter signtool.exe | Where-Object { $_.FullName -match 'x64' } | Select-Object -Last 1
+            foreach ($f in $files) { & $signtool.FullName sign /sha1 $env:WINDOWS_CERT_THUMBPRINT /fd sha256 /tr http://timestamp.digicert.com /td sha256 $f.FullName; if ($LASTEXITCODE) { throw "signing $($f.Name) failed" } }
+          } else { "Unsigned build." }
+      - name: Release config (updater key, signing)
+        shell: pwsh
+        run: node scripts/release-config.mjs app/src-tauri/tauri.release.conf.json | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+      - name: Build the installer
+        working-directory: app
+        shell: pwsh
+        run: |
+          $bundles = if ('${{ inputs.msi }}' -eq 'true') { 'nsis,msi' } else { 'nsis' }
+          bun run tauri build --bundles $bundles --config src-tauri/tauri.voice.conf.json --config src-tauri/tauri.release.conf.json
+          if ($LASTEXITCODE) { throw "tauri build failed" }
+      - name: Collect release files
+        shell: pwsh
+        run: |
+          $version = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "v$version" }
+          $out = New-Item -ItemType Directory -Force release-files
+          $setup = Get-Item app/src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          Copy-Item $setup.FullName (Join-Path $out 'PointHand-Setup-x64.exe')
+          if (Test-Path "$($setup.FullName).sig") {
+            Copy-Item "$($setup.FullName).sig" (Join-Path $out 'PointHand-Setup-x64.exe.sig')
+            node scripts/update-manifest.mjs $version $tag (Join-Path $out 'PointHand-Setup-x64.exe') (Join-Path $out 'PointHand-Setup-x64.exe.sig') (Join-Path $out 'latest.json')
+          }
+          Get-ChildItem app/src-tauri/target/release/bundle/msi/*.msi -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName (Join-Path $out 'PointHand-x64.msi') }
+          Get-ChildItem $out -File | Where-Object Name -ne 'SHA256SUMS.txt' | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content (Join-Path $out 'SHA256SUMS.txt')
+          "RELEASE_TAG=$tag" | Out-File -Append $env:GITHUB_ENV
+      - name: Draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem release-files -File | ForEach-Object FullName
+          gh release view $env:RELEASE_TAG 2>$null
+          if ($LASTEXITCODE -eq 0) { gh release upload $env:RELEASE_TAG @files --clobber }
+          else { gh release create $env:RELEASE_TAG @files --draft --title "PointHand $env:RELEASE_TAG" --generate-notes }

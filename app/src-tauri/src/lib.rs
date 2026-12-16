@@ -49,6 +49,7 @@ mod action_log;
 #[cfg(target_os = "windows")]
 mod tasks;
 #[cfg(target_os = "windows")]
+mod uninstall;
 mod updater;
 mod usage;
 mod voice;
@@ -670,6 +671,9 @@ fn spawn_periodic_image_cleanup(app_handle: tauri::AppHandle) {
 /// Panics if the Tauri runtime fails to initialise.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    if uninstall::run_if_requested() {
+        return;
+    }
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         // Settings reopens where the user left it (per monitor, clamped when

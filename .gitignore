@@ -28,3 +28,4 @@ build/
 /.cache/
 client/sea/
 mcp-bundle/
+app/src-tauri/tauri.release.conf.json

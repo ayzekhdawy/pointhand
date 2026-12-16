@@ -136,6 +136,30 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "installed pointhand-mcp.exe did not answer" }
           "installed pointhand-mcp.exe lists {0} tools" -f $tools.Count
           "unpacked {0:N0} MB" -f ((Get-ChildItem $dir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+      - name: Silent install, MCP handshake, silent uninstall
+        shell: pwsh
+        run: |
+          # Per-user install into a temp folder, no admin. A placeholder secret
+          # stands in for a stored API key; the uninstaller must remove it.
+          $setup = Get-Item src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'ph-install'
+          Start-Process -Wait -FilePath $setup.FullName -ArgumentList '/S', "/D=$dir"
+          $apps = Get-ChildItem $dir -Filter *.exe | Where-Object Name -notmatch '^uninstall'
+          if (-not $apps) { throw "nothing installed in $dir" }
+          "installed: {0}" -f (($apps | ForEach-Object Name) -join ', ')
+          $env:POINTHAND_OVERLAY = '0'
+          $env:POINTHAND_MCP_EXE = Join-Path $dir 'mcp/pointhand-mcp.exe'
+          $tools = node ../scripts/mcp-smoke.mjs tools
+          if ($LASTEXITCODE -ne 0) { throw "installed pointhand-mcp.exe did not answer" }
+          "installed MCP: {0} tools" -f $tools.Count
+          cmdkey /generic:PointHand/api_key_openai /user:pointhand /pass:ci-placeholder | Out-Null
+          if (-not ((cmdkey /list) -match 'PointHand/api_key_openai')) { throw "could not create the test credential" }
+          $un = Get-Item (Join-Path $dir 'uninstall.exe')
+          Start-Process -Wait -FilePath $un.FullName -ArgumentList '/S', "_?=$dir"
+          $left = Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Where-Object Name -notmatch '^uninstall\.exe$'
+          if ($left) { throw "left behind: $(($left | ForEach-Object FullName) -join ', ')" }
+          if ((cmdkey /list) -match 'PointHand/api_key_openai') { throw "the stored key survived uninstall" }
+          "uninstall removed the app, the MCP server and the stored key"
       - uses: actions/upload-artifact@v4
         with:
           name: pointhand-app-nsis
