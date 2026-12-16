@@ -25,9 +25,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::context::{ActivationContext, ScreenRect};
 
-use windows::Win32::UI::WindowsAndMessaging::{
-    GetGUIThreadInfo, GetWindowRect, GUITHREADINFO,
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS,
+    KEYEVENTF_KEYUP, VIRTUAL_KEY,
 };
+use windows::Win32::UI::WindowsAndMessaging::{GetGUIThreadInfo, GetWindowRect, GUITHREADINFO};
 
 // ─── Constants ──────────────────────────────────────────────────────────────────
 
@@ -35,6 +37,11 @@ const ACTIVATION_WINDOW: Duration = Duration::from_millis(400);
 const ACTIVATION_COOLDOWN: Duration = Duration::from_millis(600);
 const VK_LCONTROL: i32 = 0xA2;
 const VK_RCONTROL: i32 = 0xA3;
+const VK_SPACE: i32 = 0x20;
+
+/// Set when the extra shortcut swallowed a Space press, so its release is
+/// swallowed too.
+static SWALLOW_SPACE_UP: AtomicBool = AtomicBool::new(false);
 
 // ─── Global Hook State ─────────────────────────────────────────────────────────
 
@@ -132,7 +139,9 @@ fn run_hook_loop(is_active: Arc<AtomicBool>) {
 
     match hook {
         Ok(hook_handle) => {
-            eprintln!("pointhand: [activator] keyboard hook installed — listening for double-tap Ctrl");
+            eprintln!(
+                "pointhand: [activator] keyboard hook installed — listening for double-tap Ctrl"
+            );
 
             let mut msg = MSG::default();
             while is_active.load(Ordering::SeqCst) {
@@ -183,20 +192,76 @@ unsafe extern "system" fn keyboard_hook_callback(
 
     let vk_code = kb_struct.vkCode as i32;
 
-    if vk_code == VK_LCONTROL || vk_code == VK_RCONTROL {
-        let is_release = wparam_val == 0x0101 || wparam_val == 0x0105;
+    let is_release = wparam_val == 0x0101 || wparam_val == 0x0105;
+
+    // The extra shortcut from Settings → Agent → Shortcut (off by default).
+    if vk_code == VK_SPACE {
+        let code_now = crate::hotkeys::shortcut_code();
+        if is_press && crate::hotkeys::chord_matches(code_now, VK_SPACE as u32, held_mods()) {
+            SWALLOW_SPACE_UP.store(true, Ordering::SeqCst);
+            if code_now == 1 {
+                mask_win_key();
+            }
+            fire_activation();
+            // The space never reaches the app underneath.
+            return LRESULT(1);
+        }
+        if is_release && SWALLOW_SPACE_UP.swap(false, Ordering::SeqCst) {
+            return LRESULT(1);
+        }
+    }
+
+    if (vk_code == VK_LCONTROL || vk_code == VK_RCONTROL) && crate::hotkeys::double_ctrl() {
         let key_down = is_press && !is_release;
 
-        let mut s = GLOBAL_ACTIVATION_STATE.lock().unwrap();
-        if evaluate_activation(&mut s, key_down) {
-            let cb = GLOBAL_ON_ACTIVATION.lock().unwrap();
-            if let Some(ref callback) = *cb {
-                callback();
-            }
+        let fired = {
+            let mut s = GLOBAL_ACTIVATION_STATE.lock().unwrap();
+            evaluate_activation(&mut s, key_down)
+        };
+        if fired {
+            fire_activation();
         }
     }
 
     unsafe { CallNextHookEx(None, code, w_param, l_param) }
+}
+
+fn fire_activation() {
+    let cb = GLOBAL_ON_ACTIVATION.lock().unwrap();
+    if let Some(ref callback) = *cb {
+        callback();
+    }
+}
+
+fn held_mods() -> crate::hotkeys::Mods {
+    let down = |vk: i32| unsafe { GetAsyncKeyState(vk) } as u16 & 0x8000 != 0;
+    crate::hotkeys::Mods {
+        ctrl: down(0x11),
+        shift: down(0x10),
+        alt: down(0x12),
+        win: down(0x5B) || down(0x5C),
+    }
+}
+
+/// Releasing Win after a swallowed key would open Start. A press of an
+/// unassigned key (0xE8) in between tells Windows the Win key was used.
+fn mask_win_key() {
+    let key = |flags: KEYBD_EVENT_FLAGS| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: VIRTUAL_KEY(0xE8),
+                wScan: 0,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    };
+    let inputs = [key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)];
+    unsafe {
+        SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+    }
 }
 
 // ─── Context Capture ────────────────────────────────────────────────────────────

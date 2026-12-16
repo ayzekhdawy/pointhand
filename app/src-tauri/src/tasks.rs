@@ -70,13 +70,15 @@ fn parse_state(s: &str) -> TaskState {
 /// The policy context for shell commands: the scope and lists from
 /// Settings → Shell.
 fn shell_context() -> ActionContext {
-    ActionContext {
+    let mut ctx = ActionContext {
         scope: Some(crate::shell_settings::scope()),
         shell_lists: Some(crate::shell_settings::lists()),
         dev: crate::dev_mode::effective(),
         autonomy: Some(crate::autonomy_settings::current()),
         ..Default::default()
-    }
+    };
+    crate::apps_settings::current().apply(&mut ctx);
+    ctx
 }
 
 impl SqliteBoard {
@@ -516,7 +518,7 @@ impl Executor for HostExecutor {
                 name: e.name.clone(),
                 is_password: e.is_password,
             });
-        let ctx = ActionContext {
+        let mut ctx = ActionContext {
             window: Some(WindowInfo {
                 title: obs.title.clone(),
                 process: obs.process.clone(),
@@ -525,11 +527,13 @@ impl Executor for HostExecutor {
             }),
             element,
             allow_list: None,
+            blocked_apps: None,
             scope: Some(crate::shell_settings::scope()),
             shell_lists: Some(crate::shell_settings::lists()),
             dev: crate::dev_mode::effective(),
             autonomy: Some(crate::autonomy_settings::current()),
         };
+        crate::apps_settings::current().apply(&mut ctx);
         *self.last.lock().unwrap() = Some(ctx.clone());
         ctx
     }

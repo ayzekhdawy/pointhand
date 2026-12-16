@@ -644,6 +644,7 @@ mod tests {
                 }),
                 element,
                 allow_list: None,
+                blocked_apps: None,
                 scope: None,
                 shell_lists: None,
                 dev: Default::default(),

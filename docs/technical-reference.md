@@ -393,6 +393,10 @@ Handshake: `hello{version, features, nonce}` → `challenge{version, features, n
 
 App side: `app/src-tauri/src/full_access.rs` stores consent (`fa.copy_version` = `COPY_VERSION`, `fa.consent_ts`, `fa.enabled`) in `app_config`, exposes `fa_status`, `fa_consent`, `fa_disable`, `fa_connect`, `fa_pair_start`, `fa_pair_confirm`, `fa_pair_cancel`, `fa_unpair`, sets `pointhand_agent::tools::set_shell_available`, and runs the worker's `run_command` (policy class from `Policy::classify`; R2 is approved by the worker before execution and gets a token). The UI is `settings/tabs/FullAccessTab.tsx` with the `fa.*` strings.
 
+## Allowed apps and shortcuts
+
+Settings → Agent stores agent.allowed_apps ({"mode": "all_except" | "only", "apps": [process stems]}) and activation.hotkeys ({"double_ctrl": bool, "shortcut": null | "win+shift+space" | "ctrl+shift+space" | "ctrl+space"}) in SQLite. apps_settings.rs maps the list onto ActionContext.blocked_apps (refused as blocked_app; Developer mode does not relax it) or allow_list. Policy::off_limits_apps() (password managers and sign-in/security prompts) is always refused. windows_activator.rs reads hotkeys.rs on every key.
+
 ## Releases, signing and uninstall
 
 .github/workflows/release.yml runs on v* tags or by hand, and creates a draft release. Its inputs are repository secrets. The updater needs TAURI_UPDATER_PUBKEY, TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD. Signing uses either WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD, or AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET and AZURE_TRUSTED_SIGNING_ENDPOINT/_ACCOUNT/_PROFILE. scripts/release-config.mjs turns the public parts into tauri.release.conf.json; scripts/update-manifest.mjs writes latest.json. Unsigned builds trigger SmartScreen until signed. The uninstaller hook (app/src-tauri/windows/hooks.nsh) runs the app with --uninstall-cleanup, except when it runs with /UPDATE. That removes the Credential Manager entries PointHand/api_key_{openai,anthropic,google} and PointHand/FullAccess/app, plus the autostart task.

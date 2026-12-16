@@ -75,6 +75,9 @@ pub struct ActionContext {
     pub element: Option<ElementInfo>,
     /// Allowed process names; None means every app is allowed.
     pub allow_list: Option<Vec<String>>,
+    /// Apps the user turned off (Settings → Agent → Allowed apps). Refused,
+    /// and Developer mode does not relax this.
+    pub blocked_apps: Option<Vec<String>>,
     /// Folders where native file tools may change files without asking;
     /// None means the default PointHand Workspace folder.
     pub scope: Option<crate::paths::Scope>,
@@ -252,6 +255,14 @@ impl Policy {
         self.deny_shell.is_match(&t)
     }
 
+    /// Process names PointHand never acts in, whatever the settings say:
+    /// password managers and Windows sign-in and security prompts.
+    pub fn off_limits_apps(&self) -> Vec<String> {
+        let mut all = self.password_managers.clone();
+        all.extend(self.secure.iter().cloned());
+        all
+    }
+
     fn in_list(list: &[String], process: &str) -> bool {
         let p = process_name(process);
         list.contains(&p)
@@ -331,6 +342,16 @@ impl Policy {
                     "password_manager",
                     "Password managers are off limits",
                 );
+            }
+            if let Some(blocked) = &ctx.blocked_apps {
+                let p = process_name(&w.process);
+                if blocked.iter().any(|b| process_name(b) == p) {
+                    return Decision::new(
+                        Risk::R3,
+                        "blocked_app",
+                        format!("You turned PointHand off for {}", w.process),
+                    );
+                }
             }
             if let Some(allow) = &ctx.allow_list {
                 let p = process_name(&w.process);
@@ -859,6 +880,30 @@ mod tests {
         c.allow_list = Some(vec!["notepad.exe".into()]);
         c.dev.shell_deletes = true;
         assert_eq!(rule("click", json!({}), &c).1, Risk::R3);
+    }
+
+    #[test]
+    fn apps_the_user_turned_off_stay_refused() {
+        let p = Policy::standard();
+        let mut c = win("C:\\Apps\\Slack.exe", "Slack");
+        c.blocked_apps = Some(vec!["slack".into()]);
+        assert_eq!(rule("click", json!({}), &c), ("blocked_app", Risk::R3));
+        // Neither Developer mode nor Fluid lifts it.
+        c.dev.relax_allow_list = true;
+        let c = fluid(c);
+        let d = p.classify("click", &json!({}), &c);
+        assert_eq!((d.rule, d.risk), ("blocked_app", Risk::R3));
+        // Other apps are untouched.
+        let mut other = win("notepad.exe", "Notes");
+        other.blocked_apps = Some(vec!["slack".into()]);
+        assert_eq!(rule("click", json!({}), &other).1, Risk::R1);
+    }
+
+    #[test]
+    fn off_limits_apps_cover_password_managers_and_sign_in() {
+        let all = Policy::standard().off_limits_apps();
+        assert!(all.iter().any(|a| a == "keepassxc"));
+        assert!(all.iter().any(|a| a == "consent"));
     }
 
     #[test]

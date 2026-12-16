@@ -10,6 +10,8 @@ import { AutonomySection } from './AutonomySection';
 import { RolesSection } from './RolesSection';
 import { BehaviorSection } from './BehaviorSection';
 import { ProfilesSection } from './ProfilesSection';
+import { HotkeysSection } from './HotkeysSection';
+import { AllowedAppsSection } from './AllowedAppsSection';
 
 import { Section, TextField, Dropdown, Toggle } from '../components';
 import { SaveField } from '../components/SaveField';
@@ -184,6 +186,8 @@ export function AgentTab({ config, resyncToken, onSaved }: AgentTabProps) {
     <>
       <ProfilesSection config={config} onSaved={onSaved} />
       <AutonomySection />
+      <AllowedAppsSection />
+      <HotkeysSection />
       <Section heading="Provider">
         <SaveField
           section="agent"

@@ -39,6 +39,8 @@ mod shell_events;
 #[cfg(target_os = "windows")]
 mod full_access;
 mod shell_settings;
+mod apps_settings;
+mod hotkeys;
 mod policy_file;
 mod dev_mode;
 mod autonomy_settings;
@@ -880,6 +882,14 @@ pub fn run() {
                     Ok(conn) => shell_settings::init(conn),
                     Err(e) => eprintln!("pointhand: shell settings unavailable: {e}"),
                 }
+                match database::open_database(&app_data_dir) {
+                    Ok(conn) => apps_settings::init(conn),
+                    Err(e) => eprintln!("pointhand: allowed apps unavailable: {e}"),
+                }
+                match database::open_database(&app_data_dir) {
+                    Ok(conn) => hotkeys::init(conn),
+                    Err(e) => eprintln!("pointhand: shortcut settings unavailable: {e}"),
+                }
                 let max_workers = tasks::max_workers(
                     database::get_config(&db_conn, "agent_max_workers").ok().flatten(),
                 );
@@ -1078,6 +1088,11 @@ pub fn run() {
             full_access::fa_unpair,
             shell_settings::get_shell_settings,
             shell_settings::set_shell_settings,
+            apps_settings::get_allowed_apps,
+            apps_settings::set_allowed_apps,
+            apps_settings::list_open_apps,
+            hotkeys::get_hotkeys,
+            hotkeys::set_hotkeys,
             dev_mode::get_dev_mode,
             dev_mode::set_dev_mode,
             autonomy_settings::get_autonomy,
