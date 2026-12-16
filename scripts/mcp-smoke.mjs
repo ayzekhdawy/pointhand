@@ -69,8 +69,8 @@ try {
     client.close().then(() => true),
     new Promise((done) => setTimeout(() => done(false), 5000).unref()),
   ]);
-  if (!closed) {
-    console.error("mcp-smoke: the server did not close within 5 s");
-    process.exit(process.exitCode ?? 0);
-  }
+  if (!closed) console.error("mcp-smoke: the server did not close within 5 s");
+  // Through the alias, a handle can stay open after close and keep Node
+  // running; the result is complete here, so exit.
+  if (!closed || packaged) process.exit(process.exitCode ?? 0);
 }
