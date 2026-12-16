@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/logo.png" alt="PointHand" width="160">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/pointhand-icon-dark.svg">
+    <img src="assets/brand/pointhand-icon-light.svg" alt="PointHand logo" width="160">
+  </picture>
 </p>
 
 <h3 align="center">Give your AI a hand on Windows.</h3>
