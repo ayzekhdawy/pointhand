@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0
+# Phone rules. Loaded by crates/pointhand-agent/src/phone.rs.
+#
+# Phone actions follow the desktop rules (rules.toml words, autonomy.toml,
+# Developer mode); this file only names Android apps by package. A package
+# matches when it equals an entry or starts with the entry followed by a dot.
+
+[apps]
+# Enter or a line break can send a message (R2: enter_in_messaging, newline_in_messaging).
+messaging = [
+  "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "org.telegram.plus", "org.thoughtcrime.securesms",
+  "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.android.mms", "com.facebook.orca",
+  "com.instagram.android", "com.discord", "com.Slack", "com.slack", "com.microsoft.teams", "com.google.android.gm",
+  "com.microsoft.office.outlook", "com.twitter.android", "com.zhiliaoapp.musically", "com.snapchat.android",
+  "com.viber.voip", "jp.naver.line.android", "com.turkcell.bip", "com.linkedin.android",
+  "com.google.android.apps.dynamite", "ch.protonmail.android", "com.yandex.mail",
+]
+# Typing can run commands (R2: terminal_typing).
+terminals = ["com.termux", "jackpal.androidterm", "com.offsec.nhterm"]
+# Refused (R3): PointHand never acts in password managers.
+password_managers = [
+  "com.x8bit.bitwarden", "com.agilebits.onepassword", "com.lastpass.lpandroid", "com.dashlane",
+  "keepass2android.keepass2android", "keepass2android.keepass2android_nonet", "com.kunzisoft.keepass.free",
+  "com.kunzisoft.keepass.libre", "com.nordpass.android.app.password.manager", "io.enpass.app",
+  "com.callpod.android_apps.keeper", "proton.android.pass", "com.authy.authy",
+  "com.google.android.apps.authenticator2", "com.azure.authenticator",
+]
+# Refused (R3): permission and install prompts are the user's, like UAC on Windows.
+secure = [
+  "com.android.permissioncontroller", "com.google.android.permissioncontroller",
+  "com.android.packageinstaller", "com.google.android.packageinstaller", "com.android.credentialmanager",
+]
+# Banking and payment apps: any input asks (R2: payment_window, still asks in Fluid).
+banking = [
+  "com.garanti.cepsubesi", "com.ykb.android", "com.akbank.android.apps.akbank_direkt", "com.ziraat.ziraatmobil",
+  "com.pozitron.iscep", "com.vakifbank.mobile", "com.teb", "finansbank.enpara", "com.finansbank.mobile.cepsube",
+  "com.denizbank.mobildeniz", "com.ingbank.mobil", "com.kuveytturk.mobil", "tr.com.halkbank",
+  "com.magiclick.odeabank", "com.qnb", "com.papara.app", "com.ininal.wallet", "com.tosla", "com.paypal.android.p2pmobile",
+  "com.revolut.revolut", "com.transferwise.android", "com.google.android.apps.walletnfcrel",
+  "com.samsung.android.spay", "com.binance.dev", "com.coinbase.android",
+]
+# Also banking when a part of the package name (split at . and _) contains one of these.
+banking_name_parts = ["bank", "banka", "wallet", "cuzdan", "paypal", "papara", "cepsube", "iscep", "enpara"]
+
+[targets]
+# A delete that skips the trash (R2: delete_permanent, still asks in Fluid).
+permanent_delete_words = [
+  "permanently", "delete forever", "delete all", "erase all", "factory reset", "empty trash", "empty bin",
+  "kalıcı", "kalıcı olarak", "tümünü sil", "hepsini sil", "çöpü boşalt", "çöp kutusunu boşalt", "sıfırla",
+]

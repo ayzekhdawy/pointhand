@@ -245,6 +245,13 @@ impl Policy {
         None
     }
 
+    /// Whether a word from [`Self::sensitive_word`] moves money.
+    pub fn is_money_word(&self, word: &str) -> bool {
+        self.money
+            .iter()
+            .any(|m| *m == word || m.strip_suffix('*') == Some(word))
+    }
+
     pub fn is_sensitive_field(&self, name: &str) -> bool {
         self.sensitive_field.is_match(&fold(name))
     }

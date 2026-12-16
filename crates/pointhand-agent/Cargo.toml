@@ -12,6 +12,7 @@ name = "pointhand_agent"
 path = "src/lib.rs"
 
 [dependencies]
+pointhand-phone = { path = "../pointhand-phone" }
 regex = "1"
 serde.workspace = true
 serde_json.workspace = true

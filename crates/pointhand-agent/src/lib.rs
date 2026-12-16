@@ -19,6 +19,7 @@ pub mod devmode;
 pub mod elements;
 pub mod observe;
 pub mod paths;
+pub mod phone;
 pub mod policy;
 pub mod prompt;
 pub mod provider;
