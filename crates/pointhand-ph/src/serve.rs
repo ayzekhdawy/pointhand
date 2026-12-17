@@ -65,7 +65,7 @@ pub fn run() -> i32 {
     };
     let addr = listener.local_addr().map(|a| a.to_string()).unwrap_or_default();
     let secret = token();
-    if std::fs::write(address_file(), format!("{addr} {secret} {}", crate::client::build_id())).is_err() {
+    if std::fs::write(address_file(), format!("{addr} {secret} {}", crate::client::address_text())).is_err() {
         return 1;
     }
 

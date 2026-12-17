@@ -29,6 +29,9 @@ MOTION (keeps going until changed or stopped; the user's own mouse also stops it
 WAIT AND ACT (the core watches; you do not need to check again)
   ph when \"Atla|Reklamı atla|Skip\" click [seconds]   click it the moment it appears (default 60 s)
 
+SET UP
+  ph setup claude|codex|gemini|cursor   show the short note that tells that AI tool about ph; add --yes to write it, --remove to take it out
+
 CHECK
   ph doctor                what works and what is missing on this PC
   ph version               version, and whether the background core runs

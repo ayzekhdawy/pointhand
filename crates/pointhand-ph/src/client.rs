@@ -38,13 +38,33 @@ pub fn build_id() -> String {
     format!("{}+{stamp}", env!("CARGO_PKG_VERSION"))
 }
 
-/// (address, token, build) the running core wrote.
-fn read_address() -> Option<(String, String, String)> {
+/// The address file: "address token build" on the first line, the core's exe path on the second.
+pub fn address_text() -> String {
+    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
+    format!("{}\n{exe}", build_id())
+}
+
+struct Core {
+    addr: String,
+    token: String,
+    build: String,
+    exe: String,
+}
+
+fn read_address() -> Option<Core> {
     let raw = std::fs::read_to_string(address_file()).ok()?;
-    let mut parts = raw.split_whitespace();
-    let addr = parts.next()?.to_string();
-    let token = parts.next()?.to_string();
-    Some((addr, token, parts.next().unwrap_or("").to_string()))
+    let mut lines = raw.lines();
+    let mut parts = lines.next()?.split_whitespace();
+    Some(Core {
+        addr: parts.next()?.to_string(),
+        token: parts.next()?.to_string(),
+        build: parts.next().unwrap_or("").to_string(),
+        exe: lines.next().unwrap_or("").trim().to_string(),
+    })
+}
+
+fn same_place(a: &str) -> bool {
+    std::env::current_exe().is_ok_and(|me| me.display().to_string().eq_ignore_ascii_case(a))
 }
 
 fn open(addr: &str) -> Option<TcpStream> {
@@ -52,23 +72,33 @@ fn open(addr: &str) -> Option<TcpStream> {
 }
 
 fn connect() -> Option<(TcpStream, String)> {
-    let (addr, token, build) = read_address()?;
-    if build != build_id() {
-        // an older (or newer) ph left this core running: ask it to leave
-        if let Some(mut old) = open(&addr) {
-            let bye = serde_json::json!({ "token": token, "args": ["_quit"] }).to_string();
-            let _ = old.write_all(format!("{bye}\n").as_bytes());
-            let _ = old.set_read_timeout(Some(Duration::from_secs(2)));
-            let _ = BufReader::new(old).lines().next();
-        }
+    let core = read_address()?;
+    let stream = open(&core.addr)?;
+    // this same ph.exe was replaced by a new build: the old core leaves.
+    // A core run from another copy of ph is used as it is.
+    if core.build != build_id() && (core.exe.is_empty() || same_place(&core.exe)) {
+        let mut old = stream;
+        let bye = serde_json::json!({ "token": core.token, "args": ["_quit"] }).to_string();
+        let _ = old.write_all(format!("{bye}\n").as_bytes());
+        let _ = old.set_read_timeout(Some(Duration::from_secs(2)));
+        let _ = BufReader::new(old).lines().next();
         return None;
     }
-    Some((open(&addr)?, token))
+    Some((stream, core.token))
 }
 
-/// Whether a core of this build answers (for `ph version`).
-pub fn core_running() -> bool {
-    connect().is_some()
+/// The running core, described without touching it (for `ph version`).
+pub fn core_status() -> String {
+    match read_address() {
+        Some(core) if open(&core.addr).is_some() => {
+            if core.build == build_id() {
+                "core running".into()
+            } else {
+                format!("core running from {} (build {})", core.exe, core.build)
+            }
+        }
+        _ => "core not running".into(),
+    }
 }
 
 fn start_core() -> Result<(), String> {

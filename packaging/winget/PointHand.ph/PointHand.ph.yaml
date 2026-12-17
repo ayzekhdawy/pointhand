@@ -1,0 +1,7 @@
+# DRAFT, not submitted. Fill the version, URL and hash from scripts/ph-paket.ps1 and a
+# published GitHub release, then send to microsoft/winget-pkgs (owner's approval first).
+PackageIdentifier: PointHand.ph
+PackageVersion: 0.2.0
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.9.0

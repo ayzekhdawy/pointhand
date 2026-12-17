@@ -19,6 +19,7 @@ mod client;
 mod commands;
 mod motion;
 mod serve;
+mod setup;
 mod speech;
 mod text;
 
@@ -26,9 +27,9 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let code = match args.first().map(String::as_str) {
         Some("serve") => serve::run(),
+        Some("setup") | Some("kur") => setup::run(&args[1..]),
         Some("version") | Some("--version") | Some("-V") | Some("surum") | Some("sürüm") => {
-            let core = if client::core_running() { "running" } else { "not running" };
-            println!("ph {} · build {} · core {core}", env!("CARGO_PKG_VERSION"), client::build_id());
+            println!("ph {} · build {} · {}", env!("CARGO_PKG_VERSION"), client::build_id(), client::core_status());
             0
         }
         None | Some("help") | Some("yardım") | Some("yardim") | Some("--help") | Some("-h") => {

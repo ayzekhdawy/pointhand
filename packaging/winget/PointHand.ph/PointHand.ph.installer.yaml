@@ -1,0 +1,13 @@
+PackageIdentifier: PointHand.ph
+PackageVersion: 0.2.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: ph.exe
+    PortableCommandAlias: ph
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/ayzekhdawy/pointhand/releases/download/v0.2.0/ph-0.2.0-windows-x64.zip
+    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+ManifestType: installer
+ManifestVersion: 1.9.0
