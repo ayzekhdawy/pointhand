@@ -480,6 +480,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pointhand-ph"
+version = "0.2.0"
+dependencies = [
+ "pointhand-core",
+ "serde_json",
+ "windows",
+]
+
+[[package]]
 name = "pointhand-phone"
 version = "0.2.0"
 dependencies = [

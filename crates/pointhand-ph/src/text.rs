@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The help text, the only thing an AI needs to read to use `ph`.
+
+pub const HELP: &str = "\
+ph - control this Windows PC. Every command prints what happened (ok/fail, time, what is in front now).
+
+LOOK
+  ph state                 what is in front, open windows, running motion
+  ph windows               all windows
+  ph see [text]            clickable things in the front window, numbered; with text, only matches
+  ph read                  text of the front window (short)
+
+ACT
+  ph open <app|url|file>   open and wait until it is in front (chrome, notepad, youtube.com ...)
+  ph go <url|search>       in the front browser: address bar, type, Enter; waits for the page
+  ph focus <window text>   bring a window to the front
+  ph click <n|text>        click item n from `ph see`, or the first item whose name has text
+  ph type <text>           type into the focused field
+  ph key <keys>            press keys: enter, esc, ctrl+l, alt+tab, space, k ...
+  ph close                 close the front window
+
+MOTION (keeps going until changed or stopped; the user's own mouse also stops it)
+  ph scroll [down|up] [1-6]   start scrolling the front window (default down, speed 2)
+  ph faster | ph slower       one speed step
+  ph stop                     stop motion and speech at once
+
+VOICE
+  ph say <text>            speak aloud (Turkish voice), returns at once
+
+MANY STEPS IN ONE CALL (fast: no model turn between steps)
+  ph do \"open chrome; go youtube.com; scroll down 3\"
+
+Aliases: durum=state, ac/aç=open, git=go, tikla/tıkla=click, yaz=type, tus/tuş=key,
+kaydir/kaydır=scroll, hizli/hızlı=faster, yavas/yavaş=slower, dur=stop, soyle/söyle=say, gor/gör=see
+";
