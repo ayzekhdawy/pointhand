@@ -154,7 +154,7 @@ fn one(args: Vec<String>, jobs: &Sender<Job>) -> String {
 
 /// Each watch has a number; `ph stop` or a newer watch ends older ones.
 /// While on, the frame around the screen stays lit, so the user sees PointHand is working.
-static LIVE: AtomicBool = AtomicBool::new(true);
+static LIVE: AtomicBool = AtomicBool::new(false);
 
 pub fn live_loop() {
     loop {

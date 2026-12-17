@@ -256,6 +256,7 @@ class Listener:
         if now != self.awake:
             self.awake = now
             print(f"[{time.strftime('%H:%M:%S')}] {'DİNLİYORUM' if now else 'KAPALI'}", flush=True)
+            ph(["live", "on" if now else "off"], self.dry)  # the frame shows live mode
             ph(["say", "dinliyorum" if now else "kapattım"], self.dry)
 
     def feed(self, chunk: bytes) -> None:
@@ -316,6 +317,7 @@ def main() -> None:
         return
     if not a.wav:
         set_awake(False)
+        ph(["live", "off"], a.dry)
         threading.Thread(target=hotkey_loop, daemon=True).start()
         threading.Thread(target=double_ctrl_loop, daemon=True).start()
 

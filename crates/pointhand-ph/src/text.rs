@@ -28,7 +28,7 @@ WAIT AND ACT (the core watches; you do not need to check again)
   ph when \"Atla|Reklamı atla|Skip\" click [seconds]   click it the moment it appears (default 60 s)
 
 FRAME
-  ph live [on|off]         the frame around the screen stays lit while PointHand runs (default on)
+  ph live [on|off]         the frame around the screen stays lit while live mode is on (the reflex listener turns it on and off)
 
 VOICE
   ph say <text>            speak aloud (Turkish voice), returns at once
