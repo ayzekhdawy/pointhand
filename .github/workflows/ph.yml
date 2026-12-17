@@ -38,6 +38,7 @@ jobs:
           & $env:PH windows
           $global:LASTEXITCODE = 0
       - name: End-to-end check on its own test window
+        timeout-minutes: 6
         shell: pwsh
         env:
           # a new install only allows browsers and small built-in apps; the
@@ -45,6 +46,8 @@ jobs:
           POINTHAND_ALLOW: pwsh.exe
         run: |
           Get-CimInstance Win32_Process -Filter "Name='ph.exe'" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          "--- ph state (fresh core, allow list: $env:POINTHAND_ALLOW)"
+          Measure-Command { & $env:PH state | Out-Host } | Select-Object -ExpandProperty TotalSeconds
           ./scripts/ph-uctan-uca.ps1 $env:PH
       - uses: actions/upload-artifact@v4
         if: always()

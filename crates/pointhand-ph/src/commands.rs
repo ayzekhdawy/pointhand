@@ -731,7 +731,17 @@ fn doctor(s: &mut Session) -> Result<String, String> {
     let mark = |ok: bool| if ok { "ok  " } else { "MISSING" };
     let f = front(s);
     rows.push(format!("{} front window: {}", mark(f.is_some()), now(&f)));
-    if let Some(f) = &f {
+    let allowed = |s: &mut Session, f: &Front| {
+        call(s, "quick_items", json!({ "window_id": f.id }))
+            .err()
+            .is_none_or(|e| !e.contains("outside POINTHAND_ALLOW"))
+    };
+    if let Some(f) = f.as_ref().filter(|f| !allowed(s, f)) {
+        rows.push(format!(
+            "note see/click/text: not checked, {} is not on the allow list",
+            f.app
+        ));
+    } else if let Some(f) = &f {
         let items = call(s, "quick_items", json!({ "window_id": f.id }));
         rows.push(match items {
             Ok(v) => format!(
@@ -755,7 +765,9 @@ fn doctor(s: &mut Session) -> Result<String, String> {
     }
     rows.push(match crate::speech::voice_place() {
         Some(p) => format!("ok   say: {}", p.display()),
-        None => "MISSING say: no Turkish voice (piper\\ and voice-tr\\ next to ph.exe)".into(),
+        None => {
+            "note say (optional): no Turkish voice (piper\\ and voice-tr\\ next to ph.exe)".into()
+        }
     });
     let allow = std::env::var("POINTHAND_ALLOW").unwrap_or_default();
     rows.push(if allow.trim().is_empty() {

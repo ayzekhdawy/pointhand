@@ -36,8 +36,20 @@ function Step([string]$name, [string[]]$cmd, [scriptblock]$check) {
     }
 }
 
-$deadline = (Get-Date).AddSeconds(15)
-while ((Get-Date) -lt $deadline -and -not ((Run @("windows")).lines -match [regex]::Escape($title))) { Start-Sleep -Milliseconds 200 }
+"test window: $title (pid $($proc.Id))"
+$deadline = (Get-Date).AddSeconds(20)
+$seen = $false
+while ((Get-Date) -lt $deadline -and -not $seen) {
+    $w = Run @("windows")
+    $seen = [bool]($w.lines -match [regex]::Escape($title))
+    if (-not $seen) { Start-Sleep -Milliseconds 300 }
+}
+if (-not $seen) {
+    "FAIL  the test window did not appear; windows now:"
+    $w.lines
+    Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+    exit 1
+}
 
 Step "focus"  @("focus", $title)          { param($v) $true }
 Step "type"   @("type", $word)            { param($v) $true }
