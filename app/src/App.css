@@ -303,6 +303,11 @@ html[data-window='overlay'] body {
 [data-theme='highContrast'] :focus-visible {
   outline-color: Highlight;
 }
+/* The ask bar is the frame of its text box: the caret shows focus, a second
+   ring around the text would look like a stray border. */
+.ask-input:focus-visible {
+  outline: none;
+}
 
 /* Realtime voice waveform (driven by the voice state; no audio in the UI). */
 .voice-bar {

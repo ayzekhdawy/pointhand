@@ -653,7 +653,7 @@ export function AskBarView({
               autoFocus
               rows={1}
               placeholder={isChatMode ? t('ask.placeholderReply') : t('ask.placeholder')}
-              className="relative w-full bg-transparent border-none outline-none text-transparent text-sm placeholder:text-text-secondary py-2 px-1 disabled:opacity-50 resize-none leading-relaxed"
+              className="ask-input relative w-full bg-transparent border-none outline-none text-transparent text-sm placeholder:text-text-secondary py-2 px-1 disabled:opacity-50 resize-none leading-relaxed"
               style={{ caretColor: 'var(--ph-color-text)' }}
             />
             {transcript ? (
