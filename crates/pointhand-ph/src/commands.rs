@@ -5,7 +5,7 @@
 //! "<title>"`, or `fail <ms>ms · <why>`. The AI reads the result instead of
 //! taking a screenshot.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -41,6 +41,7 @@ pub fn canonical(word: &str) -> &'static str {
         "say" | "soyle" | "söyle" | "speak" => "say",
         "do" | "yap" => "do",
         "when" | "olunca" | "cikinca" | "çıkınca" => "when",
+        "live" | "canli" | "canlı" => "live",
         "_clickif" => "_clickif",
         _ => "",
     }
@@ -64,6 +65,7 @@ fn instant(cmd: &str, rest: &[String]) -> Option<String> {
         "faster" => motion::step(1),
         "slower" => motion::step(-1),
         "say" => speech::say(&rest.join(" ")),
+        "live" => live(rest),
         _ => return None,
     };
     Some(line(t, r))
@@ -151,6 +153,29 @@ fn one(args: Vec<String>, jobs: &Sender<Job>) -> String {
 }
 
 /// Each watch has a number; `ph stop` or a newer watch ends older ones.
+/// While on, the frame around the screen stays lit, so the user sees PointHand is working.
+static LIVE: AtomicBool = AtomicBool::new(true);
+
+pub fn live_loop() {
+    loop {
+        if LIVE.load(Ordering::Relaxed) {
+            pointhand_core::overlay_keep_alive();
+        }
+        std::thread::sleep(Duration::from_millis(400));
+    }
+}
+
+fn live(rest: &[String]) -> Result<String, String> {
+    let on = match rest.first().map(|w| w.to_lowercase()).as_deref() {
+        None => !LIVE.load(Ordering::Relaxed),
+        Some("on" | "ac" | "aç" | "acik" | "açık") => true,
+        Some("off" | "kapat" | "kapali" | "kapalı") => false,
+        Some(other) => return Err(format!("live on or live off, not {other:?}")),
+    };
+    LIVE.store(on, Ordering::Relaxed);
+    Ok(if on { "frame stays lit" } else { "frame only while acting" }.into())
+}
+
 static WATCH: AtomicU64 = AtomicU64::new(0);
 static WATCH_NOTE: Mutex<String> = Mutex::new(String::new());
 

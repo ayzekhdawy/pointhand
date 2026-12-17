@@ -44,6 +44,11 @@ pub use guard::{InputGuard, InputLock};
 pub use motion::{set_speed as set_motion_speed, MotionSpeed};
 pub use overlay::Overlay;
 
+/// Keeps the overlay frame lit for another moment, as if PointHand had just acted.
+pub fn overlay_keep_alive() {
+    overlay::touch();
+}
+
 static STOPPED: AtomicBool = AtomicBool::new(false);
 
 /// Error text returned for every refused request after a stop.

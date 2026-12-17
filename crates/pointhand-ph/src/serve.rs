@@ -72,6 +72,7 @@ pub fn run() -> i32 {
     let (jobs, queue) = channel::<Job>();
     thread::spawn(move || commands::worker(queue));
     thread::spawn(crate::motion::run);
+    thread::spawn(crate::commands::live_loop);
 
     for stream in listener.incoming().map_while(Result::ok) {
         let jobs = jobs.clone();

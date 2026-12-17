@@ -228,6 +228,7 @@ class Listener:
         self.threshold = threshold
         self.dry = dry
         self.fired = False  # "dur" already acted on in this utterance
+        self.stop_seen = 0  # partial length at the last "dur" acted on
         self.awake = is_awake()
         self.checked = 0.0
         self.free_done: list[dict] = []  # finished words of the open recognizer
@@ -266,10 +267,13 @@ class Listener:
         if self.cmd.AcceptWaveform(chunk):
             self.finish(json.loads(self.cmd.Result()))
             return
-        partial = json.loads(self.cmd.PartialResult()).get("partial", "")
-        if self.awake and partial in INSTANT and not self.fired:
+        # Act on "dur" as soon as it is the newest word heard, even inside other
+        # speech (a voice call or a video talking over the user): stopping is harmless.
+        heard = json.loads(self.cmd.PartialResult()).get("partial", "").split()
+        if self.awake and heard and heard[-1] in INSTANT and len(heard) > self.stop_seen:
+            self.act(heard[-1], " (anında)")
             self.fired = True
-            self.act(partial, " (anında)")
+        self.stop_seen = len(heard) if heard and heard[-1] in INSTANT else self.stop_seen
 
     def finish(self, result: dict) -> None:
         words = result.get("result", [])
@@ -289,6 +293,7 @@ class Listener:
             print(f"  (geçildi: {[(w['word'], round(w.get('conf', 0), 2)) for w in words]}"
                   f" / serbest: {free}{'' if self.awake else ' / uyuyor'})", flush=True)
         self.fired = False
+        self.stop_seen = 0
 
     def close(self) -> None:
         self.finish(json.loads(self.cmd.FinalResult()))
