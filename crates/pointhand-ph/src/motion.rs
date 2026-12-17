@@ -17,6 +17,10 @@ const HAND_PX: i32 = 25;
 #[derive(Clone, Copy)]
 struct Scroll {
     hwnd: isize,
+    /// The program that owns the window: its own pop-ups do not end the scroll.
+    pid: u32,
+    /// When it started; physical input after this is the user's hand.
+    since: std::time::Instant,
     down: bool,
     speed: usize,
     anchor: (i32, i32),
@@ -53,6 +57,8 @@ pub fn start(hwnd: isize, at: (i32, i32), down: bool, speed: Option<usize>) -> S
     os::put_pointer(at);
     let s = Scroll {
         hwnd,
+        pid: os::pid_of(hwnd),
+        since: std::time::Instant::now(),
         down,
         speed,
         anchor: at,
@@ -100,12 +106,16 @@ pub fn run() {
         thread::sleep(FRAME);
         let mut st = STATE.lock().unwrap();
         let Some(s) = st.scroll else { continue };
-        if os::front() != s.hwnd {
-            end(&mut st, "another window came to the front");
+        let front = os::front();
+        if front != s.hwnd && os::pid_of(front) != s.pid {
+            end(&mut st, "another program came to the front");
             continue;
         }
+        // Only a real (physical) mouse move ends it, not one a page or
+        // another program made.
+        let touched = u128::from(pointhand_core::physical_idle_ms()) < s.since.elapsed().as_millis();
         let (x, y) = os::pointer();
-        if (x - s.anchor.0).abs() > HAND_PX || (y - s.anchor.1).abs() > HAND_PX {
+        if touched && ((x - s.anchor.0).abs() > HAND_PX || (y - s.anchor.1).abs() > HAND_PX) {
             end(&mut st, "the user moved the mouse");
             continue;
         }
@@ -121,7 +131,18 @@ mod os {
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_WHEEL, MOUSEINPUT,
     };
-    use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetForegroundWindow, SetCursorPos};
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetCursorPos, GetForegroundWindow, GetWindowThreadProcessId, SetCursorPos,
+    };
+
+    pub fn pid_of(hwnd: isize) -> u32 {
+        let mut pid = 0u32;
+        unsafe {
+            GetWindowThreadProcessId(HWND(hwnd as *mut std::ffi::c_void), Some(&mut pid));
+        }
+        pid
+    }
 
     pub fn front() -> isize {
         unsafe { GetForegroundWindow().0 as isize }
@@ -163,6 +184,9 @@ mod os {
 
 #[cfg(not(windows))]
 mod os {
+    pub fn pid_of(_: isize) -> u32 {
+        0
+    }
     pub fn front() -> isize {
         0
     }
@@ -184,6 +208,8 @@ mod tests {
         assert!(step(1).is_err());
         let s = Scroll {
             hwnd: 1,
+            pid: 0,
+            since: std::time::Instant::now(),
             down: true,
             speed: 6,
             anchor: (0, 0),
