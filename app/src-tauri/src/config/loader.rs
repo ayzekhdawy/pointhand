@@ -161,7 +161,10 @@ pub(crate) fn resolve(config: &mut AppConfig) {
     } else {
         &config.prompt.system
     };
-    config.prompt.resolved_system = compose_system_prompt(base, SLASH_COMMAND_PROMPT_APPENDIX);
+    config.prompt.resolved_system = with_language_note(
+        compose_system_prompt(base, SLASH_COMMAND_PROMPT_APPENDIX),
+        crate::tray_text::turkish(),
+    );
 
     // Window section.
     clamp_f64(
@@ -334,6 +337,18 @@ pub(crate) fn resolve(config: &mut AppConfig) {
 /// Composes the user-editable base prompt with the generated slash-command
 /// appendix. The result is what `ask_ollama` actually sends to Ollama. The
 /// file stores only the base; the appendix is never round-tripped.
+/// Small local models answer in English unless told otherwise, even to a
+/// Turkish message. On a Turkish Windows the prompt says which language to use.
+pub fn with_language_note(prompt: String, turkish: bool) -> String {
+    if !turkish {
+        return prompt;
+    }
+    format!(
+        "{prompt}\n\n# Language\nThe user's Windows is in Turkish. Always reply in Turkish, \
+         unless the user writes to you in another language."
+    )
+}
+
 pub fn compose_system_prompt(base: &str, appendix: &str) -> String {
     let base = base.trim_end();
     let appendix = appendix.trim();

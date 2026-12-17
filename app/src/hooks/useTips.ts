@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Logan Nguyen, 2026 ayzekhdawy. Modified for PointHand.
 import { useState, useEffect, useRef } from 'react';
-import { TIPS, type Tip } from '../config/tips';
+import { TIPS, TIPS_TR, type Tip } from '../config/tips';
+import { useI18n } from '../i18n';
 
 /** Random pause before the first cycle and between cycles (seconds). */
 const CYCLE_PAUSE_MIN_MS = 30_000;
@@ -36,6 +37,7 @@ export function useTips(active: boolean): {
   tipKey: number;
   isVisible: boolean;
 } {
+  const { locale } = useI18n();
   const [index, setIndex] = useState(0);
   const [tipKey, setTipKey] = useState(-1);
   const [isVisible, setIsVisible] = useState(false);
@@ -105,5 +107,6 @@ export function useTips(active: boolean): {
     };
   }, [active]);
 
-  return { tip: TIPS[index], tipKey, isVisible };
+  const tips = locale === 'tr' ? TIPS_TR : TIPS;
+  return { tip: tips[index], tipKey, isVisible };
 }

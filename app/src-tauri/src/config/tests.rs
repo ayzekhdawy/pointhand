@@ -24,7 +24,7 @@ use super::defaults::{
     DEFAULT_SYSTEM_PROMPT_BASE, DEFAULT_TOP_K_URLS, SLASH_COMMAND_PROMPT_APPENDIX,
 };
 use super::error::ConfigError;
-use super::loader::{compose_system_prompt, load_from_path};
+use super::loader::{compose_system_prompt, load_from_path, with_language_note};
 use super::schema::{
     AppConfig, DebugSection, InferenceSection, PromptSection, QuoteSection, SearchSection,
     WindowSection,
@@ -1127,4 +1127,12 @@ fn agent_speed_focus_and_instructions_round_trip_and_are_checked() {
     assert_eq!(loaded.agent.mouse_speed, "fast");
     assert!(!loaded.agent.keep_focus);
     assert_eq!(loaded.agent.custom_instructions.chars().count(), 4000);
+}
+
+#[test]
+fn language_note_only_on_turkish_windows() {
+    assert_eq!(with_language_note("Base".into(), false), "Base");
+    let tr = with_language_note("Base".into(), true);
+    assert!(tr.starts_with("Base\n\n# Language"));
+    assert!(tr.contains("reply in Turkish"));
 }
