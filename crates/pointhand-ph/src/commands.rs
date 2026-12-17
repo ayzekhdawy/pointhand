@@ -494,8 +494,13 @@ pub fn page_first(tree: &str) -> Vec<Item> {
     page
 }
 
+/// What `ph see` last showed: number -> name. A page can shift between `see`
+/// and `click` (an ad loads in), so a click by number checks it still names the same thing.
+static SHOWN: Mutex<Vec<(i64, String)>> = Mutex::new(Vec::new());
+
 fn see(s: &mut Session, filter: &str) -> Result<String, String> {
     let (f, list) = items(s)?;
+    *SHOWN.lock().unwrap() = list.iter().map(|i| (i.index, i.name.clone())).collect();
     let needle = filter.to_lowercase();
     let rows: Vec<String> = list
         .iter()
@@ -592,7 +597,7 @@ fn focus(s: &mut Session, query: &str) -> Result<String, String> {
 fn click(s: &mut Session, what: &str) -> Result<String, String> {
     let (f, list) = items(s)?;
     let index = match what.trim().parse::<i64>() {
-        Ok(n) => n,
+        Ok(n) => resolve_number(n, &list)?,
         Err(_) => {
             let needle = what.to_lowercase();
             list.iter()
@@ -611,6 +616,19 @@ fn click(s: &mut Session, what: &str) -> Result<String, String> {
     let (after, changed) = settle(s, &before, Duration::from_secs(4));
     let note = if changed { "" } else { " (window title unchanged)" };
     Ok(format!("clicked {index} \"{name}\"{note} · {}", now(&after)))
+}
+
+/// The number to click now for the item `ph see` showed as `n`.
+fn resolve_number(n: i64, list: &[Item]) -> Result<i64, String> {
+    let shown = SHOWN.lock().unwrap().iter().find(|(i, _)| *i == n).map(|(_, name)| name.clone());
+    let Some(name) = shown else { return Ok(n) };
+    if list.iter().any(|i| i.index == n && i.name == name) {
+        return Ok(n);
+    }
+    list.iter()
+        .find(|i| i.name == name)
+        .map(|i| i.index)
+        .ok_or(format!("the page changed: \"{name}\" is gone; run `ph see` again"))
 }
 
 fn scroll(s: &mut Session, rest: &[String]) -> Result<String, String> {
@@ -680,6 +698,17 @@ mod tests {
         let j = parse_item("[3] Pane").unwrap();
         assert_eq!((j.index, j.name.as_str()), (3, ""));
         assert!(parse_item("no index").is_none());
+    }
+
+    #[test]
+    fn click_by_number_follows_the_item_when_the_page_shifts() {
+        let item = |index, name: &str| Item { index, role: "Hyperlink".into(), name: name.into() };
+        *SHOWN.lock().unwrap() = vec![(175, "Video".into())];
+        // an ad came in: the video is now 184, 175 is something else
+        let now = vec![item(175, ""), item(184, "Video")];
+        assert_eq!(resolve_number(175, &now), Ok(184));
+        assert!(resolve_number(175, &[item(175, "Reklam")]).is_err());
+        assert_eq!(resolve_number(9, &now), Ok(9)); // never shown: taken as is
     }
 
     #[test]
