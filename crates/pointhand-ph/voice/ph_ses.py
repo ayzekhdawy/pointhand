@@ -36,7 +36,8 @@ Rules:
 - Chain steps in one call when you can: ph do "open chrome; go youtube.com".
 - For "scroll" start a motion (ph scroll down 2). "Daha hızlı" = ph faster, "yavaş" = ph slower, "dur" = ph stop. A motion keeps going by itself; do not wait for it.
 - To pick something on screen use ph see [words] then ph click <number>.
-- Reply in Turkish, one short sentence, no lists, no markdown, no emoji. It is spoken aloud.
+- Reply in Turkish with ONE short sentence (max 8 words), no lists, no markdown, no emoji. It is spoken aloud. Never add tips like "durdurmak için dur deyin", never explain why something happened unless asked.
+- Do not run `ph state` before acting; act directly.
 ph help:
 """
 
