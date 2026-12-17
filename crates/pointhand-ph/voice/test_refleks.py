@@ -3,7 +3,7 @@
 
 import unittest
 
-from refleks import COMMANDS, DOWN, STOP, decide, grammar
+from refleks import COMMANDS, DOWN, STOP, decide, grammar, wake_word
 
 
 def words(*pairs):
@@ -29,8 +29,20 @@ class Decide(unittest.TestCase):
         self.assertIsNone(decide(words(("dur", 1.0), ("atla", 1.0)), 2, 0.6))
 
     def test_grammar_has_every_command_and_unk(self):
-        self.assertEqual(set(grammar()), set(COMMANDS) | {"[unk]"})
+        self.assertTrue(set(COMMANDS) | {"[unk]"} <= set(grammar()))
         self.assertEqual(COMMANDS["durdur"], STOP)
+
+
+class Wake(unittest.TestCase):
+    def test_pointhand_wakes(self):
+        self.assertEqual(wake_word("bu imtihan", ["bu", "imtihan"]), "wake")
+
+    def test_pointhand_kapat_sleeps(self):
+        self.assertEqual(wake_word("bu imtihan kapat", ["faith", "ten", "kapat"]), "sleep")
+
+    def test_other_speech_is_not_the_wake_word(self):
+        self.assertIsNone(wake_word("kay dır", ["kaydı"]))
+        self.assertIsNone(wake_word("", ["bugün", "imtihan", "var", "mı", "sence", "acaba"]))
 
 
 if __name__ == "__main__":
