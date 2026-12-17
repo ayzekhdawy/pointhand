@@ -25,18 +25,19 @@ $proc = Start-Process pwsh -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden',
 function Run([string[]]$cmd) { (& $Ph @cmd --json | Out-String) | ConvertFrom-Json }
 
 function Step([string]$name, [string[]]$cmd, [scriptblock]$check) {
+    Write-Host "...   $name"
     $v = Run $cmd
     $front = (Run @("state")).say
     $pass = $v.ok -and (& $check $v) -and ($name -eq "close" -or $front -match [regex]::Escape($title))
-    "{0}  {1,-14} {2,5} ms  {3}" -f ($(if ($pass) { "PASS" } else { "FAIL" })), $name, $v.ms, $v.say
+    Write-Host ("{0}  {1,-14} {2,5} ms  {3}" -f ($(if ($pass) { "PASS" } else { "FAIL" })), $name, $v.ms, $v.say)
     if (-not $pass) {
-        "stopped: '$name' failed or the test window is not in front"
+        Write-Host "stopped: '$name' failed or the test window is not in front"
         Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
         exit 1
     }
 }
 
-"test window: $title (pid $($proc.Id))"
+Write-Host "test window: $title (pid $($proc.Id))"
 $deadline = (Get-Date).AddSeconds(20)
 $seen = $false
 while ((Get-Date) -lt $deadline -and -not $seen) {
@@ -45,8 +46,8 @@ while ((Get-Date) -lt $deadline -and -not $seen) {
     if (-not $seen) { Start-Sleep -Milliseconds 300 }
 }
 if (-not $seen) {
-    "FAIL  the test window did not appear; windows now:"
-    $w.lines
+    Write-Host "FAIL  the test window did not appear; windows now:"
+    $w.lines | ForEach-Object { Write-Host $_ }
     Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
     exit 1
 }
@@ -62,6 +63,6 @@ Step "key"    @("key", "ctrl+a")          { param($v) $true }
 Step "close"  @("close", "--force")                  { param($v) $v.say -match "closed" }
 
 Start-Sleep -Milliseconds 500
-if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force; "FAIL  the test window did not close"; exit 1 }
-"all steps passed"
+if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force; Write-Host "FAIL  the test window did not close"; exit 1 }
+Write-Host "all steps passed"
 exit 0
