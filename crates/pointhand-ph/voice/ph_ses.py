@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 
 PH_DIR = Path(__file__).resolve().parent.parent / "bin"
-PH = shutil.which("ph") or str(Path(os.environ.get("PH_EXE", r"P:\home\PointHand\ph\ph.exe")))
+PH = os.environ.get("PH_EXE") or shutil.which("ph") or "ph"
 HOME = Path(os.environ.get("LOCALAPPDATA", ".")) / "PointHand" / "ph"
 MODELS = Path(os.environ.get("LOCALAPPDATA", ".")) / "com.pointhand.app" / "voice-models"
 

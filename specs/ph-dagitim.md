@@ -1,6 +1,6 @@
 # ph: herkesin kurup kullanabileceği sağlam araç (winget hedefi)
 
-17.12.2026, İshak'ın isteği: "winget seviyesine ulaşabileceksek geliştirelim; stabil bir şey istiyorum; insanlar alıp entegre edebilsin."
+17.12.2026. Amaç: winget ile kurulabilen, kararlı ve başkalarının kendi işine katabileceği bir araç.
 
 ## Hedef
 
@@ -26,10 +26,10 @@
 - `ph setup claude|codex|cursor`: bu araçların ayar dosyasına "ph kullanabilirsin" satırını ekler (onay sorarak).
 - Kütüphane: `pointhand-ph` Rust paketi olarak; ileride Python paketi.
 
-**3. Yayın (herkese açık, İshak'ın ayrı onayı gerekir)**
+**3. Yayın (herkese açık, depo sahibinin onayıyla)**
 - GitHub sürümü (etiket + zip/kurulum dosyası). Bu, mevcut release.yml ile yapılır.
 - winget: microsoft/winget-pkgs deposuna bildirim (manifest) gönderilir; Microsoft'un otomatik denetiminden geçer.
-- **Kod imzası:** İmzasız `.exe` dosyasını SmartScreen ve antivirüsler (bu PC'de Kaspersky) engelleyebilir. Azure Trusted Signing (aylık ücretli) ya da kod imzalama sertifikası gerekir. Bu para harcamak demek, İshak karar verir.
+- **Kod imzası:** İmzasız `.exe` dosyasını SmartScreen ve antivirüsler engelleyebilir. Azure Trusted Signing (aylık ücretli) ya da kod imzalama sertifikası gerekir. Ücretlidir; karar depo sahibinindir.
 
 ## Riskler
 

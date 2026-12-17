@@ -34,14 +34,18 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import threading
 import time
 import wave
 from pathlib import Path
 
-PH = os.environ.get("PH_EXE", r"P:\home\PointHand\ph\ph.exe")
-MODEL = Path(os.environ.get("PH_REFLEKS_MODEL", r"P:\home\PointHand\ph\refleks\vosk-model-small-tr-0.3"))
+PH = os.environ.get("PH_EXE") or shutil.which("ph") or "ph"
+MODEL = Path(os.environ.get(
+    "PH_REFLEKS_MODEL",
+    str(Path(os.environ.get("LOCALAPPDATA", ".")) / "PointHand" / "ph" / "refleks" / "vosk-model-small-tr-0.3"),
+))
 STATE = Path(os.environ.get("LOCALAPPDATA", ".")) / "PointHand" / "ph" / "refleks.durum"
 RATE = 16000
 CHUNK = 800  # 50 ms
