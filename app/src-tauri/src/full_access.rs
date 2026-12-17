@@ -208,7 +208,9 @@ pub async fn fa_status() -> Status {
         },
         download_url: DOWNLOAD_URL,
         winget: WINGET,
-        addon_available: ADDON_AVAILABLE,
+        // Developer mode (POINTHAND_FULLACCESS_DEV=1) runs an unsigned add-on
+        // built from source, so the full screen is shown for it.
+        addon_available: ADDON_AVAILABLE || win::dev_mode(),
         running: running().lock().unwrap().len(),
     }
 }
