@@ -18,16 +18,28 @@ fn models() -> Option<PathBuf> {
     Some(base.join("com.pointhand.app").join("voice-models"))
 }
 
+/// Piper next to ph.exe first (`piper\`, `voice-tr\`), then PointHand's
+/// voice models. Piper (espeak-ng) crashes when its folder path has
+/// non-ASCII letters (a user folder like `İSHAK`), so such a path is skipped.
 fn piper() -> Option<(PathBuf, PathBuf)> {
-    let m = models()?;
-    let exe = m.join("piper-runtime").join("piper").join("piper.exe");
-    let voice = m.join("voice-tr").join("voice.onnx");
-    (exe.is_file() && voice.is_file()).then_some((exe, voice))
+    let near = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    let mut places = vec![(near.join("piper"), near.join("voice-tr"))];
+    if let Some(m) = models() {
+        places.push((m.join("piper-runtime").join("piper"), m.join("voice-tr")));
+    }
+    places.into_iter().find_map(|(bin, voice)| {
+        let exe = bin.join("piper.exe");
+        let voice = voice.join("voice.onnx");
+        let ascii = exe.to_string_lossy().is_ascii() && voice.to_string_lossy().is_ascii();
+        (ascii && exe.is_file() && voice.is_file()).then_some((exe, voice))
+    })
 }
 
 /// Queues `text` to be spoken after what is already being said.
 pub fn say(text: &str) -> Result<String, String> {
-    let (exe, voice) = piper().ok_or("the Turkish voice is not installed (PointHand voice models)")?;
+    let (exe, voice) = piper().ok_or(
+        "no usable Turkish voice: put piper\\ and voice-tr\\ next to ph.exe (the folder path must be plain ASCII)",
+    )?;
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if text.is_empty() {
         return Err("nothing to say".into());
@@ -35,7 +47,9 @@ pub fn say(text: &str) -> Result<String, String> {
     let turn = TURN.load(Ordering::SeqCst);
     let n = text.chars().count();
     std::thread::spawn(move || {
-        let wav = crate::client::home().join(format!("say-{}.wav", std::process::id() as u64 ^ rand_ish()));
+        let dir = exe.parent().and_then(|p| p.parent()).map(|p| p.join("tmp")).unwrap_or_else(std::env::temp_dir);
+        let _ = std::fs::create_dir_all(&dir);
+        let wav = dir.join(format!("say-{}.wav", std::process::id() as u64 ^ rand_ish()));
         if render(&exe, &voice, &text, &wav).is_ok() {
             let _line = LINE.lock().unwrap();
             if TURN.load(Ordering::SeqCst) == turn {
