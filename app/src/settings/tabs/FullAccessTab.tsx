@@ -25,6 +25,8 @@ export interface FullAccessStatus {
   edition: 'store' | 'direct';
   download_url: string;
   winget: string;
+  /** False while the add-on is not published yet. */
+  addon_available?: boolean;
   running: number;
 }
 
@@ -200,6 +202,21 @@ export function FullAccessTab({ onOpenTab }: { onOpenTab?: (tab: SettingsTabId) 
 
   if (!status) {
     return error ? <span role="alert" className="text-xs" style={{ color: 'var(--ph-color-danger)' }}>{error}</span> : null;
+  }
+
+  // Nothing to install yet: say so plainly instead of offering a download
+  // and a winget command that both lead nowhere. A paired add-on (a
+  // developer build) keeps the full screen.
+  if (status.addon_available === false && !(status.enabled && status.consented) && status.status !== 'connected') {
+    return (
+      <div className="flex flex-col gap-4" style={textStyle}>
+        <Section heading={t('fa.title')}>
+          <p className="text-sm leading-relaxed" data-testid="fa-unavailable">
+            {t('fa.unavailable')}
+          </p>
+        </Section>
+      </div>
+    );
   }
 
   if (showConsent) {

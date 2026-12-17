@@ -144,6 +144,7 @@ export const tr: Record<MessageKey, string> = {
   'shell.riskHint': 'Risk sınıfı: R0 okuma, R1 çalışma alanında değişiklik, R2 önce size soruldu',
   'shell.cwd': 'Klasör: {cwd}',
   "fa.title": "Tam erişim: PointHand'in komut çalıştırmasına izin ver",
+  "fa.unavailable": "Tam erişim henüz hazır değil. Bunun için ayrı bir eklenti gerekiyor ve o eklenti henüz yayınlanmadı. Yayınlandığında buradan açabileceksin. PointHand'in geri kalanı onsuz çalışır.",
   "fa.intro": "PointHand normalde ekranını görüp fare ve klavyeyle uygulamaları kullanır, dosyalarını düzenler. Tam erişim eklentisiyle buna ek olarak bilgisayarında PowerShell ve Komut İstemi komutları da çalıştırabilir. Bu, işleri çok hızlandırır ama bilgisayarın üzerinde daha geniş bir yetki demektir. Lütfen aşağıyı okuyup öyle karar ver.",
   "fa.can.heading": "Tam erişimle PointHand neler yapabilir",
   "fa.can.items": "Program kurmak, güncellemek ve kaldırmak (örneğin winget ile)\nKlasörler ve dosyalar üzerinde toplu işlem yapmak, yedeklemek, düzenlemek\nGeliştirici araçlarını çalıştırmak (git, npm, python gibi)\nAğ, disk ve sistem bilgilerini okumak, sorunları teşhis etmek\nSenin onayınla sistem ayarlarını değiştirmek",

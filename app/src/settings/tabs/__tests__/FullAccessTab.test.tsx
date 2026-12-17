@@ -133,3 +133,27 @@ describe('Full access copy', () => {
     expect(en['fa.can.items'].split('\n')).toHaveLength(5);
   });
 });
+
+describe('FullAccessTab before the add-on is published', () => {
+  beforeEach(() => mockInvoke.mockReset());
+
+  it('says it is not ready and offers no download or winget command', async () => {
+    backend(status({ addon_available: false }));
+    render(<FullAccessTab />);
+    await waitFor(() => screen.getByTestId('fa-unavailable'));
+    expect(screen.getByText(en['fa.unavailable'])).toBeTruthy();
+    expect(screen.queryByText(en['fa.button.copy'])).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('keeps the full screen for an add-on that is already paired', async () => {
+    backend(status({ addon_available: false, consented: true, enabled: true, status: 'connected', addon_version: '0.2.0' }));
+    render(<FullAccessTab />);
+    await waitFor(() => screen.getByTestId('fa-status'));
+    expect(screen.queryByTestId('fa-unavailable')).toBeNull();
+  });
+
+  it('has the Turkish text', () => {
+    expect(tr['fa.unavailable']).toContain('henüz hazır değil');
+  });
+});

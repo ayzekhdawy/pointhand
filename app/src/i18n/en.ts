@@ -142,6 +142,7 @@ export const en = {
   'shell.riskHint': 'Risk class: R0 read, R1 change in the workspace, R2 asked you first',
   'shell.cwd': 'Folder: {cwd}',
   "fa.title": "Full access: let PointHand run commands",
+  "fa.unavailable": "Full access is not ready yet. It needs a separate add-on that has not been published. When it is out, you can turn it on here. Everything else in PointHand works without it.",
   "fa.intro": "PointHand normally sees your screen, uses apps with the mouse and keyboard, and works with your files. With the Full Access add-on it can also run PowerShell and Command Prompt commands on your PC. This makes many tasks much faster, but it also means wider control over your computer. Please read the points below before you decide.",
   "fa.can.heading": "What PointHand can do with full access",
   "fa.can.items": "Install, update and remove programs (for example with winget)\nWork on many files and folders at once, back them up, organise them\nRun developer tools (such as git, npm, python)\nRead network, disk and system information and diagnose problems\nChange system settings, with your approval",

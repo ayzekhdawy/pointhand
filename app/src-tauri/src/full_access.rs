@@ -28,6 +28,10 @@ use crate::shell_events::{self, ShellEvent};
 pub const COPY_VERSION: &str = "1";
 pub const DOWNLOAD_URL: &str = "https://github.com/ayzekhdawy/pointhand/releases";
 pub const WINGET: &str = "winget install PointHand.FullAccess";
+/// The add-on has no signed build on GitHub Releases or winget yet, and an
+/// unsigned add-on refuses the app. Until it ships, Settings says so instead
+/// of pointing to a download that does not exist.
+pub const ADDON_AVAILABLE: bool = false;
 
 #[derive(Default)]
 struct State {
@@ -155,6 +159,8 @@ pub struct Status {
     pub edition: &'static str,
     pub download_url: &'static str,
     pub winget: &'static str,
+    /// False until the add-on is published (see ADDON_AVAILABLE).
+    pub addon_available: bool,
     pub running: usize,
 }
 
@@ -202,6 +208,7 @@ pub async fn fa_status() -> Status {
         },
         download_url: DOWNLOAD_URL,
         winget: WINGET,
+        addon_available: ADDON_AVAILABLE,
         running: running().lock().unwrap().len(),
     }
 }
