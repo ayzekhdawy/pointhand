@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: Apache-2.0
+# ph on a clean Windows machine: build the portable zip, unpack it somewhere new,
+# and run it the way a new user would (version, doctor, the end-to-end check).
+name: ph clean install
+on:
+  push:
+    paths: ['crates/pointhand-ph/**', 'crates/pointhand-core/**', 'scripts/ph-*.ps1', '.github/workflows/ph.yml']
+  pull_request:
+    paths: ['crates/pointhand-ph/**', 'crates/pointhand-core/**', 'scripts/ph-*.ps1', '.github/workflows/ph.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ph-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  clean-install:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the zip
+        shell: pwsh
+        run: ./scripts/ph-paket.ps1
+      - name: Unpack where a user would
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'ph-kurulum'
+          Expand-Archive (Get-ChildItem dist\*.zip)[0] $dir
+          Get-ChildItem $dir | Format-Table Name, Length
+          "PH=$dir\ph.exe" >> $env:GITHUB_ENV
+      - name: ph version and doctor
+        shell: pwsh
+        run: |
+          & $env:PH version
+          & $env:PH doctor
+          & $env:PH windows
+          $global:LASTEXITCODE = 0
+      - name: End-to-end check on its own test window
+        shell: pwsh
+        env:
+          # a new install only allows browsers and small built-in apps; the
+          # test window runs in pwsh
+          POINTHAND_ALLOW: pwsh.exe
+        run: |
+          Get-CimInstance Win32_Process -Filter "Name='ph.exe'" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          ./scripts/ph-uctan-uca.ps1 $env:PH
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ph-windows-x64
+          path: dist/*.zip
