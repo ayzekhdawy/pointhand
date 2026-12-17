@@ -22,4 +22,5 @@ windows = { workspace = true, features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_Media_Audio",
     "Win32_System_Threading",
+    "Win32_System_Console",
 ] }

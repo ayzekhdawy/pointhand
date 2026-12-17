@@ -103,7 +103,27 @@ pub fn core_status() -> String {
     }
 }
 
+/// Windows hands every inheritable handle to a child, so a core started
+/// from `ph x | program` would hold that pipe open for its whole life and
+/// the program would wait forever. Our own std handles are not passed on.
+#[cfg(windows)]
+fn keep_std_handles() {
+    use windows::Win32::Foundation::{SetHandleInformation, HANDLE_FLAGS, HANDLE_FLAG_INHERIT};
+    use windows::Win32::System::Console::{
+        GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+    };
+    for which in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+        if let Ok(h) = unsafe { GetStdHandle(which) } {
+            if !h.is_invalid() && !h.0.is_null() {
+                let _ = unsafe { SetHandleInformation(h, HANDLE_FLAG_INHERIT.0, HANDLE_FLAGS(0)) };
+            }
+        }
+    }
+}
+
 fn start_core() -> Result<(), String> {
+    #[cfg(windows)]
+    keep_std_handles();
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut cmd = Command::new(exe);
     cmd.arg("serve");
