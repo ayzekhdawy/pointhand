@@ -273,7 +273,12 @@ struct Front {
     rect: [i64; 4],
 }
 
+/// The front window, read straight from Windows (a few microseconds); the
+/// full window list is only asked for when that fails.
 fn front(s: &mut Session) -> Option<Front> {
+    if let Some((id, app, title, rect)) = os::front_info() {
+        return Some(Front { id, app: short_app(&app), title, rect });
+    }
     let id = os::front_window();
     let list = call(s, "list_windows", json!({})).ok()?;
     let w = list.as_array()?.iter().find(|w| w["id"].as_i64() == Some(id))?;
@@ -374,7 +379,7 @@ fn act(s: &mut Session, cmd: &str, rest: &[String]) -> Result<String, String> {
         "key" => {
             let before = front(s);
             call(s, "press_key", json!({ "key": arg }))?;
-            let (after, _) = settle(s, &before, Duration::from_millis(600));
+            let (after, _) = settle(s, &before, CLICK_SETTLE);
             Ok(format!("pressed {arg} · {}", now(&after)))
         }
         "close" => {
@@ -587,10 +592,14 @@ fn click(s: &mut Session, what: &str) -> Result<String, String> {
         .unwrap_or_default();
     let before = front(s);
     call(s, "quick_click", json!({ "window_id": f.id, "index": index }))?;
-    let (after, changed) = settle(s, &before, Duration::from_secs(4));
+    let (after, changed) = settle(s, &before, CLICK_SETTLE);
     let note = if changed { "" } else { " (window title unchanged)" };
     Ok(format!("clicked {index} \"{name}\"{note} · {}", now(&after)))
 }
+
+/// How long a click waits for the window title to change before answering.
+/// Short on purpose: the answer comes fast; `ph state` shows where it landed later.
+const CLICK_SETTLE: Duration = Duration::from_millis(300);
 
 /// What `ph text` last read: (text, x, y) relative to the window it read.
 static READ: Mutex<(i64, Vec<(String, i64, i64)>)> = Mutex::new((0, Vec::new()));
@@ -651,8 +660,8 @@ fn tap(s: &mut Session, what: &str) -> Result<String, String> {
     }
     let (name, x, y) = hit.ok_or(format!("no \"{what}\" on screen; try `ph text`"))?;
     let before = front(s);
-    call(s, "click", json!({ "window_id": f.id, "x": x, "y": y }))?;
-    let (after, _) = settle(s, &before, Duration::from_secs(2));
+    call(s, "click", json!({ "window_id": f.id, "x": x, "y": y, "motion": "instant" }))?;
+    let (after, _) = settle(s, &before, CLICK_SETTLE);
     Ok(format!("tapped \"{name}\" · {}", now(&after)))
 }
 
@@ -695,9 +704,47 @@ fn scroll(s: &mut Session, rest: &[String]) -> Result<String, String> {
 
 #[cfg(windows)]
 mod os {
-    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    use windows::core::PWSTR;
+    use windows::Win32::Foundation::{CloseHandle, RECT};
+    use windows::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+        PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
+    };
     pub fn front_window() -> i64 {
         unsafe { GetForegroundWindow().0 as i64 }
+    }
+    /// (id, program path, title, [left, top, right, bottom]) of the front window.
+    pub fn front_info() -> Option<(i64, String, String, [i64; 4])> {
+        unsafe {
+            let hwnd = GetForegroundWindow();
+            if hwnd.0.is_null() {
+                return None;
+            }
+            let mut buf = [0u16; 512];
+            let n = GetWindowTextW(hwnd, &mut buf).max(0) as usize;
+            let title = String::from_utf16_lossy(&buf[..n]);
+            let mut r = RECT::default();
+            GetWindowRect(hwnd, &mut r).ok()?;
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+            let mut path = [0u16; 1024];
+            let mut len = path.len() as u32;
+            let named = QueryFullProcessImageNameW(
+                process,
+                PROCESS_NAME_WIN32,
+                PWSTR(path.as_mut_ptr()),
+                &mut len,
+            );
+            let _ = CloseHandle(process);
+            named.ok()?;
+            let app = String::from_utf16_lossy(&path[..len as usize]);
+            let rect = [r.left as i64, r.top as i64, r.right as i64, r.bottom as i64];
+            Some((hwnd.0 as i64, app, title, rect))
+        }
     }
 }
 
@@ -705,6 +752,9 @@ mod os {
 mod os {
     pub fn front_window() -> i64 {
         0
+    }
+    pub fn front_info() -> Option<(i64, String, String, [i64; 4])> {
+        None
     }
 }
 

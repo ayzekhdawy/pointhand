@@ -132,8 +132,12 @@ impl Session {
             .and_then(|pattern| pattern.invoke())
             .is_ok();
         if !invoked {
-            // No Invoke (some list items): a real click on the item itself.
-            element.click().map_err(|e| e.to_string())?;
+            // No Invoke (text boxes, some list items): one quick real click on its center.
+            let (x, y) = (
+                (rect.get_left() + rect.get_right()) / 2,
+                (rect.get_top() + rect.get_bottom()) / 2,
+            );
+            self.click(&json!({ "x": x, "y": y, "motion": "instant" }))?;
         }
         Ok(json!({ "index": index, "how": if invoked { "invoke" } else { "mouse" } }))
     }
