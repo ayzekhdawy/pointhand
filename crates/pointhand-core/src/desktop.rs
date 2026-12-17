@@ -43,6 +43,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 mod background;
 mod elements;
+mod ocr;
 mod quick;
 mod windows_ops;
 

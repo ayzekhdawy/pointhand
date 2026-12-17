@@ -27,6 +27,8 @@ pub fn canonical(word: &str) -> &'static str {
         "windows" | "pencereler" => "windows",
         "see" | "gor" | "gör" | "look" => "see",
         "read" | "oku" => "read",
+        "text" | "yazi" | "yazı" | "ocr" => "text",
+        "tap" | "dokun" => "tap",
         "open" | "ac" | "aç" | "launch" => "open",
         "go" | "git" | "url" => "go",
         "focus" | "one" | "öne" => "focus",
@@ -356,6 +358,8 @@ fn act(s: &mut Session, cmd: &str, rest: &[String]) -> Result<String, String> {
         "windows" => windows(s),
         "see" => see(s, &arg),
         "read" => read(s),
+        "text" => text(s, &arg),
+        "tap" => tap(s, &arg),
         "open" => open(s, &arg),
         "go" => go(s, &arg),
         "focus" => focus(s, &arg),
@@ -586,6 +590,70 @@ fn click(s: &mut Session, what: &str) -> Result<String, String> {
     let (after, changed) = settle(s, &before, Duration::from_secs(4));
     let note = if changed { "" } else { " (window title unchanged)" };
     Ok(format!("clicked {index} \"{name}\"{note} · {}", now(&after)))
+}
+
+/// What `ph text` last read: (text, x, y) relative to the window it read.
+static READ: Mutex<(i64, Vec<(String, i64, i64)>)> = Mutex::new((0, Vec::new()));
+
+/// Words the window shows, read from its pixels on this PC (for videos, pictures,
+/// anything `ph see` cannot name). Numbered for `ph tap`.
+fn text(s: &mut Session, filter: &str) -> Result<String, String> {
+    let f = front(s).ok_or("nothing in front")?;
+    let got = call(s, "read_text", json!({ "window_id": f.id }))?;
+    let lines: Vec<(String, i64, i64)> = got["lines"]
+        .as_array()
+        .map(|rows| {
+            rows.iter()
+                .map(|r| {
+                    let n = |k: &str| r[k].as_i64().unwrap_or(0);
+                    (r["text"].as_str().unwrap_or("").to_string(), n("x"), n("y"))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let needle = filter.to_lowercase();
+    let rows: Vec<String> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| needle.is_empty() || l.0.to_lowercase().contains(&needle))
+        .take(60)
+        .map(|(i, l)| format!("{} \"{}\"", i + 1, l.0.chars().take(90).collect::<String>()))
+        .collect();
+    *READ.lock().unwrap() = (f.id, lines);
+    Ok(format!(
+        "{} · {} lines read in {}ms (tap with `ph tap <number>`)\n{}",
+        now(&Some(f)),
+        rows.len(),
+        got["ms"].as_u64().unwrap_or(0),
+        rows.join("\n")
+    ))
+}
+
+/// Clicks a line `ph text` read, by number or by its words (reads again if needed).
+fn tap(s: &mut Session, what: &str) -> Result<String, String> {
+    let f = front(s).ok_or("nothing in front")?;
+    let find = |read: &(i64, Vec<(String, i64, i64)>)| -> Option<(String, i64, i64)> {
+        if read.0 != f.id {
+            return None;
+        }
+        match what.trim().parse::<usize>() {
+            Ok(n) => read.1.get(n.wrapping_sub(1)).cloned(),
+            Err(_) => {
+                let needle = what.to_lowercase();
+                read.1.iter().find(|l| l.0.to_lowercase().contains(&needle)).cloned()
+            }
+        }
+    };
+    let mut hit = find(&READ.lock().unwrap());
+    if hit.is_none() && what.trim().parse::<usize>().is_err() {
+        text(s, "")?;
+        hit = find(&READ.lock().unwrap());
+    }
+    let (name, x, y) = hit.ok_or(format!("no \"{what}\" on screen; try `ph text`"))?;
+    let before = front(s);
+    call(s, "click", json!({ "window_id": f.id, "x": x, "y": y }))?;
+    let (after, _) = settle(s, &before, Duration::from_secs(2));
+    Ok(format!("tapped \"{name}\" · {}", now(&after)))
 }
 
 /// The number to click now for the item `ph see` showed as `n`.

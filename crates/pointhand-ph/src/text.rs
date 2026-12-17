@@ -8,6 +8,8 @@ LOOK
   ph state                 what is in front, open windows, running motion
   ph windows               all windows
   ph see [text]            clickable things in the front window, numbered; with text, only matches
+  ph text [words]          words the window shows, read from its picture on this PC (videos, images); numbered
+  ph tap <number|words>    click a line `ph text` read
   ph read                  text of the front window (short)
 
 ACT

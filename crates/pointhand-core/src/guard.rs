@@ -34,6 +34,7 @@ impl InputLock {
             | "guard_status"
             | "find_elements"
             | "quick_items"
+            | "read_text"
             | "get_element"
             | "wait_for"
             | "ping"
