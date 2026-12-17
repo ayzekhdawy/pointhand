@@ -436,6 +436,8 @@ pub fn dispatch(session: &mut Session, method: &str, params: &Value) -> Result<V
         "set_value" => session.set_value(params),
         "perform_secondary_action" => session.secondary(params),
         "find_elements" => session.find_elements(params),
+        "quick_items" => session.quick_items(params),
+        "quick_click" => session.quick_click(params),
         "get_element" => session.get_element(params),
         "annotate" => annotate(session, params),
         "fs_list" => system::fs_list(params),

@@ -387,7 +387,7 @@ fn act(s: &mut Session, cmd: &str, rest: &[String]) -> Result<String, String> {
                 .find(|i| matches!(i.role.as_str(), "Button" | "Hyperlink") && name_matches(&i.name, &arg))
                 .ok_or("not there yet")?;
             let (index, name) = (hit.index, hit.name.clone());
-            call(s, "click", json!({ "window_id": f.id, "element_index": index }))?;
+            call(s, "quick_click", json!({ "window_id": f.id, "index": index }))?;
             Ok(format!("clicked \"{name}\""))
         }
         _ => Err("unknown command".into()),
@@ -445,53 +445,23 @@ pub fn parse_item(line: &str) -> Option<Item> {
     Some(Item { index, role: role.to_string(), name })
 }
 
-const CLICKABLE: [&str; 9] = [
-    "Hyperlink", "Button", "MenuItem", "TabItem", "ListItem", "CheckBox", "RadioButton", "Edit", "ComboBox",
-];
-
 /// The front window's clickable items with names (scanned now).
 fn items(s: &mut Session) -> Result<(Front, Vec<Item>), String> {
     let f = front(s).ok_or("nothing in front")?;
-    let state = call(
-        s,
-        "get_window_state",
-        json!({ "window_id": f.id, "include_screenshot": false, "include_text": true }),
-    )?;
-    let tree = state["accessibility"]["tree"].as_str().unwrap_or("");
-    Ok((f, page_first(tree)))
-}
-
-fn indent(line: &str) -> usize {
-    line.len() - line.trim_start().len()
-}
-
-/// Clickable named items; those inside a web page (under a Document) come
-/// first, so a browser's own buttons do not crowd the page out.
-pub fn page_first(tree: &str) -> Vec<Item> {
-    let mut page = Vec::new();
-    let mut other = Vec::new();
-    let mut doc: Option<usize> = None;
-    for raw in tree.lines() {
-        let Some(item) = parse_item(raw) else { continue };
-        let depth = indent(raw);
-        if doc.is_some_and(|d| depth <= d) {
-            doc = None;
-        }
-        if item.role == "Document" && doc.is_none() {
-            doc = Some(depth);
-            continue;
-        }
-        if item.name.is_empty() || !CLICKABLE.contains(&item.role.as_str()) {
-            continue;
-        }
-        if doc.is_some() {
-            page.push(item);
-        } else {
-            other.push(item);
-        }
-    }
-    page.extend(other);
-    page
+    let got = call(s, "quick_items", json!({ "window_id": f.id }))?;
+    let list = got["items"]
+        .as_array()
+        .map(|rows| {
+            rows.iter()
+                .map(|r| Item {
+                    index: r["index"].as_i64().unwrap_or(-1),
+                    role: r["role"].as_str().unwrap_or("").to_string(),
+                    name: r["name"].as_str().unwrap_or("").to_string(),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok((f, list))
 }
 
 /// What `ph see` last showed: number -> name. A page can shift between `see`
@@ -612,7 +582,7 @@ fn click(s: &mut Session, what: &str) -> Result<String, String> {
         .map(|i| i.name.chars().take(60).collect::<String>())
         .unwrap_or_default();
     let before = front(s);
-    call(s, "click", json!({ "window_id": f.id, "element_index": index }))?;
+    call(s, "quick_click", json!({ "window_id": f.id, "index": index }))?;
     let (after, changed) = settle(s, &before, Duration::from_secs(4));
     let note = if changed { "" } else { " (window title unchanged)" };
     Ok(format!("clicked {index} \"{name}\"{note} · {}", now(&after)))
@@ -717,13 +687,6 @@ mod tests {
         assert!(name_matches("Reklamı atla", "Atla|Reklamı atla"));
         assert!(name_matches("Skip Ad", "skip"));
         assert!(!name_matches("Gezinmeyi atla", "Atla|Reklamı atla"));
-    }
-
-    #[test]
-    fn page_items_come_first() {
-        let tree = "[1] Window \"Chrome\"\n  [2] Button \"Geri\"\n  [3] Document \"YouTube\"\n    [4] Hyperlink \"Video\"\n  [5] Button \"Menü\"";
-        let names: Vec<String> = page_first(tree).into_iter().map(|i| i.name).collect();
-        assert_eq!(names, vec!["Video", "Geri", "Menü"]);
     }
 
     #[test]

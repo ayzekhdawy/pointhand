@@ -33,6 +33,7 @@ impl InputLock {
             | "overlay_status"
             | "guard_status"
             | "find_elements"
+            | "quick_items"
             | "get_element"
             | "wait_for"
             | "ping"
