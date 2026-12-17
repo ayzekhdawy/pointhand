@@ -5,7 +5,9 @@
 //! "<title>"`, or `fail <ms>ms · <why>`. The AI reads the result instead of
 //! taking a screenshot.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use pointhand_core::Session;
@@ -38,6 +40,8 @@ pub fn canonical(word: &str) -> &'static str {
         "stop" | "dur" | "durdur" => "stop",
         "say" | "soyle" | "söyle" | "speak" => "say",
         "do" | "yap" => "do",
+        "when" | "olunca" | "cikinca" | "çıkınca" => "when",
+        "_clickif" => "_clickif",
         _ => "",
     }
 }
@@ -47,6 +51,8 @@ fn instant(cmd: &str, rest: &[String]) -> Option<String> {
     let t = Instant::now();
     let r = match cmd {
         "stop" => {
+            let watched = WATCH.fetch_add(1, Ordering::SeqCst);
+            let _ = watched;
             let moved = motion::stop();
             let spoke = speech::stop();
             Ok(match (moved, spoke) {
@@ -132,6 +138,9 @@ fn one(args: Vec<String>, jobs: &Sender<Job>) -> String {
     if let Some(answer) = instant(cmd, &args[1..]) {
         return answer;
     }
+    if cmd == "when" {
+        return watch(&args[1..], jobs.clone());
+    }
     let (reply, answer) = channel();
     if jobs.send(Job { args, reply }).is_err() {
         return "fail · the desktop worker stopped\n".into();
@@ -139,6 +148,65 @@ fn one(args: Vec<String>, jobs: &Sender<Job>) -> String {
     answer
         .recv_timeout(Duration::from_secs(40))
         .unwrap_or_else(|_| "fail · timed out\n".into())
+}
+
+/// Each watch has a number; `ph stop` or a newer watch ends older ones.
+static WATCH: AtomicU64 = AtomicU64::new(0);
+static WATCH_NOTE: Mutex<String> = Mutex::new(String::new());
+
+/// `ph when "Atla|Reklamı atla|Skip" click [seconds]`: the core keeps looking
+/// and clicks the first item whose name is, or starts with, one of the words
+/// the moment it appears. Returns at once.
+fn watch(rest: &[String], jobs: Sender<Job>) -> String {
+    let t = Instant::now();
+    let mut words: Vec<String> = rest.to_vec();
+    let mut secs = 60u64;
+    if let Some(last) = words.last() {
+        if let Ok(n) = last.parse::<u64>() {
+            secs = n.clamp(1, 600);
+            words.pop();
+        }
+    }
+    if words.last().is_some_and(|w| matches!(w.to_lowercase().as_str(), "click" | "tikla" | "tıkla")) {
+        words.pop();
+    }
+    let target = words.join(" ");
+    if target.trim().is_empty() {
+        return line(t, Err("when what? `ph when \"Atla|Skip\" click`".into()));
+    }
+    let id = WATCH.fetch_add(1, Ordering::SeqCst) + 1;
+    *WATCH_NOTE.lock().unwrap() = format!("watching for \"{target}\"");
+    let shown = target.clone();
+    std::thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(secs);
+        while Instant::now() < deadline && WATCH.load(Ordering::SeqCst) == id {
+            let (reply, answer) = channel();
+            let job = Job { args: vec!["_clickif".into(), target.clone()], reply };
+            if jobs.send(job).is_err() {
+                return;
+            }
+            let got = answer.recv_timeout(Duration::from_secs(20)).unwrap_or_default();
+            if got.starts_with("ok") {
+                *WATCH_NOTE.lock().unwrap() = format!("watch done: {}", got.trim());
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(400));
+        }
+        if WATCH.load(Ordering::SeqCst) == id {
+            *WATCH_NOTE.lock().unwrap() = format!("watch ended: \"{target}\" did not appear");
+        }
+    });
+    line(t, Ok(format!("watching for \"{shown}\" up to {secs}s; clicks it when it appears · `ph stop` cancels")))
+}
+
+/// Whether `name` is one of the `|`-separated words, or starts with one.
+pub fn name_matches(name: &str, words: &str) -> bool {
+    let name = name.trim().to_lowercase();
+    words
+        .split('|')
+        .map(|w| w.trim().to_lowercase())
+        .filter(|w| !w.is_empty())
+        .any(|w| name == w || name.starts_with(&format!("{w} ")))
 }
 
 /// The desktop worker: owns the session; runs one command at a time.
@@ -287,6 +355,16 @@ fn act(s: &mut Session, cmd: &str, rest: &[String]) -> Result<String, String> {
             Ok(format!("closed {} · {}", f.app, now(&after)))
         }
         "scroll" => scroll(s, rest),
+        "_clickif" => {
+            let (f, list) = items(s)?;
+            let hit = list
+                .iter()
+                .find(|i| matches!(i.role.as_str(), "Button" | "Hyperlink") && name_matches(&i.name, &arg))
+                .ok_or("not there yet")?;
+            let (index, name) = (hit.index, hit.name.clone());
+            call(s, "click", json!({ "window_id": f.id, "element_index": index }))?;
+            Ok(format!("clicked \"{name}\""))
+        }
         _ => Err("unknown command".into()),
     }
 }
@@ -297,7 +375,9 @@ fn state(s: &mut Session) -> Result<String, String> {
         .as_array()
         .map(|a| a.iter().filter(|w| !w["title"].as_str().unwrap_or("").is_empty()).count())
         .unwrap_or(0);
-    Ok(format!("{} · {count} windows open · {}", now(&f), motion::status()))
+    let watch = WATCH_NOTE.lock().unwrap().clone();
+    let watch = if watch.is_empty() { String::new() } else { format!(" · {watch}") };
+    Ok(format!("{} · {count} windows open · {}{watch}", now(&f), motion::status()))
 }
 
 fn windows(s: &mut Session) -> Result<String, String> {
@@ -353,12 +433,40 @@ fn items(s: &mut Session) -> Result<(Front, Vec<Item>), String> {
         json!({ "window_id": f.id, "include_screenshot": false, "include_text": true }),
     )?;
     let tree = state["accessibility"]["tree"].as_str().unwrap_or("");
-    let list = tree
-        .lines()
-        .filter_map(parse_item)
-        .filter(|i| !i.name.is_empty() && CLICKABLE.contains(&i.role.as_str()))
-        .collect();
-    Ok((f, list))
+    Ok((f, page_first(tree)))
+}
+
+fn indent(line: &str) -> usize {
+    line.len() - line.trim_start().len()
+}
+
+/// Clickable named items; those inside a web page (under a Document) come
+/// first, so a browser's own buttons do not crowd the page out.
+pub fn page_first(tree: &str) -> Vec<Item> {
+    let mut page = Vec::new();
+    let mut other = Vec::new();
+    let mut doc: Option<usize> = None;
+    for raw in tree.lines() {
+        let Some(item) = parse_item(raw) else { continue };
+        let depth = indent(raw);
+        if doc.is_some_and(|d| depth <= d) {
+            doc = None;
+        }
+        if item.role == "Document" && doc.is_none() {
+            doc = Some(depth);
+            continue;
+        }
+        if item.name.is_empty() || !CLICKABLE.contains(&item.role.as_str()) {
+            continue;
+        }
+        if doc.is_some() {
+            page.push(item);
+        } else {
+            other.push(item);
+        }
+    }
+    page.extend(other);
+    page
 }
 
 fn see(s: &mut Session, filter: &str) -> Result<String, String> {
@@ -547,6 +655,21 @@ mod tests {
         let j = parse_item("[3] Pane").unwrap();
         assert_eq!((j.index, j.name.as_str()), (3, ""));
         assert!(parse_item("no index").is_none());
+    }
+
+    #[test]
+    fn watch_words_match_whole_names() {
+        assert!(name_matches("Atla", "Atla|Reklamı atla"));
+        assert!(name_matches("Reklamı atla", "Atla|Reklamı atla"));
+        assert!(name_matches("Skip Ad", "skip"));
+        assert!(!name_matches("Gezinmeyi atla", "Atla|Reklamı atla"));
+    }
+
+    #[test]
+    fn page_items_come_first() {
+        let tree = "[1] Window \"Chrome\"\n  [2] Button \"Geri\"\n  [3] Document \"YouTube\"\n    [4] Hyperlink \"Video\"\n  [5] Button \"Menü\"";
+        let names: Vec<String> = page_first(tree).into_iter().map(|i| i.name).collect();
+        assert_eq!(names, vec!["Video", "Geri", "Menü"]);
     }
 
     #[test]

@@ -24,6 +24,9 @@ MOTION (keeps going until changed or stopped; the user's own mouse also stops it
   ph faster | ph slower       one speed step
   ph stop                     stop motion and speech at once
 
+WAIT AND ACT (the core watches; you do not need to check again)
+  ph when \"Atla|Reklamı atla|Skip\" click [seconds]   click it the moment it appears (default 60 s)
+
 VOICE
   ph say <text>            speak aloud (Turkish voice), returns at once
 
@@ -31,5 +34,5 @@ MANY STEPS IN ONE CALL (fast: no model turn between steps)
   ph do \"open chrome; go youtube.com; scroll down 3\"
 
 Aliases: durum=state, ac/aç=open, git=go, tikla/tıkla=click, yaz=type, tus/tuş=key,
-kaydir/kaydır=scroll, hizli/hızlı=faster, yavas/yavaş=slower, dur=stop, soyle/söyle=say, gor/gör=see
+kaydir/kaydır=scroll, hizli/hızlı=faster, yavas/yavaş=slower, dur=stop, soyle/söyle=say, gor/gör=see, olunca=when
 ";
