@@ -52,9 +52,16 @@ pub fn say(text: &str) -> Result<String, String> {
     let turn = TURN.load(Ordering::SeqCst);
     let n = text.chars().count();
     std::thread::spawn(move || {
-        let dir = exe.parent().and_then(|p| p.parent()).map(|p| p.join("tmp")).unwrap_or_else(std::env::temp_dir);
+        let dir = exe
+            .parent()
+            .and_then(|p| p.parent())
+            .map(|p| p.join("tmp"))
+            .unwrap_or_else(std::env::temp_dir);
         let _ = std::fs::create_dir_all(&dir);
-        let wav = dir.join(format!("say-{}.wav", std::process::id() as u64 ^ rand_ish()));
+        let wav = dir.join(format!(
+            "say-{}.wav",
+            std::process::id() as u64 ^ rand_ish()
+        ));
         if render(&exe, &voice, &text, &wav).is_ok() {
             let _line = LINE.lock().unwrap();
             if TURN.load(Ordering::SeqCst) == turn {
@@ -94,7 +101,10 @@ fn render(exe: &PathBuf, voice: &PathBuf, text: &str, wav: &PathBuf) -> Result<(
         let _ = stdin.write_all(format!("{text}\n").as_bytes());
     }
     let status = child.wait().map_err(|e| e.to_string())?;
-    status.success().then_some(()).ok_or_else(|| "piper failed".into())
+    status
+        .success()
+        .then_some(())
+        .ok_or_else(|| "piper failed".into())
 }
 
 /// Silences speech now and drops what was queued.
@@ -117,7 +127,11 @@ mod os {
             .chain(std::iter::once(0))
             .collect();
         unsafe {
-            let _ = PlaySoundW(PCWSTR(wide.as_ptr()), None, SND_FILENAME | SND_SYNC | SND_NODEFAULT);
+            let _ = PlaySoundW(
+                PCWSTR(wide.as_ptr()),
+                None,
+                SND_FILENAME | SND_SYNC | SND_NODEFAULT,
+            );
         }
     }
 

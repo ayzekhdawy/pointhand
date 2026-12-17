@@ -29,7 +29,12 @@ fn main() {
         Some("serve") => serve::run(),
         Some("setup") | Some("kur") => setup::run(&args[1..]),
         Some("version") | Some("--version") | Some("-V") | Some("surum") | Some("sürüm") => {
-            println!("ph {} · build {} · {}", env!("CARGO_PKG_VERSION"), client::build_id(), client::core_status());
+            println!(
+                "ph {} · build {} · {}",
+                env!("CARGO_PKG_VERSION"),
+                client::build_id(),
+                client::core_status()
+            );
             0
         }
         None | Some("help") | Some("yardım") | Some("yardim") | Some("--help") | Some("-h") => {

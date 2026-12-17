@@ -35,7 +35,9 @@ impl Session {
             let text = line.Text().map(|t| t.to_string()).unwrap_or_default();
             let (mut l, mut t, mut r, mut b) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
             for word in line.Words().map_err(|e| e.to_string())? {
-                let Ok(rect) = word.BoundingRect() else { continue };
+                let Ok(rect) = word.BoundingRect() else {
+                    continue;
+                };
                 l = l.min(rect.X);
                 t = t.min(rect.Y);
                 r = r.max(rect.X + rect.Width);
@@ -70,7 +72,9 @@ fn engine() -> Result<OcrEngine, String> {
         return Ok(engine);
     }
     for tag in ["tr-TR", "en-US"] {
-        let Ok(language) = Language::CreateLanguage(&tag.into()) else { continue };
+        let Ok(language) = Language::CreateLanguage(&tag.into()) else {
+            continue;
+        };
         if let Ok(engine) = OcrEngine::TryCreateFromLanguage(&language) {
             return Ok(engine);
         }
@@ -80,7 +84,7 @@ fn engine() -> Result<OcrEngine, String> {
 
 fn to_bitmap(rgba: &[u8], width: u32, height: u32) -> Result<SoftwareBitmap, String> {
     let mut bgra = rgba.to_vec();
-    for px in bgra.chunks_exact_mut(4) {
+    for px in bgra.as_chunks_mut::<4>().0 {
         px.swap(0, 2);
     }
     let writer = DataWriter::new().map_err(|e| e.to_string())?;

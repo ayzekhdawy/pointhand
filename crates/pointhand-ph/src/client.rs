@@ -40,7 +40,9 @@ pub fn build_id() -> String {
 
 /// The address file: "address token build" on the first line, the core's exe path on the second.
 pub fn address_text() -> String {
-    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
+    let exe = std::env::current_exe()
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
     format!("{}\n{exe}", build_id())
 }
 
@@ -185,7 +187,10 @@ fn ask(args: &[String]) -> Result<Vec<String>, String> {
         .map_err(|_| "could not reach the PointHand core".to_string())?;
     // the core answers every command within 45 s; past that it is gone
     let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
-    let lines: Vec<String> = BufReader::new(stream).lines().map_while(Result::ok).collect();
+    let lines: Vec<String> = BufReader::new(stream)
+        .lines()
+        .map_while(Result::ok)
+        .collect();
     if lines.is_empty() {
         return Err("the PointHand core gave no answer; run the command again".into());
     }
@@ -198,12 +203,16 @@ mod tests {
 
     #[test]
     fn answers_turn_into_json() {
-        let lines = vec!["ok 12ms · now: notepad.exe \"x\" · 2 items".to_string(), "1 Button \"Kaydet\"".to_string()];
+        let lines = vec![
+            "ok 12ms · now: notepad.exe \"x\" · 2 items".to_string(),
+            "1 Button \"Kaydet\"".to_string(),
+        ];
         let v: serde_json::Value = serde_json::from_str(&as_json(&lines)).unwrap();
         assert_eq!(v["ok"], true);
         assert_eq!(v["ms"], 12);
         assert_eq!(v["lines"][0], "1 Button \"Kaydet\"");
-        let bad: serde_json::Value = serde_json::from_str(&as_json(&["fail 3ms · no".to_string()])).unwrap();
+        let bad: serde_json::Value =
+            serde_json::from_str(&as_json(&["fail 3ms · no".to_string()])).unwrap();
         assert_eq!(bad["ok"], false);
         assert_eq!(bad["say"], "no");
     }

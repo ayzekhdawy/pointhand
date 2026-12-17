@@ -37,7 +37,11 @@ pub fn apply(current: &str, remove: bool) -> String {
     let without = match (current.find(START), current.find(END)) {
         (Some(a), Some(b)) if b > a => {
             let tail = &current[b + END.len()..];
-            format!("{}{}", &current[..a], tail.strip_prefix('\n').unwrap_or(tail))
+            format!(
+                "{}{}",
+                &current[..a],
+                tail.strip_prefix('\n').unwrap_or(tail)
+            )
         }
         _ => current.to_string(),
     };
@@ -53,10 +57,16 @@ pub fn apply(current: &str, remove: bool) -> String {
 }
 
 pub fn run(args: &[String]) -> i32 {
-    let tool = args.iter().find(|a| !a.starts_with("--")).cloned().unwrap_or_default();
+    let tool = args
+        .iter()
+        .find(|a| !a.starts_with("--"))
+        .cloned()
+        .unwrap_or_default();
     let yes = args.iter().any(|a| a == "--yes");
     let remove = args.iter().any(|a| a == "--remove");
-    let home = std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default();
+    let home = std::env::var_os("USERPROFILE")
+        .map(PathBuf::from)
+        .unwrap_or_default();
     let cwd = std::env::current_dir().unwrap_or_default();
     let Some(file) = target(&tool, &home, &cwd) else {
         println!("fail · say which tool: ph setup claude|codex|gemini|cursor [--yes] [--remove]");
@@ -65,11 +75,23 @@ pub fn run(args: &[String]) -> i32 {
     let current = std::fs::read_to_string(&file).unwrap_or_default();
     let next = apply(&current, remove);
     if next == current {
-        println!("ok · {} already {}", file.display(), if remove { "has no ph note" } else { "has the ph note" });
+        println!(
+            "ok · {} already {}",
+            file.display(),
+            if remove {
+                "has no ph note"
+            } else {
+                "has the ph note"
+            }
+        );
         return 0;
     }
     if !yes {
-        let what = if remove { "remove the ph note from" } else { "add this to the end of" };
+        let what = if remove {
+            "remove the ph note from"
+        } else {
+            "add this to the end of"
+        };
         println!("ok · would {what} {}:", file.display());
         if !remove {
             print!("{}", block());
@@ -85,7 +107,15 @@ pub fn run(args: &[String]) -> i32 {
     }
     match std::fs::write(&file, next) {
         Ok(()) => {
-            println!("ok · {} {}", if remove { "removed the ph note from" } else { "added the ph note to" }, file.display());
+            println!(
+                "ok · {} {}",
+                if remove {
+                    "removed the ph note from"
+                } else {
+                    "added the ph note to"
+                },
+                file.display()
+            );
             0
         }
         Err(e) => {
@@ -113,7 +143,9 @@ mod tests {
     #[test]
     fn knows_each_tool() {
         let (h, c) = (Path::new("H"), Path::new("C"));
-        assert!(target("claude", h, c).unwrap().ends_with(".claude/CLAUDE.md"));
+        assert!(target("claude", h, c)
+            .unwrap()
+            .ends_with(".claude/CLAUDE.md"));
         assert!(target("codex", h, c).unwrap().ends_with(".codex/AGENTS.md"));
         assert!(target("cursor", h, c).unwrap().starts_with("C"));
         assert!(target("vim", h, c).is_none());

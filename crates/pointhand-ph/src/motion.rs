@@ -82,7 +82,9 @@ pub fn step(delta: i32) -> Result<String, String> {
 /// Stops any motion. Returns what was stopped.
 pub fn stop() -> Option<String> {
     let mut st = STATE.lock().unwrap();
-    st.scroll.take().map(|s| format!("stopped {}", describe(&s)))
+    st.scroll
+        .take()
+        .map(|s| format!("stopped {}", describe(&s)))
 }
 
 /// What is moving now, or why the last motion ended.
@@ -113,7 +115,8 @@ pub fn run() {
         }
         // Only a real (physical) mouse move ends it, not one a page or
         // another program made.
-        let touched = u128::from(pointhand_core::physical_idle_ms()) < s.since.elapsed().as_millis();
+        let touched =
+            u128::from(pointhand_core::physical_idle_ms()) < s.since.elapsed().as_millis();
         let (x, y) = os::pointer();
         if touched && ((x - s.anchor.0).abs() > HAND_PX || (y - s.anchor.1).abs() > HAND_PX) {
             end(&mut st, "the user moved the mouse");
@@ -127,11 +130,11 @@ pub fn run() {
 
 #[cfg(windows)]
 mod os {
+    use windows::Win32::Foundation::HWND;
     use windows::Win32::Foundation::POINT;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_WHEEL, MOUSEINPUT,
     };
-    use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
         GetCursorPos, GetForegroundWindow, GetWindowThreadProcessId, SetCursorPos,
     };

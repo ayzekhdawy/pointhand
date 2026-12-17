@@ -63,9 +63,17 @@ pub fn run() -> i32 {
             return 1;
         }
     };
-    let addr = listener.local_addr().map(|a| a.to_string()).unwrap_or_default();
+    let addr = listener
+        .local_addr()
+        .map(|a| a.to_string())
+        .unwrap_or_default();
     let secret = token();
-    if std::fs::write(address_file(), format!("{addr} {secret} {}", crate::client::address_text())).is_err() {
+    if std::fs::write(
+        address_file(),
+        format!("{addr} {secret} {}", crate::client::address_text()),
+    )
+    .is_err()
+    {
         return 1;
     }
 
@@ -101,7 +109,11 @@ fn handle(stream: TcpStream, secret: &str, jobs: Sender<Job>) {
     let args: Vec<String> = request
         .get("args")
         .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default();
     let answer = commands::handle(args, &jobs);
     let _ = out.write_all(answer.as_bytes());

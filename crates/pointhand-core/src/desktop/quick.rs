@@ -35,20 +35,32 @@ impl Session {
         let started = std::time::Instant::now();
         let a = &self.automation;
         let root = a
-            .element_from_handle(Handle::from(HWND(window_id as isize as *mut std::ffi::c_void)))
+            .element_from_handle(Handle::from(HWND(
+                window_id as isize as *mut std::ffi::c_void,
+            )))
             .map_err(|e| e.to_string())?;
         let mut condition = None;
         for role in ROLES {
             let one = a
-                .create_property_condition(UIProperty::ControlType, Variant::from(role as i32), None)
+                .create_property_condition(
+                    UIProperty::ControlType,
+                    Variant::from(role as i32),
+                    None,
+                )
                 .map_err(|e| e.to_string())?;
             condition = Some(match condition {
                 None => one,
-                Some(rest) => a.create_or_condition(rest, one).map_err(|e| e.to_string())?,
+                Some(rest) => a
+                    .create_or_condition(rest, one)
+                    .map_err(|e| e.to_string())?,
             });
         }
         let request = a.create_cache_request().map_err(|e| e.to_string())?;
-        for property in [UIProperty::Name, UIProperty::ControlType, UIProperty::BoundingRectangle] {
+        for property in [
+            UIProperty::Name,
+            UIProperty::ControlType,
+            UIProperty::BoundingRectangle,
+        ] {
             request.add_property(property).map_err(|e| e.to_string())?;
         }
         let condition = condition.expect("roles");
@@ -61,7 +73,9 @@ impl Session {
             )
             .and_then(|doc| root.find_first(TreeScope::Descendants, &doc))
             .ok();
-        let page_box = document.as_ref().and_then(|d| d.get_bounding_rectangle().ok());
+        let page_box = document
+            .as_ref()
+            .and_then(|d| d.get_bounding_rectangle().ok());
         let mut found = Vec::new();
         if let Some(doc) = &document {
             found.extend(
@@ -81,7 +95,9 @@ impl Session {
         let mut kept: Vec<UIElement> = Vec::new();
         for (element, in_page) in found {
             let name = element.get_cached_name().unwrap_or_default();
-            let Ok(rect) = element.get_cached_bounding_rectangle() else { continue };
+            let Ok(rect) = element.get_cached_bounding_rectangle() else {
+                continue;
+            };
             if name.trim().is_empty() || rect.get_width() <= 0 || rect.get_height() <= 0 {
                 continue;
             }
@@ -108,7 +124,9 @@ impl Session {
         }
         self.quick = kept;
         self.quick_hwnd = window_id as isize;
-        Ok(json!({ "window_id": window_id, "items": items, "ms": started.elapsed().as_millis() as u64 }))
+        Ok(
+            json!({ "window_id": window_id, "items": items, "ms": started.elapsed().as_millis() as u64 }),
+        )
     }
 
     /// `{window_id, index}`: invokes the item `quick_items` returned, without moving the mouse.
@@ -119,9 +137,14 @@ impl Session {
         if window_id as isize != self.quick_hwnd {
             return Err("list belongs to another window; look again".into());
         }
-        let index = params.get("index").and_then(|v| v.as_u64()).ok_or("missing index")? as usize;
+        let index = params
+            .get("index")
+            .and_then(|v| v.as_u64())
+            .ok_or("missing index")? as usize;
         let element = self.quick.get(index).ok_or("no such item; look again")?;
-        let rect = element.get_bounding_rectangle().map_err(|_| "the item is gone; look again")?;
+        let rect = element
+            .get_bounding_rectangle()
+            .map_err(|_| "the item is gone; look again")?;
         crate::overlay::signal(
             (rect.get_left() + rect.get_right()) / 2,
             (rect.get_top() + rect.get_bottom()) / 2,

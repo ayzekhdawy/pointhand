@@ -158,14 +158,17 @@ fn one(args: Vec<String>, jobs: &Sender<Job>) -> String {
     if jobs.send(Job { args, reply }).is_err() {
         return "fail · the desktop worker stopped\n".into();
     }
-    answer.recv_timeout(Duration::from_secs(45)).unwrap_or_else(|_| {
-        // the worker is stuck inside Windows; only a fresh core gets it back
-        std::thread::spawn(|| {
-            std::thread::sleep(Duration::from_millis(200));
-            std::process::exit(3);
-        });
-        "fail · the desktop core was stuck for 45 s and restarts now; run the command again\n".into()
-    })
+    answer
+        .recv_timeout(Duration::from_secs(45))
+        .unwrap_or_else(|_| {
+            // the worker is stuck inside Windows; only a fresh core gets it back
+            std::thread::spawn(|| {
+                std::thread::sleep(Duration::from_millis(200));
+                std::process::exit(3);
+            });
+            "fail · the desktop core was stuck for 45 s and restarts now; run the command again\n"
+                .into()
+        })
 }
 
 /// Each watch has a number; `ph stop` or a newer watch ends older ones.
@@ -189,7 +192,12 @@ fn live(rest: &[String]) -> Result<String, String> {
         Some(other) => return Err(format!("live on or live off, not {other:?}")),
     };
     LIVE.store(on, Ordering::Relaxed);
-    Ok(if on { "frame stays lit" } else { "frame only while acting" }.into())
+    Ok(if on {
+        "frame stays lit"
+    } else {
+        "frame only while acting"
+    }
+    .into())
 }
 
 static WATCH: AtomicU64 = AtomicU64::new(0);
@@ -208,7 +216,10 @@ fn watch(rest: &[String], jobs: Sender<Job>) -> String {
             words.pop();
         }
     }
-    if words.last().is_some_and(|w| matches!(w.to_lowercase().as_str(), "click" | "tikla" | "tıkla")) {
+    if words
+        .last()
+        .is_some_and(|w| matches!(w.to_lowercase().as_str(), "click" | "tikla" | "tıkla"))
+    {
         words.pop();
     }
     let target = words.join(" ");
@@ -222,11 +233,16 @@ fn watch(rest: &[String], jobs: Sender<Job>) -> String {
         let deadline = Instant::now() + Duration::from_secs(secs);
         while Instant::now() < deadline && WATCH.load(Ordering::SeqCst) == id {
             let (reply, answer) = channel();
-            let job = Job { args: vec!["_clickif".into(), target.clone()], reply };
+            let job = Job {
+                args: vec!["_clickif".into(), target.clone()],
+                reply,
+            };
             if jobs.send(job).is_err() {
                 return;
             }
-            let got = answer.recv_timeout(Duration::from_secs(20)).unwrap_or_default();
+            let got = answer
+                .recv_timeout(Duration::from_secs(20))
+                .unwrap_or_default();
             if got.starts_with("ok") {
                 *WATCH_NOTE.lock().unwrap() = format!("watch done: {}", got.trim());
                 return;
@@ -237,7 +253,12 @@ fn watch(rest: &[String], jobs: Sender<Job>) -> String {
             *WATCH_NOTE.lock().unwrap() = format!("watch ended: \"{target}\" did not appear");
         }
     });
-    line(t, Ok(format!("watching for \"{shown}\" up to {secs}s; clicks it when it appears · `ph stop` cancels")))
+    line(
+        t,
+        Ok(format!(
+            "watching for \"{shown}\" up to {secs}s; clicks it when it appears · `ph stop` cancels"
+        )),
+    )
 }
 
 /// Whether `name` is one of the `|`-separated words, or starts with one.
@@ -271,7 +292,9 @@ pub fn worker(queue: Receiver<Job>) {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             act(&mut session, cmd, &job.args[1..])
         }))
-        .unwrap_or_else(|_| Err("ph hit an internal error on this command; the core keeps running".into()));
+        .unwrap_or_else(|_| {
+            Err("ph hit an internal error on this command; the core keeps running".into())
+        });
         let _ = job.reply.send(line(t, result));
     }
 }
@@ -294,11 +317,19 @@ struct Front {
 /// full window list is only asked for when that fails.
 fn front(s: &mut Session) -> Option<Front> {
     if let Some((id, app, title, rect)) = os::front_info() {
-        return Some(Front { id, app: short_app(&app), title, rect });
+        return Some(Front {
+            id,
+            app: short_app(&app),
+            title,
+            rect,
+        });
     }
     let id = os::front_window();
     let list = call(s, "list_windows", json!({})).ok()?;
-    let w = list.as_array()?.iter().find(|w| w["id"].as_i64() == Some(id))?;
+    let w = list
+        .as_array()?
+        .iter()
+        .find(|w| w["id"].as_i64() == Some(id))?;
     let rect = w["rect"].as_array().map(|r| {
         let v = |i: usize| r.get(i).and_then(Value::as_i64).unwrap_or(0);
         [v(0), v(1), v(2), v(3)]
@@ -392,7 +423,11 @@ fn act(s: &mut Session, cmd: &str, rest: &[String]) -> Result<String, String> {
                 return Err("type what? `ph type <text>`".into());
             }
             call(s, "type_text", json!({ "text": arg }))?;
-            Ok(format!("typed {} chars · {}", arg.chars().count(), now(&front(s))))
+            Ok(format!(
+                "typed {} chars · {}",
+                arg.chars().count(),
+                now(&front(s))
+            ))
         }
         "key" => {
             let before = front(s);
@@ -417,10 +452,16 @@ fn act(s: &mut Session, cmd: &str, rest: &[String]) -> Result<String, String> {
             let (f, list) = items(s)?;
             let hit = list
                 .iter()
-                .find(|i| matches!(i.role.as_str(), "Button" | "Hyperlink") && name_matches(&i.name, &arg))
+                .find(|i| {
+                    matches!(i.role.as_str(), "Button" | "Hyperlink") && name_matches(&i.name, &arg)
+                })
                 .ok_or("not there yet")?;
             let (index, name) = (hit.index, hit.name.clone());
-            call(s, "quick_click", json!({ "window_id": f.id, "index": index }))?;
+            call(
+                s,
+                "quick_click",
+                json!({ "window_id": f.id, "index": index }),
+            )?;
             Ok(format!("clicked \"{name}\""))
         }
         _ => Err("unknown command".into()),
@@ -431,11 +472,23 @@ fn state(s: &mut Session) -> Result<String, String> {
     let f = front(s);
     let count = call(s, "list_windows", json!({}))?
         .as_array()
-        .map(|a| a.iter().filter(|w| !w["title"].as_str().unwrap_or("").is_empty()).count())
+        .map(|a| {
+            a.iter()
+                .filter(|w| !w["title"].as_str().unwrap_or("").is_empty())
+                .count()
+        })
         .unwrap_or(0);
     let watch = WATCH_NOTE.lock().unwrap().clone();
-    let watch = if watch.is_empty() { String::new() } else { format!(" · {watch}") };
-    Ok(format!("{} · {count} windows open · {}{watch}", now(&f), motion::status()))
+    let watch = if watch.is_empty() {
+        String::new()
+    } else {
+        format!(" · {watch}")
+    };
+    Ok(format!(
+        "{} · {count} windows open · {}{watch}",
+        now(&f),
+        motion::status()
+    ))
 }
 
 fn windows(s: &mut Session) -> Result<String, String> {
@@ -448,11 +501,23 @@ fn windows(s: &mut Session) -> Result<String, String> {
         .filter(|w| !w["title"].as_str().unwrap_or("").trim().is_empty())
         .take(25)
         .map(|w| {
-            let mark = if w["id"].as_i64() == Some(front_id) { "*" } else { "-" };
-            format!("{mark} {} \"{}\"", short_app(w["app"].as_str().unwrap_or("")), w["title"].as_str().unwrap_or(""))
+            let mark = if w["id"].as_i64() == Some(front_id) {
+                "*"
+            } else {
+                "-"
+            };
+            format!(
+                "{mark} {} \"{}\"",
+                short_app(w["app"].as_str().unwrap_or("")),
+                w["title"].as_str().unwrap_or("")
+            )
         })
         .collect();
-    Ok(format!("{} windows (* = front)\n{}", rows.len(), rows.join("\n")))
+    Ok(format!(
+        "{} windows (* = front)\n{}",
+        rows.len(),
+        rows.join("\n")
+    ))
 }
 
 /// One line of the accessibility tree: `[12] Hyperlink "name" ...`.
@@ -475,7 +540,11 @@ pub fn parse_item(line: &str) -> Option<Item> {
         .and_then(|r| r.split_once('"'))
         .map(|(n, _)| n.trim().to_string())
         .unwrap_or_default();
-    Some(Item { index, role: role.to_string(), name })
+    Some(Item {
+        index,
+        role: role.to_string(),
+        name,
+    })
 }
 
 /// The front window's clickable items with names (scanned now).
@@ -557,14 +626,21 @@ fn open(s: &mut Session, target: &str) -> Result<String, String> {
         if is_browser(&before) {
             return go(s, target);
         }
-        let url = if target.contains("://") { target.to_string() } else { format!("https://{target}") };
+        let url = if target.contains("://") {
+            target.to_string()
+        } else {
+            format!("https://{target}")
+        };
         call(s, "open_url", json!({ "url": url }))?;
     } else {
         call(s, "launch_app", json!({ "app": target }))?;
     }
     let (after, changed) = settle(s, &before, Duration::from_secs(8));
     if !changed {
-        return Err(format!("opened {target}, but nothing new came to the front · {}", now(&after)));
+        return Err(format!(
+            "opened {target}, but nothing new came to the front · {}",
+            now(&after)
+        ));
     }
     Ok(format!("opened {target} · {}", now(&after)))
 }
@@ -575,13 +651,27 @@ fn go(s: &mut Session, target: &str) -> Result<String, String> {
     }
     let before = front(s);
     if !is_browser(&before) {
-        return open(s, &if looks_like_url(target) { target.to_string() } else { format!("https://www.google.com/search?q={}", target.replace(' ', "+")) });
+        return open(
+            s,
+            &if looks_like_url(target) {
+                target.to_string()
+            } else {
+                format!(
+                    "https://www.google.com/search?q={}",
+                    target.replace(' ', "+")
+                )
+            },
+        );
     }
     call(s, "press_key", json!({ "key": "ctrl+l" }))?;
     call(s, "type_text", json!({ "text": target }))?;
     call(s, "press_key", json!({ "key": "enter" }))?;
     let (after, changed) = settle(s, &before, Duration::from_secs(8));
-    let note = if changed { "page loaded" } else { "sent, page title did not change yet" };
+    let note = if changed {
+        "page loaded"
+    } else {
+        "sent, page title did not change yet"
+    };
     Ok(format!("went to {target} ({note}) · {}", now(&after)))
 }
 
@@ -589,7 +679,10 @@ fn focus(s: &mut Session, query: &str) -> Result<String, String> {
     let list = call(s, "list_windows", json!({ "query": query }))?;
     let w = list
         .as_array()
-        .and_then(|a| a.iter().find(|w| !w["title"].as_str().unwrap_or("").is_empty()))
+        .and_then(|a| {
+            a.iter()
+                .find(|w| !w["title"].as_str().unwrap_or("").is_empty())
+        })
         .ok_or(format!("no window with \"{query}\" in its title"))?;
     let id = w["id"].as_i64().unwrap_or(0);
     call(s, "activate_window", json!({ "window_id": id }))?;
@@ -615,10 +708,21 @@ fn click(s: &mut Session, what: &str) -> Result<String, String> {
         .map(|i| i.name.chars().take(60).collect::<String>())
         .unwrap_or_default();
     let before = front(s);
-    call(s, "quick_click", json!({ "window_id": f.id, "index": index }))?;
+    call(
+        s,
+        "quick_click",
+        json!({ "window_id": f.id, "index": index }),
+    )?;
     let (after, changed) = settle(s, &before, CLICK_SETTLE);
-    let note = if changed { "" } else { " (window title unchanged)" };
-    Ok(format!("clicked {index} \"{name}\"{note} · {}", now(&after)))
+    let note = if changed {
+        ""
+    } else {
+        " (window title unchanged)"
+    };
+    Ok(format!(
+        "clicked {index} \"{name}\"{note} · {}",
+        now(&after)
+    ))
 }
 
 /// What works and what is missing, one line each.
@@ -630,13 +734,23 @@ fn doctor(s: &mut Session) -> Result<String, String> {
     if let Some(f) = &f {
         let items = call(s, "quick_items", json!({ "window_id": f.id }));
         rows.push(match items {
-            Ok(v) => format!("ok   see/click: {} items in {}ms", v["items"].as_array().map_or(0, Vec::len), v["ms"]),
+            Ok(v) => format!(
+                "ok   see/click: {} items in {}ms",
+                v["items"].as_array().map_or(0, Vec::len),
+                v["ms"]
+            ),
             Err(e) => format!("MISSING see/click: {e}"),
         });
         let text = call(s, "read_text", json!({ "window_id": f.id }));
         rows.push(match text {
-            Ok(v) => format!("ok   text (on-device OCR): {} lines in {}ms", v["lines"].as_array().map_or(0, Vec::len), v["ms"]),
-            Err(e) => format!("MISSING text: {e} (Settings > Time & language > Language: add the language's OCR)"),
+            Ok(v) => format!(
+                "ok   text (on-device OCR): {} lines in {}ms",
+                v["lines"].as_array().map_or(0, Vec::len),
+                v["ms"]
+            ),
+            Err(e) => format!(
+                "MISSING text: {e} (Settings > Time & language > Language: add the language's OCR)"
+            ),
         });
     }
     rows.push(match crate::speech::voice_place() {
@@ -645,7 +759,10 @@ fn doctor(s: &mut Session) -> Result<String, String> {
     });
     let allow = std::env::var("POINTHAND_ALLOW").unwrap_or_default();
     rows.push(if allow.trim().is_empty() {
-        format!("note allow list: empty, ph may act on every program ({})", crate::client::home().join("izin.txt").display())
+        format!(
+            "note allow list: empty, ph may act on every program ({})",
+            crate::client::home().join("izin.txt").display()
+        )
     } else {
         format!("ok   allow list: {}", allow.trim())
     });
@@ -658,8 +775,14 @@ fn doctor(s: &mut Session) -> Result<String, String> {
 /// that may be running ph itself.
 pub fn keeps_open(app: &str) -> bool {
     const KEEP: [&str; 8] = [
-        "claude.exe", "chatgpt.exe", "codex.exe", "cursor.exe", "code.exe",
-        "windowsterminal.exe", "pwsh.exe", "powershell.exe",
+        "claude.exe",
+        "chatgpt.exe",
+        "codex.exe",
+        "cursor.exe",
+        "code.exe",
+        "windowsterminal.exe",
+        "pwsh.exe",
+        "powershell.exe",
     ];
     KEEP.contains(&app.to_lowercase().as_str())
 }
@@ -668,15 +791,18 @@ pub fn keeps_open(app: &str) -> bool {
 /// Short on purpose: the answer comes fast; `ph state` shows where it landed later.
 const CLICK_SETTLE: Duration = Duration::from_millis(300);
 
-/// What `ph text` last read: (text, x, y) relative to the window it read.
-static READ: Mutex<(i64, Vec<(String, i64, i64)>)> = Mutex::new((0, Vec::new()));
+/// A line `ph text` read: (text, x, y) relative to the window.
+type ReadLine = (String, i64, i64);
+
+/// What `ph text` last read, and in which window.
+static READ: Mutex<(i64, Vec<ReadLine>)> = Mutex::new((0, Vec::new()));
 
 /// Words the window shows, read from its pixels on this PC (for videos, pictures,
 /// anything `ph see` cannot name). Numbered for `ph tap`.
 fn text(s: &mut Session, filter: &str) -> Result<String, String> {
     let f = front(s).ok_or("nothing in front")?;
     let got = call(s, "read_text", json!({ "window_id": f.id }))?;
-    let lines: Vec<(String, i64, i64)> = got["lines"]
+    let lines: Vec<ReadLine> = got["lines"]
         .as_array()
         .map(|rows| {
             rows.iter()
@@ -708,7 +834,7 @@ fn text(s: &mut Session, filter: &str) -> Result<String, String> {
 /// Clicks a line `ph text` read, by number or by its words (reads again if needed).
 fn tap(s: &mut Session, what: &str) -> Result<String, String> {
     let f = front(s).ok_or("nothing in front")?;
-    let find = |read: &(i64, Vec<(String, i64, i64)>)| -> Option<(String, i64, i64)> {
+    let find = |read: &(i64, Vec<ReadLine>)| -> Option<ReadLine> {
         if read.0 != f.id {
             return None;
         }
@@ -716,7 +842,10 @@ fn tap(s: &mut Session, what: &str) -> Result<String, String> {
             Ok(n) => read.1.get(n.wrapping_sub(1)).cloned(),
             Err(_) => {
                 let needle = what.to_lowercase();
-                read.1.iter().find(|l| l.0.to_lowercase().contains(&needle)).cloned()
+                read.1
+                    .iter()
+                    .find(|l| l.0.to_lowercase().contains(&needle))
+                    .cloned()
             }
         }
     };
@@ -727,14 +856,23 @@ fn tap(s: &mut Session, what: &str) -> Result<String, String> {
     }
     let (name, x, y) = hit.ok_or(format!("no \"{what}\" on screen; try `ph text`"))?;
     let before = front(s);
-    call(s, "click", json!({ "window_id": f.id, "x": x, "y": y, "motion": "instant" }))?;
+    call(
+        s,
+        "click",
+        json!({ "window_id": f.id, "x": x, "y": y, "motion": "instant" }),
+    )?;
     let (after, _) = settle(s, &before, CLICK_SETTLE);
     Ok(format!("tapped \"{name}\" · {}", now(&after)))
 }
 
 /// The number to click now for the item `ph see` showed as `n`.
 fn resolve_number(n: i64, list: &[Item]) -> Result<i64, String> {
-    let shown = SHOWN.lock().unwrap().iter().find(|(i, _)| *i == n).map(|(_, name)| name.clone());
+    let shown = SHOWN
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(i, _)| *i == n)
+        .map(|(_, name)| name.clone());
     let Some(name) = shown else { return Ok(n) };
     if list.iter().any(|i| i.index == n && i.name == name) {
         return Ok(n);
@@ -742,7 +880,9 @@ fn resolve_number(n: i64, list: &[Item]) -> Result<i64, String> {
     list.iter()
         .find(|i| i.name == name)
         .map(|i| i.index)
-        .ok_or(format!("the page changed: \"{name}\" is gone; run `ph see` again"))
+        .ok_or(format!(
+            "the page changed: \"{name}\" is gone; run `ph see` again"
+        ))
 }
 
 fn scroll(s: &mut Session, rest: &[String]) -> Result<String, String> {
@@ -766,8 +906,14 @@ fn scroll(s: &mut Session, rest: &[String]) -> Result<String, String> {
     let [l, t, r, b] = f.rect;
     let at = (((l + r) / 2) as i32, ((t + b) / 2 + (b - t) / 8) as i32);
     let what = motion::start(f.id as isize, at, down, speed);
-    Ok(format!("{what} · {} · `ph faster`, `ph slower`, `ph stop`", now(&Some(f))))
+    Ok(format!(
+        "{what} · {} · `ph faster`, `ph slower`, `ph stop`",
+        now(&Some(f))
+    ))
 }
+
+/// (id, program path, title, [left, top, right, bottom]) of a window.
+type FrontInfo = (i64, String, String, [i64; 4]);
 
 #[cfg(windows)]
 mod os {
@@ -784,7 +930,7 @@ mod os {
         unsafe { GetForegroundWindow().0 as i64 }
     }
     /// (id, program path, title, [left, top, right, bottom]) of the front window.
-    pub fn front_info() -> Option<(i64, String, String, [i64; 4])> {
+    pub fn front_info() -> Option<super::FrontInfo> {
         unsafe {
             let hwnd = GetForegroundWindow();
             if hwnd.0.is_null() {
@@ -820,7 +966,7 @@ mod os {
     pub fn front_window() -> i64 {
         0
     }
-    pub fn front_info() -> Option<(i64, String, String, [i64; 4])> {
+    pub fn front_info() -> Option<super::FrontInfo> {
         None
     }
 }
@@ -856,7 +1002,10 @@ mod tests {
     #[test]
     fn reads_tree_lines() {
         let i = parse_item("    [42] Hyperlink \"Lofi müzik - 2 saat\" value=\"x\"").unwrap();
-        assert_eq!((i.index, i.role.as_str(), i.name.as_str()), (42, "Hyperlink", "Lofi müzik - 2 saat"));
+        assert_eq!(
+            (i.index, i.role.as_str(), i.name.as_str()),
+            (42, "Hyperlink", "Lofi müzik - 2 saat")
+        );
         let j = parse_item("[3] Pane").unwrap();
         assert_eq!((j.index, j.name.as_str()), (3, ""));
         assert!(parse_item("no index").is_none());
@@ -864,7 +1013,11 @@ mod tests {
 
     #[test]
     fn click_by_number_follows_the_item_when_the_page_shifts() {
-        let item = |index, name: &str| Item { index, role: "Hyperlink".into(), name: name.into() };
+        let item = |index, name: &str| Item {
+            index,
+            role: "Hyperlink".into(),
+            name: name.into(),
+        };
         *SHOWN.lock().unwrap() = vec![(175, "Video".into())];
         // an ad came in: the video is now 184, 175 is something else
         let now = vec![item(175, ""), item(184, "Video")];
@@ -888,6 +1041,9 @@ mod tests {
         assert!(!looks_like_url("chrome"));
         assert!(!looks_like_url("notepad.exe"));
         assert!(!looks_like_url("hava durumu"));
-        assert_eq!(short_app(r"C:\Program Files\Google\chrome.exe"), "chrome.exe");
+        assert_eq!(
+            short_app(r"C:\Program Files\Google\chrome.exe"),
+            "chrome.exe"
+        );
     }
 }
