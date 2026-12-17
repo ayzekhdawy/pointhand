@@ -43,6 +43,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 mod background;
 mod elements;
+mod ocr;
+mod quick;
 mod windows_ops;
 
 pub(crate) use background::wants_background;
@@ -131,6 +133,8 @@ pub struct Session {
     shots: Vec<ShotRecord>,
     shot_seq: u64,
     generation: u64,
+    quick: Vec<UIElement>,
+    quick_hwnd: isize,
 }
 
 impl Session {
@@ -150,6 +154,8 @@ impl Session {
             shots: Vec::new(),
             shot_seq: 0,
             generation: 0,
+            quick: Vec::new(),
+            quick_hwnd: 0,
         })
     }
 

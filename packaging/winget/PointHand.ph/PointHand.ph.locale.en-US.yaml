@@ -1,0 +1,17 @@
+PackageIdentifier: PointHand.ph
+PackageVersion: 0.2.0
+PackageLocale: en-US
+Publisher: PointHand
+PackageName: ph
+License: Apache-2.0
+LicenseUrl: https://github.com/ayzekhdawy/pointhand/blob/main/LICENSE
+PackageUrl: https://github.com/ayzekhdawy/pointhand
+ShortDescription: Control a Windows PC from any AI tool with short commands, fully on this PC.
+Moniker: ph
+Tags:
+  - automation
+  - ai
+  - accessibility
+  - cli
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0

@@ -21,7 +21,13 @@ uiautomation = { version = "0.25", features = ["screenshot"] }
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Security",
+    "Foundation",
+    "Foundation_Collections",
+    "Globalization",
     "Graphics_Capture",
+    "Graphics_Imaging",
+    "Media_Ocr",
+    "Storage_Streams",
     "Graphics_DirectX_Direct3D11",
     "Win32_Graphics_Direct3D",
     "Win32_Graphics_Direct3D11",

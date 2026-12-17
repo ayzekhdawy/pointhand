@@ -44,6 +44,11 @@ pub use guard::{InputGuard, InputLock};
 pub use motion::{set_speed as set_motion_speed, MotionSpeed};
 pub use overlay::Overlay;
 
+/// Keeps the overlay frame lit for another moment, as if PointHand had just acted.
+pub fn overlay_keep_alive() {
+    overlay::touch();
+}
+
 static STOPPED: AtomicBool = AtomicBool::new(false);
 
 /// Error text returned for every refused request after a stop.
@@ -431,6 +436,9 @@ pub fn dispatch(session: &mut Session, method: &str, params: &Value) -> Result<V
         "set_value" => session.set_value(params),
         "perform_secondary_action" => session.secondary(params),
         "find_elements" => session.find_elements(params),
+        "quick_items" => session.quick_items(params),
+        "read_text" => session.read_text(params),
+        "quick_click" => session.quick_click(params),
         "get_element" => session.get_element(params),
         "annotate" => annotate(session, params),
         "fs_list" => system::fs_list(params),
