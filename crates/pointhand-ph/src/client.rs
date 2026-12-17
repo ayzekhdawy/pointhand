@@ -20,16 +20,55 @@ pub fn address_file() -> PathBuf {
     home().join("core.addr")
 }
 
-fn read_address() -> Option<(String, String)> {
+/// This program's own build: the version plus the exe's size and time, so a
+/// newly copied ph.exe never talks to a core left running from the old one.
+pub fn build_id() -> String {
+    let stamp = std::env::current_exe()
+        .and_then(std::fs::metadata)
+        .map(|m| {
+            let time = m
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            format!("{}-{time}", m.len())
+        })
+        .unwrap_or_default();
+    format!("{}+{stamp}", env!("CARGO_PKG_VERSION"))
+}
+
+/// (address, token, build) the running core wrote.
+fn read_address() -> Option<(String, String, String)> {
     let raw = std::fs::read_to_string(address_file()).ok()?;
     let mut parts = raw.split_whitespace();
-    Some((parts.next()?.to_string(), parts.next()?.to_string()))
+    let addr = parts.next()?.to_string();
+    let token = parts.next()?.to_string();
+    Some((addr, token, parts.next().unwrap_or("").to_string()))
+}
+
+fn open(addr: &str) -> Option<TcpStream> {
+    TcpStream::connect_timeout(&addr.parse().ok()?, Duration::from_millis(300)).ok()
 }
 
 fn connect() -> Option<(TcpStream, String)> {
-    let (addr, token) = read_address()?;
-    let stream = TcpStream::connect_timeout(&addr.parse().ok()?, Duration::from_millis(300)).ok()?;
-    Some((stream, token))
+    let (addr, token, build) = read_address()?;
+    if build != build_id() {
+        // an older (or newer) ph left this core running: ask it to leave
+        if let Some(mut old) = open(&addr) {
+            let bye = serde_json::json!({ "token": token, "args": ["_quit"] }).to_string();
+            let _ = old.write_all(format!("{bye}\n").as_bytes());
+            let _ = old.set_read_timeout(Some(Duration::from_secs(2)));
+            let _ = BufReader::new(old).lines().next();
+        }
+        return None;
+    }
+    Some((open(&addr)?, token))
+}
+
+/// Whether a core of this build answers (for `ph version`).
+pub fn core_running() -> bool {
+    connect().is_some()
 }
 
 fn start_core() -> Result<(), String> {
@@ -67,32 +106,75 @@ fn connect_or_start() -> Result<(TcpStream, String), String> {
 }
 
 pub fn run(args: &[String]) -> i32 {
-    let (mut stream, token) = match connect_or_start() {
-        Ok(c) => c,
-        Err(e) => {
-            println!("fail · {e}");
-            return 1;
-        }
+    let json = args.iter().any(|a| a == "--json");
+    let args: Vec<String> = args.iter().filter(|a| *a != "--json").cloned().collect();
+    let lines = match ask(&args) {
+        Ok(lines) => lines,
+        Err(e) => vec![format!("fail · {e}")],
     };
-    let request = serde_json::json!({ "token": token, "args": args }).to_string();
-    if stream
-        .write_all(format!("{request}\n").as_bytes())
-        .and_then(|_| stream.flush())
-        .is_err()
-    {
-        println!("fail · could not reach the PointHand core");
-        return 1;
-    }
-    let mut ok = true;
-    for line in BufReader::new(stream).lines().map_while(Result::ok) {
-        if line.starts_with("fail") {
-            ok = false;
+    let ok = !lines.iter().any(|l| l.starts_with("fail"));
+    if json {
+        println!("{}", as_json(&lines));
+    } else {
+        for line in &lines {
+            println!("{line}");
         }
-        println!("{line}");
     }
     if ok {
         0
     } else {
         1
+    }
+}
+
+/// The answer as one JSON object, for programs: {"ok", "ms", "say", "lines"}.
+pub fn as_json(lines: &[String]) -> String {
+    let first = lines.first().map(String::as_str).unwrap_or("");
+    let ok = !lines.iter().any(|l| l.starts_with("fail"));
+    let (head, said) = first.split_once(" · ").unwrap_or((first, ""));
+    let ms = head
+        .split_whitespace()
+        .nth(1)
+        .and_then(|t| t.strip_suffix("ms"))
+        .and_then(|t| t.parse::<u64>().ok());
+    serde_json::json!({
+        "ok": ok,
+        "ms": ms,
+        "say": said,
+        "lines": lines.iter().skip(1).collect::<Vec<_>>(),
+    })
+    .to_string()
+}
+
+fn ask(args: &[String]) -> Result<Vec<String>, String> {
+    let (mut stream, token) = connect_or_start()?;
+    let request = serde_json::json!({ "token": token, "args": args }).to_string();
+    stream
+        .write_all(format!("{request}\n").as_bytes())
+        .and_then(|_| stream.flush())
+        .map_err(|_| "could not reach the PointHand core".to_string())?;
+    // the core answers every command within 45 s; past that it is gone
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
+    let lines: Vec<String> = BufReader::new(stream).lines().map_while(Result::ok).collect();
+    if lines.is_empty() {
+        return Err("the PointHand core gave no answer; run the command again".into());
+    }
+    Ok(lines)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::as_json;
+
+    #[test]
+    fn answers_turn_into_json() {
+        let lines = vec!["ok 12ms · now: notepad.exe \"x\" · 2 items".to_string(), "1 Button \"Kaydet\"".to_string()];
+        let v: serde_json::Value = serde_json::from_str(&as_json(&lines)).unwrap();
+        assert_eq!(v["ok"], true);
+        assert_eq!(v["ms"], 12);
+        assert_eq!(v["lines"][0], "1 Button \"Kaydet\"");
+        let bad: serde_json::Value = serde_json::from_str(&as_json(&["fail 3ms · no".to_string()])).unwrap();
+        assert_eq!(bad["ok"], false);
+        assert_eq!(bad["say"], "no");
     }
 }

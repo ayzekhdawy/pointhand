@@ -36,6 +36,11 @@ fn piper() -> Option<(PathBuf, PathBuf)> {
 }
 
 /// Queues `text` to be spoken after what is already being said.
+/// Where the Turkish voice is, if `ph say` can speak.
+pub fn voice_place() -> Option<PathBuf> {
+    piper().map(|(exe, _)| exe)
+}
+
 pub fn say(text: &str) -> Result<String, String> {
     let (exe, voice) = piper().ok_or(
         "no usable Turkish voice: put piper\\ and voice-tr\\ next to ph.exe (the folder path must be plain ASCII)",

@@ -45,6 +45,8 @@ pub fn canonical(word: &str) -> &'static str {
         "when" | "olunca" | "cikinca" | "çıkınca" => "when",
         "live" | "canli" | "canlı" => "live",
         "_clickif" => "_clickif",
+        "_quit" => "_quit",
+        "doctor" | "kontrol" => "doctor",
         _ => "",
     }
 }
@@ -68,6 +70,13 @@ fn instant(cmd: &str, rest: &[String]) -> Option<String> {
         "slower" => motion::step(-1),
         "say" => speech::say(&rest.join(" ")),
         "live" => live(rest),
+        "_quit" => {
+            std::thread::spawn(|| {
+                std::thread::sleep(Duration::from_millis(150));
+                std::process::exit(0);
+            });
+            Ok("the old core is leaving".into())
+        }
         _ => return None,
     };
     Some(line(t, r))
@@ -149,9 +158,14 @@ fn one(args: Vec<String>, jobs: &Sender<Job>) -> String {
     if jobs.send(Job { args, reply }).is_err() {
         return "fail · the desktop worker stopped\n".into();
     }
-    answer
-        .recv_timeout(Duration::from_secs(40))
-        .unwrap_or_else(|_| "fail · timed out\n".into())
+    answer.recv_timeout(Duration::from_secs(45)).unwrap_or_else(|_| {
+        // the worker is stuck inside Windows; only a fresh core gets it back
+        std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_millis(200));
+            std::process::exit(3);
+        });
+        "fail · the desktop core was stuck for 45 s and restarts now; run the command again\n".into()
+    })
 }
 
 /// Each watch has a number; `ph stop` or a newer watch ends older ones.
@@ -254,7 +268,10 @@ pub fn worker(queue: Receiver<Job>) {
         let t = Instant::now();
         pointhand_core::clear_stop();
         let cmd = canonical(&job.args[0]);
-        let result = act(&mut session, cmd, &job.args[1..]);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            act(&mut session, cmd, &job.args[1..])
+        }))
+        .unwrap_or_else(|_| Err("ph hit an internal error on this command; the core keeps running".into()));
         let _ = job.reply.send(line(t, result));
     }
 }
@@ -363,6 +380,7 @@ fn act(s: &mut Session, cmd: &str, rest: &[String]) -> Result<String, String> {
         "windows" => windows(s),
         "see" => see(s, &arg),
         "read" => read(s),
+        "doctor" => doctor(s),
         "text" => text(s, &arg),
         "tap" => tap(s, &arg),
         "open" => open(s, &arg),
@@ -384,6 +402,12 @@ fn act(s: &mut Session, cmd: &str, rest: &[String]) -> Result<String, String> {
         }
         "close" => {
             let f = front(s).ok_or("nothing in front")?;
+            if keeps_open(&f.app) && arg.trim() != "--force" {
+                return Err(format!(
+                    "{} is in front and ph does not close it on its own (it may be the AI's own window); bring the window to close to the front first, or `ph close --force`",
+                    f.app
+                ));
+            }
             call(s, "close_window", json!({ "window_id": f.id }))?;
             let (after, _) = settle(s, &Some(f.clone()), Duration::from_millis(1500));
             Ok(format!("closed {} · {}", f.app, now(&after)))
@@ -506,20 +530,20 @@ fn read(s: &mut Session) -> Result<String, String> {
         json!({ "window_id": f.id, "include_screenshot": false, "include_text": true }),
     )?;
     let a = &state["accessibility"];
-    let text = a["document_text"]
+    // the main text (an editor's content) first, then every named thing on screen
+    let names = a["tree"]
         .as_str()
-        .map(str::to_string)
-        .unwrap_or_else(|| {
-            a["tree"]
-                .as_str()
-                .unwrap_or("")
-                .lines()
-                .filter_map(parse_item)
-                .filter(|i| !i.name.is_empty())
-                .map(|i| i.name)
-                .collect::<Vec<_>>()
-                .join(" | ")
-        });
+        .unwrap_or("")
+        .lines()
+        .filter_map(parse_item)
+        .filter(|i| !i.name.is_empty())
+        .map(|i| i.name)
+        .collect::<Vec<_>>()
+        .join(" | ");
+    let text = match a["document_text"].as_str().map(str::trim) {
+        Some(doc) if !doc.is_empty() => format!("{doc}\n{names}"),
+        _ => names,
+    };
     let short: String = text.chars().take(1500).collect();
     Ok(format!("{}\n{short}", now(&Some(f))))
 }
@@ -595,6 +619,49 @@ fn click(s: &mut Session, what: &str) -> Result<String, String> {
     let (after, changed) = settle(s, &before, CLICK_SETTLE);
     let note = if changed { "" } else { " (window title unchanged)" };
     Ok(format!("clicked {index} \"{name}\"{note} · {}", now(&after)))
+}
+
+/// What works and what is missing, one line each.
+fn doctor(s: &mut Session) -> Result<String, String> {
+    let mut rows = Vec::new();
+    let mark = |ok: bool| if ok { "ok  " } else { "MISSING" };
+    let f = front(s);
+    rows.push(format!("{} front window: {}", mark(f.is_some()), now(&f)));
+    if let Some(f) = &f {
+        let items = call(s, "quick_items", json!({ "window_id": f.id }));
+        rows.push(match items {
+            Ok(v) => format!("ok   see/click: {} items in {}ms", v["items"].as_array().map_or(0, Vec::len), v["ms"]),
+            Err(e) => format!("MISSING see/click: {e}"),
+        });
+        let text = call(s, "read_text", json!({ "window_id": f.id }));
+        rows.push(match text {
+            Ok(v) => format!("ok   text (on-device OCR): {} lines in {}ms", v["lines"].as_array().map_or(0, Vec::len), v["ms"]),
+            Err(e) => format!("MISSING text: {e} (Settings > Time & language > Language: add the language's OCR)"),
+        });
+    }
+    rows.push(match crate::speech::voice_place() {
+        Some(p) => format!("ok   say: {}", p.display()),
+        None => "MISSING say: no Turkish voice (piper\\ and voice-tr\\ next to ph.exe)".into(),
+    });
+    let allow = std::env::var("POINTHAND_ALLOW").unwrap_or_default();
+    rows.push(if allow.trim().is_empty() {
+        format!("note allow list: empty, ph may act on every program ({})", crate::client::home().join("izin.txt").display())
+    } else {
+        format!("ok   allow list: {}", allow.trim())
+    });
+    rows.push(format!("ok   build: {}", crate::client::build_id()));
+    let missing = rows.iter().filter(|r| r.starts_with("MISSING")).count();
+    Ok(format!("{} problem(s)\n{}", missing, rows.join("\n")))
+}
+
+/// Programs `ph close` leaves alone unless forced: the AI apps and terminals
+/// that may be running ph itself.
+pub fn keeps_open(app: &str) -> bool {
+    const KEEP: [&str; 8] = [
+        "claude.exe", "chatgpt.exe", "codex.exe", "cursor.exe", "code.exe",
+        "windowsterminal.exe", "pwsh.exe", "powershell.exe",
+    ];
+    KEEP.contains(&app.to_lowercase().as_str())
 }
 
 /// How long a click waits for the window title to change before answering.
@@ -761,6 +828,13 @@ mod os {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn close_spares_the_ai_window() {
+        assert!(keeps_open("Claude.exe"));
+        assert!(keeps_open("WindowsTerminal.exe"));
+        assert!(!keeps_open("notepad.exe"));
+    }
 
     #[test]
     fn aliases_fold() {

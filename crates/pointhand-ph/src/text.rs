@@ -19,7 +19,7 @@ ACT
   ph click <n|text>        click item n from `ph see`, or the first item whose name has text
   ph type <text>           type into the focused field
   ph key <keys>            press keys: enter, esc, ctrl+l, alt+tab, space, k ...
-  ph close                 close the front window
+  ph close                 close the front window (not an AI app or terminal unless `ph close --force`)
 
 MOTION (keeps going until changed or stopped; the user's own mouse also stops it)
   ph scroll [down|up] [1-6]   start scrolling the front window (default down, speed 2)
@@ -28,6 +28,11 @@ MOTION (keeps going until changed or stopped; the user's own mouse also stops it
 
 WAIT AND ACT (the core watches; you do not need to check again)
   ph when \"Atla|Reklamı atla|Skip\" click [seconds]   click it the moment it appears (default 60 s)
+
+CHECK
+  ph doctor                what works and what is missing on this PC
+  ph version               version, and whether the background core runs
+  add --json to any command for one JSON object: {\"ok\", \"ms\", \"say\", \"lines\"}
 
 FRAME
   ph live [on|off]         the frame around the screen stays lit while live mode is on (the reflex listener turns it on and off)
